@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import boxIcon from '../../../assets/NoBackground Box.svg';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { useAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
@@ -637,40 +638,15 @@ function AvailabilityModal({
     >
       <section
         ref={modalRef}
-        className="relative w-full max-w-xl max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-2xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= 1. HEADER MODAL ================= */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0 pr-4">
-            <img
-              src={boxIcon}
-              alt=""
-              className="size-11 sm:size-12 shrink-0 select-none pointer-events-none object-contain"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2
-                id="availability-modal-title"
-                className="text-base font-bold text-ink leading-tight truncate"
-              >
-                Simulasi Ketersediaan Pengajuan
-              </h2>
-              <p className="text-xs text-muted mt-0.5 truncate">
-                Pemeriksaan waktu nyata (live) status formulir pengajuan mahasiswa
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup simulasi"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-            title="Tutup (Esc)"
-          >
-            <IconClose className="size-4.5" />
-          </button>
-        </div>
+        <ModalHeader
+          title="Simulasi Ketersediaan Pengajuan"
+          titleId="availability-modal-title"
+          subtitle="Pemeriksaan waktu nyata (live) status formulir pengajuan mahasiswa"
+          onClose={onClose}
+        />
 
         {/* ================= 2. ISI MODAL ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">

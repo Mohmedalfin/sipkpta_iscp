@@ -40,6 +40,14 @@ test('buildApplicationQueryParams menerima enum penugasan reviewer yang valid', 
     buildApplicationQueryParams({ status_pengajuan: 'ACC' }).status_pengajuan,
     'ACC'
   );
+  assert.equal(
+    buildApplicationQueryParams({ tahap: 'ISCP' }).tahap,
+    'ISCP'
+  );
+  assert.equal(
+    buildApplicationQueryParams({ status: 'DALAM_REVIEW' }).status,
+    'DALAM_REVIEW'
+  );
 });
 
 test('kaprodiReviewerKpErrorMessage memetakan kode error spesifik backend', () => {
@@ -65,7 +73,7 @@ test('kaprodiReviewerKpErrorMessage memetakan kode error spesifik backend', () =
 
   assert.equal(
     kaprodiReviewerKpErrorMessage({ response: { data: { error: { code: 'APPLICATION_NOT_FOUND' } } } }),
-    'Data pengajuan KP tidak ditemukan atau bukan milik Program Studi Anda.'
+    'Data pengajuan tidak ditemukan atau bukan milik Program Studi Anda.'
   );
 
   assert.equal(

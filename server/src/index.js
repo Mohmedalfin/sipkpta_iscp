@@ -1,7 +1,17 @@
-import 'dotenv/config';
-import app from './app.js';
-import { disconnectPrisma } from './config/prisma.js';
-import { getJwtConfig } from './security/jwt.js';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const profilePath = process.env.DOTENV_CONFIG_PATH;
+const env = dotenv.config({ path: profilePath || path.resolve(__dirname, '../.env') });
+if (profilePath && env.error) {
+  console.error('SIPKITA API gagal dimulai: file konfigurasi profil tidak dapat dibaca.');
+  process.exit(1);
+}
+if (!profilePath) dotenv.config();
+
+const { getJwtConfig } = await import('./security/jwt.js');
 
 try {
   getJwtConfig();
@@ -11,6 +21,9 @@ try {
   );
   process.exit(1);
 }
+
+const { default: app } = await import('./app.js');
+const { disconnectPrisma } = await import('./config/prisma.js');
 const port = Number(process.env.PORT) || 5000;
 const server = app.listen(port, () => {
   console.log(`SIPKITA API berjalan di http://localhost:${port}`);

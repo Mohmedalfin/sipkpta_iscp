@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import {
   BIMBINGAN, BimbinganError, attachment, bulkValidate, createDraft, decision,
   detailStudent, detailSupervisor, studentContext, historyStudent, listStudent, listSupervisor,
-  progress, submit, updateDraft,
+  progress, submit, supervisorSummary, updateDraft,
 } from '../services/bimbingan.service.js';
 
 const upload = multer({ storage: multer.memoryStorage(),
@@ -66,15 +66,20 @@ function filters(query, supervisor = false) {
 
 function handler(service, parse, status = 200) {
   return async (request, response, next) => {
-    const args = parse(request);
+    const args = parse(request, response);
     if (!args) return invalid(response);
     try { response.status(status).json({ success: true,
-      data: await service(request.app.locals.prisma, request.auth.user.id, ...args) }); }
+      data: await service(request.app.locals.prisma, request.auth.user.id, ...args, response.locals.bimbinganStage) }); }
     catch (error) { fail(error, response, next); }
   };
 }
 
-export const studentContextController = handler(studentContext, () => []);
+export const studentContextController = handler(studentContext, (r, response) => {
+  const { pengajuan_id: selection } = r.query;
+  if (response.locals.bimbinganStage !== 'ISCP') return [null];
+  if (Object.keys(r.query).some((key) => key !== 'pengajuan_id') || selection !== undefined && !id(selection)) return null;
+  return [selection === undefined ? null : id(selection)];
+});
 
 export const listStudentController = handler(listStudent, (r) => {
   const pengajuanId = id(r.params.pengajuanId);
@@ -103,6 +108,8 @@ export const progressController = handler(progress, (r) => {
   const pengajuanId = id(r.params.pengajuanId);
   return pengajuanId ? [pengajuanId] : null;
 });
+export const supervisorSummaryController = handler(supervisorSummary, (r) =>
+  Object.keys(r.query).length === 0 ? [] : null);
 export const listSupervisorController = handler(listSupervisor, (r) => {
   const query = filters(r.query, true);
   return query ? [query] : null;
@@ -161,7 +168,7 @@ export function submitController(revision = false) {
       if (!hasKeys(body, ['ringkasan', 'tanggal_bimbingan'])) return invalid(response);
       try { response.status(200).json({ success: true,
         data: await submit(request.app.locals.prisma, request.auth.user.id,
-          pengajuanId, itemId, body, request.files || [], revision) }); }
+          pengajuanId, itemId, body, request.files || [], revision, response.locals.bimbinganStage) }); }
       catch (error) { fail(error, response, next); }
     }
   };
@@ -174,7 +181,7 @@ export function attachmentController(actor) {
     if (!itemId || !fileId || actor === 'student' && !pengajuanId) return invalid(response);
     try {
       const file = await attachment(request.app.locals.prisma, request.auth.user.id,
-        itemId, fileId, actor, pengajuanId);
+        itemId, fileId, actor, pengajuanId, response.locals.bimbinganStage);
       response.set({ 'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${file.filename.replace(/["\\\r\n]/g, '_')}"`,
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });

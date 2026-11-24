@@ -1,7 +1,8 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconCheckCircle,
-  IconClose,
   IconExclamationCircle,
   IconExclamationTriangle,
   IconInformationCircle,
@@ -38,6 +39,7 @@ export default function BulkReviewModal({
   selected = [],
   onSuccess,
 }) {
+  const stage = useAcademicStage();
   const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +57,7 @@ export default function BulkReviewModal({
     setError('');
 
     try {
-      await saveBulkReviewerResult(selected);
+      await saveBulkReviewerResult(selected, stage);
       toast.success(
         `Berhasil menyimpan hasil Layak untuk ${selected.length} proposal pilihan.`
       );
@@ -77,31 +79,15 @@ export default function BulkReviewModal({
       aria-labelledby="modal-bulk-review-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-[22px] border border-slate-900/10 bg-white shadow-2xl overflow-hidden">
-        {/* Header Modal (Clean, tanpa icon berlebih) */}
-        <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-5 sm:px-6 py-4 bg-white shrink-0">
-          <div>
-            <h2
-              id="modal-bulk-review-title"
-              className="text-base font-bold text-ink leading-tight"
-            >
-              Konfirmasi Layak Massal
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Menyatakan {selected.length} proposal terpilih sebagai Layak secara bersamaan.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="size-8 rounded-full border border-slate-900/10 hover:bg-slate-100 flex items-center justify-center text-muted hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
-            aria-label="Tutup modal"
-          >
-            <IconClose className="size-4" />
-          </button>
-        </div>
+      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[22px] bg-white shadow-2xl overflow-hidden">
+        {/* Header Modal */}
+        <ModalHeader
+          title="Konfirmasi Layak Massal"
+          titleId="modal-bulk-review-title"
+          subtitle={`Menyatakan ${selected.length} proposal terpilih sebagai Layak secara bersamaan.`}
+          onClose={onClose}
+          disabled={submitting}
+        />
 
         {/* Form: Scrollable Content & Fixed Footer */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">

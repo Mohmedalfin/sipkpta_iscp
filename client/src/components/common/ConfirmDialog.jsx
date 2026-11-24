@@ -84,7 +84,7 @@ export default function ConfirmDialog({
       {/* Dialog Card - Styled after reference_03.jpeg */}
       <div
         ref={dialogRef}
-        className="relative w-full max-w-[460px] rounded-[28px] bg-white p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8 flex flex-col items-center text-center transition-all animate-modal-in"
+        className="relative w-full max-w-md max-h-[90vh] overflow-y-auto [scrollbar-gutter:stable] rounded-[24px] bg-white p-6 sm:p-8 shadow-2xl border border-slate-100 z-10 my-8 flex flex-col items-center text-center transition-all animate-modal-in"
       >
         {/* Top Halo Icon */}
         {icon || (

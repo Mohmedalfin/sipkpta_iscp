@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAcademicSettingsList } from '../../hooks/useAcademicSettingsList.js';
 import { formatDateIndo } from '../../components/admin-prodi/academic-settings/SettingsUi.jsx';
@@ -17,7 +18,10 @@ import {
   IconSpinner,
 } from '../../components/common/Icons.jsx';
 
+const IscpSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/IscpSettingsPanel.jsx'));
+
 const panels = {
+  iscp: IscpSettingsPanel,
   periode: PeriodPanel,
   jadwal: SchedulePanel,
   kurikulum: CurriculumPanel,
@@ -27,6 +31,7 @@ const panels = {
 };
 
 const tabs = [
+  { key: 'iscp', label: 'Pengaturan ISCP', shortLabel: 'ISCP', icon: IconClipboardCheck, description: 'Persyaratan dan target bimbingan' },
   {
     key: 'periode',
     label: 'Periode Akademik',
@@ -178,7 +183,9 @@ export default function AcademicSettingsPage() {
 
       {/* ================= 3. ACTIVE PANEL CONTAINER ================= */}
       <div>
-        <Panel onPeriodChange={activePeriodsQuery.refresh} />
+        <Suspense fallback={<p role="status" className="p-4 text-sm text-secondary">Memuat pengaturan</p>}>
+          <Panel onPeriodChange={activePeriodsQuery.refresh} />
+        </Suspense>
       </div>
     </div>
   );

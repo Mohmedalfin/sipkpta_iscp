@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowUpTray,
-  IconClose,
-  IconDocumentText,
   IconExclamationCircle,
   IconInformationCircle,
   IconSpinner,
@@ -107,36 +106,18 @@ export default function KpProposalRevisionModal({
       />
 
       {/* Modal Dialog */}
-      <div className="relative w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+      <div className="relative w-full max-w-2xl max-h-[90vh] rounded-[22px] bg-white shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-              <IconDocumentText className="size-5" />
-            </div>
-            <div>
-              <h3 id="revision-modal-title" className="text-base font-bold text-ink">
-                Unggah Revisi Proposal KP
-              </h3>
-              <p className="text-xs text-secondary">
-                Kirimkan perbaikan proposal sesuai catatan masukan Dosen Reviewer
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-secondary hover:bg-subtle focus:outline-hidden disabled:opacity-40"
-            aria-label="Tutup dialog"
-          >
-            <IconClose className="size-5" />
-          </button>
-        </div>
+        <ModalHeader
+          titleId="revision-modal-title"
+          title="Unggah Revisi Proposal KP"
+          subtitle="Kirimkan perbaikan proposal sesuai catatan masukan Dosen Reviewer"
+          onClose={onClose}
+          disabled={isSubmitting}
+        />
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           {errorMessage && (
             <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-danger">
               <IconExclamationCircle className="mt-0.5 size-4 shrink-0" />

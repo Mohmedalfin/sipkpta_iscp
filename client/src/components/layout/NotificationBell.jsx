@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 
 const destinations = {
   '/mahasiswa/pengajuan/kp': 'MAHASISWA',
+  '/mahasiswa/bimbingan/kp': 'MAHASISWA',
   '/admin-prodi/verifikasi-pengajuan-kp': 'ADMIN_PRODI',
   '/kaprodi/kp/penugasan-reviewer': 'KAPRODI',
   '/reviewer/review-kp': 'REVIEWER',

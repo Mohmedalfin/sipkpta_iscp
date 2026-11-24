@@ -20,17 +20,19 @@ function listParams(params, idKeys = []) {
 }
 
 /**
- * Status finalisasi & kelayakan penetapan pembimbing KP
+ * Status finalisasi & kelayakan penetapan pembimbing KP & ISCP
  */
 export const STATUS_FINALISASI_KP = Object.freeze({
   ALL: '',
   BELUM_SIAP: 'BELUM_SIAP',
   SIAP_DITETAPKAN: 'SIAP_DITETAPKAN',
+  SIAP_DIWARISKAN: 'SIAP_DIWARISKAN',
+  PERLU_PENETAPAN_MANUAL: 'PERLU_PENETAPAN_MANUAL',
   SUDAH_DITETAPKAN: 'SUDAH_DITETAPKAN',
 });
 
 /**
- * Status pelaksanaan bimbingan KP
+ * Status pelaksanaan bimbingan KP & ISCP
  */
 export const STATUS_BIMBINGAN_KP = Object.freeze({
   ALL: '',
@@ -49,12 +51,16 @@ export const ALASAN_KELAYAKAN_LABEL = Object.freeze({
   PROPOSAL_TERKINI_TIDAK_TERSEDIA: 'Dokumen proposal terkini atau versi topik tidak ditemukan.',
   REVIEWER_AKTIF_BELUM_ADA: 'Belum ada dosen Reviewer aktif yang ditugaskan oleh Kaprodi.',
   REVIEW_TERKINI_BELUM_LAYAK: 'Satu atau lebih reviewer belum memberikan penilaian LAYAK pada proposal terkini.',
+  KP_NOT_COMPLETED: 'Mahasiswa belum menyelesaikan Kerja Praktik atau bukti bimbingan belum lengkap.',
+  SAME_TOPIC_INVALID: 'Pilihan topik lanjutan tidak valid atau tidak sesuai dengan KP sebelumnya.',
+  DOCUMENT_REQUIREMENTS_INCOMPLETE: 'Dokumen persyaratan ISCP belum lengkap.',
+  REVIEW_INCOMPLETE: 'Review proposal belum lengkap atau belum seluruh reviewer memberikan hasil LAYAK.',
+  SUPERVISOR_UNAVAILABLE: 'Dosen pembimbing terdahulu tidak lagi aktif atau tidak memenuhi syarat.',
+  SUPERVISION_STARTED: 'Aktivitas bimbingan sudah dimulai. Penugasan pembimbing terkunci.',
 });
 
 /**
  * Memvalidasi dan membersihkan parameter query untuk endpoint antrean finalisasi Kaprodi.
- * Hanya menyertakan kunci yang diizinkan oleh schema backend:
- * ['q', 'page', 'limit', 'periode', 'status_finalisasi', 'pembimbing_id', 'sort']
  *
  * @param {object} params
  * @returns {object}
@@ -62,28 +68,39 @@ export const ALASAN_KELAYAKAN_LABEL = Object.freeze({
 export function buildFinalisasiQueryParams(params = {}) {
   const clean = listParams(params, ['periode', 'pembimbing_id']);
 
-  if (
-    ['BELUM_SIAP', 'SIAP_DITETAPKAN', 'SUDAH_DITETAPKAN'].includes(params.status_finalisasi)
-  ) {
-    clean.status_finalisasi = params.status_finalisasi;
+  const allowedStatuses = [
+    'BELUM_SIAP',
+    'SIAP_DITETAPKAN',
+    'SIAP_DIWARISKAN',
+    'PERLU_PENETAPAN_MANUAL',
+    'SUDAH_DITETAPKAN',
+  ];
+
+  const statusVal = params.status_finalisasi || params.status;
+  if (allowedStatuses.includes(statusVal)) {
+    clean.status_finalisasi = statusVal;
   }
 
   if (['baru', 'lama'].includes(params.sort)) {
     clean.sort = params.sort;
   }
 
+  if (['KP', 'ISCP', 'TA'].includes(params.tahap)) {
+    clean.tahap = params.tahap;
+  }
+
   return clean;
 }
 
 /**
- * Format pesan error ramah pengguna untuk modul Finalisasi & Penetapan Pembimbing KP
+ * Format pesan error ramah pengguna untuk modul Finalisasi & Penetapan Pembimbing KP & ISCP
  * @param {Error|object} error - Error objek Axios atau response
  * @param {string} [defaultMessage] - Pesan cadangan jika kode tidak dikenali
  * @returns {string}
  */
 export function kaprodiFinalisasiKpErrorMessage(
   error,
-  defaultMessage = 'Terjadi kesalahan pada modul finalisasi dan penetapan pembimbing KP.'
+  defaultMessage = 'Terjadi kesalahan pada modul manajemen pembimbing.'
 ) {
   const errData = error?.response?.data?.error;
   const code = errData?.code;
@@ -92,7 +109,7 @@ export function kaprodiFinalisasiKpErrorMessage(
     return 'Dosen yang dipilih bukan kandidat Pembimbing aktif pada Program Studi ini.';
   }
   if (code === 'APPLICATION_NOT_FOUND') {
-    return 'Data pengajuan KP tidak ditemukan atau bukan milik Program Studi Anda.';
+    return 'Data pengajuan tidak ditemukan atau bukan milik Program Studi Anda.';
   }
   if (code === 'APPLICATION_NOT_READY') {
     return 'Pengajuan belum memenuhi seluruh syarat kelayakan (berkas, nilai akademik, data diri, atau review proposal belum LAYAK).';
@@ -123,16 +140,25 @@ export function kaprodiFinalisasiKpErrorMessage(
 }
 
 /**
- * Mengambil daftar antrean pengajuan KP untuk monitoring kelayakan & penetapan pembimbing
+ * Mengambil daftar antrean pengajuan untuk monitoring kelayakan & penetapan pembimbing (Cross-Stage)
  * @param {object} params
  * @param {object} [options]
  * @param {AbortSignal} [options.signal]
- * @returns {Promise<{ items: Array, pagination: object }>}
+ * @returns {Promise<{ items: Array, pagination: object, summary?: object }>}
  */
 export async function fetchKaprodiFinalisasiKpList(params = {}, { signal } = {}) {
   const cleanParams = buildFinalisasiQueryParams(params);
-  const response = await api.get('/api/kaprodi/pengajuan-kp/finalisasi', {
-    params: cleanParams,
+  const tahap = cleanParams.tahap || params.tahap;
+  const url = tahap
+    ? '/api/kaprodi/manajemen-pembimbing'
+    : '/api/kaprodi/pengajuan-kp/finalisasi';
+
+  const query = tahap ? { ...cleanParams, tahap } : cleanParams;
+  if (tahap && Number.isInteger(params.pengajuan_id) && params.pengajuan_id > 0) {
+    query.pengajuan_id = params.pengajuan_id;
+  }
+  const response = await api.get(url, {
+    params: query,
     signal,
   });
 
@@ -145,30 +171,56 @@ export async function fetchKaprodiFinalisasiKpList(params = {}, { signal } = {})
 }
 
 /**
- * Mengambil detail lengkap kelayakan dan status pengajuan KP tunggal
+ * Mengambil detail lengkap kelayakan dan status pengajuan tunggal (Cross-Stage)
  * @param {number|string} id - ID pengajuan
  * @param {object} [options]
  * @param {AbortSignal} [options.signal]
+ * @param {'KP'|'ISCP'} [options.stage]
  * @returns {Promise<object>}
  */
-export async function fetchKaprodiFinalisasiKpDetail(id, { signal } = {}) {
-  const response = await api.get(`/api/kaprodi/pengajuan-kp/${id}/finalisasi`, { signal });
-  return response.data?.data;
+export async function fetchKaprodiFinalisasiKpDetail(id, { signal, stage } = {}) {
+  const tahap = stage;
+  const url = tahap
+    ? `/api/kaprodi/manajemen-pembimbing/${id}`
+    : `/api/kaprodi/pengajuan-kp/${id}/finalisasi`;
+
+  const response = await api.get(url, {
+    params: tahap ? { tahap } : undefined,
+    signal,
+  });
+
+  const data = response.data?.data;
+  return data?.item || data;
 }
 
 /**
  * Mengambil daftar kandidat dosen pembimbing aktif di Program Studi
  * @param {object} params
  * @param {string} [params.q] - Pencarian nama atau kode dosen
- * @param {number} [params.pengajuan_id] - ID pengajuan (untuk cek usulan mahasiswa)
+ * @param {number} [params.pengajuan_id] - ID pengajuan
  * @param {number} [params.page=1]
  * @param {number} [params.limit=100]
  * @param {object} [options]
  * @param {AbortSignal} [options.signal]
+ * @param {'KP'|'ISCP'} [options.stage]
  * @returns {Promise<{ items: Array, pagination: object }>}
  */
-export async function fetchSupervisorCandidates(params = {}, { signal } = {}) {
+export async function fetchSupervisorCandidates(params = {}, { signal, stage } = {}) {
   const cleanParams = listParams(params, ['pengajuan_id']);
+  const tahap = stage || params.stage;
+
+  if (tahap === 'ISCP' && params.pengajuan_id) {
+    const response = await api.get(
+      `/api/kaprodi/manajemen-pembimbing/${params.pengajuan_id}/kandidat`,
+      { params: { tahap: 'ISCP' }, signal }
+    );
+    return (
+      response.data?.data || {
+        items: [],
+        pagination: { page: 1, limit: 20, total: 0, total_pages: 1 },
+      }
+    );
+  }
 
   const response = await api.get('/api/kaprodi/pembimbing-kp/kandidat', {
     params: cleanParams,
@@ -184,17 +236,47 @@ export async function fetchSupervisorCandidates(params = {}, { signal } = {}) {
 }
 
 /**
- * Menetapkan Dosen Pembimbing tunggal untuk satu pengajuan KP yang sudah layak
+ * Menetapkan Dosen Pembimbing tunggal untuk satu pengajuan yang sudah layak (Cross-Stage)
  * @param {number|string} id - ID pengajuan
- * @param {object} payload - { dosen_id, expected_dokumen_pengajuan_id }
+ * @param {object} payload - { dosen_id, expected_dokumen_pengajuan_id, expected_versi_topik_id }
+ * @param {object} [options]
+ * @param {'KP'|'ISCP'} [options.stage]
  * @returns {Promise<object>}
  */
-export async function assignSupervisor(id, payload = {}) {
+export async function assignSupervisor(id, payload = {}, { stage } = {}) {
+  if (stage === 'ISCP') {
+    const body = {
+      dosen_id: Number(payload.dosen_id),
+      expected_dokumen_pengajuan_id: Number(payload.expected_dokumen_pengajuan_id),
+      expected_versi_topik_id: Number(payload.expected_versi_topik_id),
+    };
+    const response = await api.post(
+      `/api/kaprodi/manajemen-pembimbing/${id}/tetapkan`,
+      body,
+      { params: { tahap: 'ISCP' } }
+    );
+    return response.data?.data;
+  }
+
   const body = {
     dosen_id: Number(payload.dosen_id),
     expected_dokumen_pengajuan_id: Number(payload.expected_dokumen_pengajuan_id),
   };
   const response = await api.post(`/api/kaprodi/pengajuan-kp/${id}/pembimbing`, body);
+  return response.data?.data;
+}
+
+/**
+ * Mengulang pewarisan pembimbing KP untuk pengajuan ISCP
+ * @param {number|string} id - ID pengajuan
+ * @returns {Promise<object>}
+ */
+export async function retryIscpInheritance(id) {
+  const response = await api.post(
+    `/api/kaprodi/manajemen-pembimbing/${id}/wariskan-ulang`,
+    {},
+    { params: { tahap: 'ISCP' } }
+  );
   return response.data?.data;
 }
 
@@ -218,28 +300,59 @@ export async function assignSupervisorBulk(assignments = []) {
 }
 
 /**
- * Mengganti Dosen Pembimbing aktif sebelum bimbingan dimulai
+ * Mengganti Dosen Pembimbing aktif sebelum bimbingan dimulai (Cross-Stage)
  * @param {number|string} id - ID pengajuan
- * @param {object} payload - { dosen_baru_id, alasan_penggantian }
+ * @param {object} payload - { dosen_baru_id, alasan_penggantian, expected_penugasan_id }
+ * @param {object} [options]
+ * @param {'KP'|'ISCP'} [options.stage]
  * @returns {Promise<object>}
  */
-export async function replaceSupervisor(id, payload = {}) {
+export async function replaceSupervisor(id, payload = {}, { stage } = {}) {
+  const dosenIdBaru = Number(payload.dosen_baru_id || payload.dosen_id_baru);
+  const alasan = String(
+    payload.alasan_penggantian || payload.alasan_perubahan || payload.alasan || ''
+  ).trim();
+
+  if (stage === 'ISCP') {
+    const body = {
+      dosen_id_baru: dosenIdBaru,
+      alasan,
+      ...(payload.expected_penugasan_id
+        ? { expected_penugasan_id: Number(payload.expected_penugasan_id) }
+        : {}),
+    };
+    const response = await api.post(
+      `/api/kaprodi/manajemen-pembimbing/${id}/ganti`,
+      body,
+      { params: { tahap: 'ISCP' } }
+    );
+    return response.data?.data;
+  }
+
   const body = {
-    dosen_baru_id: Number(payload.dosen_baru_id || payload.dosen_id_baru),
-    alasan_penggantian: String(payload.alasan_penggantian || payload.alasan_perubahan || '').trim(),
+    dosen_baru_id: dosenIdBaru,
+    alasan_penggantian: alasan,
   };
   const response = await api.post(`/api/kaprodi/pengajuan-kp/${id}/pembimbing/ganti`, body);
   return response.data?.data;
 }
 
 /**
- * Mengunduh berkas dokumen proposal pengajuan KP
+ * Mengunduh berkas dokumen proposal pengajuan (Cross-Stage)
  * @param {number|string} pengajuanId
  * @param {number|string} dokumenId
+ * @param {object} [options]
+ * @param {'KP'|'ISCP'} [options.stage]
  * @returns {Promise<Blob>}
  */
-export async function downloadProposalDocument(pengajuanId, dokumenId) {
-  const response = await api.get(`/api/kaprodi/pengajuan/${pengajuanId}/dokumen/${dokumenId}/file`, {
+export async function downloadProposalDocument(pengajuanId, dokumenId, { stage } = {}) {
+  const url =
+    stage === 'ISCP'
+      ? `/api/kaprodi/akademik/penugasan-reviewer/${pengajuanId}/dokumen/${dokumenId}/file`
+      : `/api/kaprodi/pengajuan/${pengajuanId}/dokumen/${dokumenId}/file`;
+
+  const response = await api.get(url, {
+    params: stage === 'ISCP' ? { tahap: 'ISCP' } : undefined,
     responseType: 'blob',
   });
   return response.data;

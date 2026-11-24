@@ -7,10 +7,12 @@ import {
 } from '../services/kaprodiFinalisasiKp.js';
 
 /**
- * Custom hook untuk manajemen data antrean finalisasi & penetapan pembimbing KP oleh Kaprodi
+ * Custom hook untuk manajemen data antrean finalisasi & penetapan pembimbing KP/ISCP oleh Kaprodi
  * Menyediakan state pencarian ter-debounce, filter, pagination, metrik KPI, dan integrasi React Query.
+ *
+ * @param {'KP'|'ISCP'} [stage='KP'] - Tahap akademik aktif
  */
-export default function useKaprodiFinalisasiKpList() {
+export default function useKaprodiFinalisasiKpList(stage = 'KP', { periode, pengajuan_id } = {}) {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -21,6 +23,18 @@ export default function useKaprodiFinalisasiKpList() {
     status_finalisasi: '',
     sort: 'baru',
   });
+
+  // Reset state saat tahap berganti
+  useEffect(() => {
+    setSearch('');
+    setQuery({
+      page: 1,
+      limit: 15,
+      q: '',
+      status_finalisasi: '',
+      sort: 'baru',
+    });
+  }, [stage]);
 
   // Debounce input pencarian (350ms)
   useEffect(() => {
@@ -41,15 +55,24 @@ export default function useKaprodiFinalisasiKpList() {
       page: query.page,
       limit: query.limit,
       sort: query.sort,
+      tahap: stage,
     };
     if (query.q) p.q = query.q;
     if (query.status_finalisasi) p.status_finalisasi = query.status_finalisasi;
+    if (periode) p.periode = periode;
+    if (pengajuan_id) p.pengajuan_id = pengajuan_id;
     return p;
-  }, [query]);
+  }, [query, stage, periode, pengajuan_id]);
+
+  const summaryParams = useMemo(() => ({
+    page: 1,
+    limit: 1,
+    tahap: stage,
+  }), [stage]);
 
   // React Query antrean utama dengan pagination
   const listQuery = useQuery({
-    queryKey: ['kaprodi-finalisasi-kp-list', activeParams],
+    queryKey: ['kaprodi-finalisasi-kp-list', stage, activeParams],
     queryFn: ({ signal }) => fetchKaprodiFinalisasiKpList(activeParams, { signal }),
     placeholderData: keepPreviousData,
     refetchInterval: 120000,
@@ -58,24 +81,40 @@ export default function useKaprodiFinalisasiKpList() {
 
   // React Query untuk kalkulasi ringkasan metrik KPI global (tanpa filter status)
   const summaryQuery = useQuery({
-    queryKey: ['kaprodi-finalisasi-kp-summary'],
-    queryFn: ({ signal }) => fetchKaprodiFinalisasiKpList({ page: 1, limit: 1 }, { signal }),
+    queryKey: ['kaprodi-finalisasi-kp-summary', stage],
+    queryFn: ({ signal }) => fetchKaprodiFinalisasiKpList(summaryParams, { signal }),
     refetchInterval: 120000,
     refetchIntervalInBackground: false,
   });
 
   // Hitung metrik KPI ringkasan
   const counts = useMemo(() => {
-    if (summaryQuery.data?.summary) return summaryQuery.data.summary;
+    const summary = summaryQuery.data?.summary;
     const allItems = summaryQuery.data?.items || [];
+    const total = summaryQuery.data?.pagination?.total ?? allItems.length;
+
+    if (summary) {
+      return {
+        belumSiap: summary.BELUM_SIAP ?? 0,
+        siapDitetapkan: summary.SIAP_DITETAPKAN ?? 0,
+        siapDiwariskan: summary.SIAP_DIWARISKAN ?? 0,
+        perluPenetapan: summary.PERLU_PENETAPAN_MANUAL ?? 0,
+        sudahDitetapkan: summary.SUDAH_DITETAPKAN ?? 0,
+        total,
+      };
+    }
+
     const belumSiap = allItems.filter((i) => i.status_finalisasi === 'BELUM_SIAP').length;
     const siapDitetapkan = allItems.filter((i) => i.status_finalisasi === 'SIAP_DITETAPKAN').length;
+    const siapDiwariskan = allItems.filter((i) => i.status_finalisasi === 'SIAP_DIWARISKAN').length;
+    const perluPenetapan = allItems.filter((i) => i.status_finalisasi === 'PERLU_PENETAPAN_MANUAL').length;
     const sudahDitetapkan = allItems.filter((i) => i.status_finalisasi === 'SUDAH_DITETAPKAN').length;
-    const total = summaryQuery.data?.pagination?.total ?? allItems.length;
 
     return {
       belumSiap,
       siapDitetapkan,
+      siapDiwariskan,
+      perluPenetapan,
       sudahDitetapkan,
       total,
     };

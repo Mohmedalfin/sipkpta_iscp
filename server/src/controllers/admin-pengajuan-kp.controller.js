@@ -138,3 +138,5 @@ export function approveAllAdminKpController(prisma) {
     catch (error) { failure(error, response, next); }
   };
 }
+
+export { positiveId as parseAdminApplicationId, note as parseAdminApplicationNote, parseBody as parseAdminApplicationPayload };

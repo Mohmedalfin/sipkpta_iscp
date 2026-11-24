@@ -412,6 +412,7 @@ export default function PengajuanKpPage() {
         <KpScheduleBanner
           jadwal={opsiForm?.jadwal}
           dataDiri={opsiForm?.data_diri}
+          isSubmittedState={isSubmittedState}
           loading={loading}
         />
       )}
@@ -427,7 +428,7 @@ export default function PengajuanKpPage() {
       {/* KONDISI A: Pengajuan Sudah Terkirim (Tracking State)         */}
       {/* ============================================================ */}
       {isSubmittedState ? (
-        <>
+        <section id="pelacakan-kp" className="space-y-6">
           <KpApplicationTracker
             pengajuan={activePengajuan}
             reviews={reviews}
@@ -441,7 +442,7 @@ export default function PengajuanKpPage() {
               activePengajuan.status_pemeriksaan_akademik === 'BELUM_OK') &&
             <KpAdministrativeRevision pengajuan={activePengajuan}
               persyaratan={opsiForm?.persyaratan || []} onRefresh={loadPageData} />}
-        </>
+        </section>
       ) : !isScheduleOpen && !activePengajuan ? (
         /* ============================================================ */
         /* KONDISI B: Jadwal Ditutup & Mahasiswa Belum Memiliki Pengajuan */
@@ -454,7 +455,7 @@ export default function PengajuanKpPage() {
         /* ============================================================ */
         /* KONDISI C: Mode Formulir Pengajuan (Draf Aktif / Pengisian)   */
         /* ============================================================ */
-        <div className="space-y-6">
+        <div id="formulir-kp" className="space-y-6">
           {/* Banner Pemeriksaan Prasyarat Data Diri */}
           <KpPrerequisiteCheck dataDiri={opsiForm?.data_diri} />
 

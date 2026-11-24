@@ -58,8 +58,20 @@ test('buildFinalisasiQueryParams menerima seluruh varian enum status_finalisasi 
     'SIAP_DITETAPKAN'
   );
   assert.equal(
+    buildFinalisasiQueryParams({ status_finalisasi: 'SIAP_DIWARISKAN' }).status_finalisasi,
+    'SIAP_DIWARISKAN'
+  );
+  assert.equal(
+    buildFinalisasiQueryParams({ status_finalisasi: 'PERLU_PENETAPAN_MANUAL' }).status_finalisasi,
+    'PERLU_PENETAPAN_MANUAL'
+  );
+  assert.equal(
     buildFinalisasiQueryParams({ status_finalisasi: 'SUDAH_DITETAPKAN' }).status_finalisasi,
     'SUDAH_DITETAPKAN'
+  );
+  assert.equal(
+    buildFinalisasiQueryParams({ tahap: 'ISCP' }).tahap,
+    'ISCP'
   );
 });
 
@@ -75,7 +87,7 @@ test('kaprodiFinalisasiKpErrorMessage memetakan kode error spesifik backend ke t
     kaprodiFinalisasiKpErrorMessage({
       response: { data: { error: { code: 'APPLICATION_NOT_FOUND' } } },
     }),
-    'Data pengajuan KP tidak ditemukan atau bukan milik Program Studi Anda.'
+    'Data pengajuan tidak ditemukan atau bukan milik Program Studi Anda.'
   );
 
   assert.equal(

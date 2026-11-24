@@ -1,13 +1,21 @@
-import { useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './AuthContext.jsx';
 import { connectRealtime } from '../services/realtime.js';
 import { isRealtimeQuery } from '../services/realtimeQueries.js';
 
+const RealtimeChangesContext = createContext(null);
+
+export function useRealtimeChanges() {
+  return useContext(RealtimeChangesContext);
+}
+
 function ScopedDataProvider({ user, children }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: {
     staleTime: 30000, gcTime: 300000, retry: 1, refetchOnWindowFocus: true,
   } } }));
+  const enqueueRef = useRef(null);
+  const enqueue = useCallback((event) => enqueueRef.current?.(event), []);
   useEffect(() => {
     if (!['MAHASISWA', 'ADMIN_PRODI', 'KAPRODI', 'REVIEWER', 'PEMBIMBING'].includes(user?.activeRole)) return undefined;
     const controller = new AbortController();
@@ -29,6 +37,11 @@ function ScopedDataProvider({ user, children }) {
       });
     };
     const schedule = () => { if (!timer) timer = setTimeout(flush, 250); };
+    function enqueueChange(event) {
+      changed.set(event.type + ':' + event.resource_id, event);
+      schedule();
+    }
+    enqueueRef.current = enqueueChange;
     const visible = () => { if (document.visibilityState !== 'hidden' && (refreshAll || changed.size)) schedule(); };
     document.addEventListener('visibilitychange', visible);
     void connectRealtime({ signal: controller.signal, onEvent: (type, data) => {
@@ -36,17 +49,22 @@ function ScopedDataProvider({ user, children }) {
       if (type === 'change' && data.schema_version === 1 &&
         ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated', 'bimbingan.updated', 'bimbingan.draft.updated', 'notifikasi.updated'].includes(data.type) &&
         Number.isSafeInteger(data.resource_id)) {
-        changed.set(`${data.type}:${data.resource_id}`, data); schedule();
+        enqueueChange(data);
       }
     } });
     return () => {
+      enqueueRef.current = null;
       controller.abort();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visible);
     };
   }, [client, user?.activeRole]);
   useEffect(() => () => { void client.cancelQueries(); client.clear(); }, [client]);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <RealtimeChangesContext.Provider value={enqueue}>{children}</RealtimeChangesContext.Provider>
+    </QueryClientProvider>
+  );
 }
 
 export default function ServerDataProvider({ children }) {

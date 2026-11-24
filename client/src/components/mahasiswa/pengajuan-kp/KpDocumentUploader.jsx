@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
   IconArrowUpTray,
@@ -614,24 +615,14 @@ export default function KpDocumentUploader({
           />
 
           {/* Modal Container */}
-          <div className="relative flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div className="relative w-full max-w-4xl h-[90vh] rounded-[22px] bg-white shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <IconDocumentText className="size-5 text-brand" />
-                <h3 id="preview-title" className="text-sm font-bold text-ink sm:text-base">
-                  Pratinjau: {previewState.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={handleClosePreview}
-                className="rounded-lg p-1.5 text-secondary hover:bg-subtle focus:outline-hidden"
-                aria-label="Tutup pratinjau"
-              >
-                <IconClose className="size-5" />
-              </button>
-            </div>
+            <ModalHeader
+              title={`Pratinjau: ${previewState.title}`}
+              titleId="preview-title"
+              subtitle="Pratinjau Berkas Dokumen Persyaratan Pengajuan"
+              onClose={handleClosePreview}
+            />
 
             {/* Modal Content */}
             <div className="relative flex-1 overflow-hidden bg-canvas p-3 sm:p-4">

@@ -1,3 +1,4 @@
+import { lockKpApplication } from './kp-application-lock.service.js';
 import { afterKpChange } from './realtime.service.js';
 import { createNotifikasi, studentRecipient } from './notifikasi.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
@@ -35,6 +36,8 @@ async function prodiScope(prisma, actorUserId) {
     throw error;
   }
 }
+
+export { prodiScope as resolveFinalisasiKpProdi };
 
 function whereApplication(prodiId) {
   return { ...context, mahasiswa: { program_studi_id: prodiId } };
@@ -175,10 +178,6 @@ export async function listKandidatPembimbingKp(prisma, actorUserId, query) {
     total_pages: Math.ceil(total / query.limit) } };
 }
 
-async function lock(tx, id) {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261108, ${id}::int) IS NULL AS locked`;
-}
-
 export function assignPembimbingKpBulk(prisma, actorUserId, assignments) {
   return afterKpChange(prisma, 'pengajuan.assignment.updated',
     () => assignPembimbingBulk(prisma, actorUserId, assignments),
@@ -191,7 +190,7 @@ async function assignPembimbingBulk(prisma, actorUserId, assignments) {
     const results = [];
     for (const mapping of [...assignments].sort((a, b) => a.pengajuan_id - b.pengajuan_id)) {
       const { pengajuan_id: id, dosen_id: dosenId, expected_dokumen_pengajuan_id: expected } = mapping;
-      await lock(tx, id);
+      await lockKpApplication(tx, id);
       const item = await scopedApplication(tx, id, prodiId);
       const readiness = getKelayakanPenetapan(item);
       if (readiness.pembimbing) {
@@ -264,17 +263,22 @@ export function replacePembimbingKp(prisma, actorUserId, id, newDosenId, reason)
     () => replacePembimbing(prisma, actorUserId, id, newDosenId, reason), [id]);
 }
 
+export async function assertNoSupervisorGuidance(tx, id) {
+  const first = await tx.bimbingan.findFirst({ where: { pengajuan_id: id }, select: { id: true } });
+  if (first) throw new FinalisasiKpError(409, 'SUPERVISION_STARTED', 'Bimbingan sudah dimulai; penggantian tidak tersedia.');
+}
+
+export { candidate as requireSupervisorCandidate, candidateWhere as supervisorCandidateWhere };
+
 async function replacePembimbing(prisma, actorUserId, id, newDosenId, reason) {
   return serializable(prisma, async (tx) => {
     const prodiId = await prodiScope(tx, actorUserId);
-    await lock(tx, id);
+    await lockKpApplication(tx, id);
     const item = await scopedApplication(tx, id, prodiId);
     const old = getKelayakanPenetapan(item).pembimbing;
     if (!old) throw new FinalisasiKpError(409, 'SUPERVISOR_NOT_ASSIGNED', 'Pembimbing aktif tidak ditemukan.');
     if (old.dosen_id === newDosenId) throw new FinalisasiKpError(409, 'SAME_SUPERVISOR', 'Pembimbing pengganti harus berbeda.');
-    // Semua record bimbingan, termasuk draft/offline, dianggap aktivitas; fail closed.
-    if (await tx.bimbingan.count({ where: { pengajuan_id: id } }) > 0) throw new FinalisasiKpError(409,
-      'SUPERVISION_STARTED', 'Bimbingan sudah dimulai; penggantian tidak tersedia.');
+    await assertNoSupervisorGuidance(tx, id);
     await candidate(tx, newDosenId, prodiId);
     const now = new Date();
     await tx.penugasanDosen.update({ where: { id: old.id }, data: {

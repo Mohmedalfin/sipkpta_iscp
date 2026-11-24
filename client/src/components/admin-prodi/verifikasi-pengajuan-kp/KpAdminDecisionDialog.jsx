@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconCheckCircle,
   IconClose,
@@ -56,130 +57,104 @@ export default function KpAdminDecisionDialog({
       />
 
       {/* Modal Dialog */}
-      <div className="relative w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-2xl transition-all">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <span
-              className={`flex size-10 items-center justify-center rounded-xl border ${
-                isReject
-                  ? 'border-rose-200 bg-rose-50 text-danger'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              }`}
-            >
-              {isReject ? (
-                <IconExclamationTriangle className="size-5" />
-              ) : (
-                <IconCheckCircle className="size-5" />
-              )}
-            </span>
-            <div>
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${
-                  isReject ? 'text-danger' : 'text-emerald-700'
+      <div className="relative w-full max-w-md max-h-[90vh] rounded-[22px] bg-white shadow-2xl overflow-hidden flex flex-col transition-all">
+        <ModalHeader
+          title={
+            isApproveAll
+              ? 'ACC Semua Persyaratan KP'
+              : isReject
+              ? 'Tolak Pengajuan KP'
+              : 'ACC Administratif Pengajuan KP'
+          }
+          titleId="decision-dialog-title"
+          subtitle={
+            isApproveAll
+              ? 'Tindakan Satu Klik'
+              : isReject
+              ? 'Penolakan Terminal'
+              : 'Persetujuan Final'
+          }
+          onClose={onClose}
+          disabled={loading}
+        />
+
+        <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] p-5 sm:p-6 space-y-4">
+          <p className="text-xs leading-relaxed text-secondary">
+            {isApproveAll
+              ? 'Saya telah memeriksa Berkas dan Nilai mahasiswa ini dan menyatakan persyaratan administratif KP memenuhi ketentuan.'
+              : isReject
+              ? 'Pengajuan ini akan ditolak secara administratif. Mahasiswa akan menerima notifikasi penolakan beserta alasan tertulis.'
+              : 'Menyatakan pengajuan KP mahasiswa telah memenuhi seluruh persyaratan berkas dan akademik Program Studi.'}
+          </p>
+
+          <form onSubmit={handleConfirmSubmit} className="space-y-4">
+            {!isApproveAll && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-ink">
+                  {isReject ? (
+                    <span>
+                      Alasan Penolakan <span className="text-danger">*</span>
+                    </span>
+                  ) : (
+                    <span>Catatan Keputusan (Opsional)</span>
+                  )}
+                </label>
+                <textarea
+                  rows={3}
+                  value={catatan}
+                  onChange={(e) => {
+                    setCatatan(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  disabled={loading}
+                  placeholder={
+                    isReject
+                      ? 'Tuliskan alasan penolakan secara jelas dan objektif...'
+                      : 'Tuliskan catatan tambahan untuk mahasiswa bila diperlukan...'
+                  }
+                  className={`w-full rounded-lg border p-2.5 text-xs text-ink placeholder:text-muted focus:outline-hidden focus:ring-1 ${
+                    errorMessage
+                      ? 'border-danger focus:ring-danger'
+                      : 'border-line focus:border-brand focus:ring-brand'
+                  }`}
+                />
+                {errorMessage && (
+                  <p className="mt-1 text-[11px] font-medium text-danger">
+                    {errorMessage}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={onClose}
+                className="rounded-lg border border-line bg-white px-3.5 py-2 text-xs font-semibold text-secondary shadow-2xs hover:bg-subtle focus:outline-hidden"
+              >
+                Batal
+              </button>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-xs focus:outline-hidden disabled:opacity-50 ${
+                  isReject
+                    ? 'bg-danger hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
                 }`}
               >
+                {loading && <IconSpinner className="size-3.5 animate-spin" />}
                 {isApproveAll
-                  ? 'Tindakan Satu Klik'
+                  ? 'Ya, ACC Semua'
                   : isReject
-                  ? 'Penolakan Terminal'
-                  : 'Persetujuan Final'}
-              </span>
-              <h3 id="decision-dialog-title" className="text-base font-bold text-ink">
-                {isApproveAll
-                  ? 'ACC Semua Persyaratan KP'
-                  : isReject
-                  ? 'Tolak Pengajuan KP'
-                  : 'ACC Administratif Pengajuan KP'}
-              </h3>
+                  ? 'Ya, Tolak Pengajuan'
+                  : 'Ya, Setujui (ACC)'}
+              </button>
             </div>
-          </div>
-
-          {!loading && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1 text-muted hover:bg-subtle hover:text-ink focus:outline-hidden"
-            >
-              <IconClose className="size-4" />
-            </button>
-          )}
+          </form>
         </div>
-
-        <p className="mt-3 text-xs leading-relaxed text-secondary">
-          {isApproveAll
-            ? 'Saya telah memeriksa Berkas dan Nilai mahasiswa ini dan menyatakan persyaratan administratif KP memenuhi ketentuan.'
-            : isReject
-            ? 'Pengajuan ini akan ditolak secara administratif. Mahasiswa akan menerima notifikasi penolakan beserta alasan tertulis.'
-            : 'Menyatakan pengajuan KP mahasiswa telah memenuhi seluruh persyaratan berkas dan akademik Program Studi.'}
-        </p>
-
-        <form onSubmit={handleConfirmSubmit} className="mt-4 space-y-4">
-          {!isApproveAll && (
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink">
-                {isReject ? (
-                  <span>
-                    Alasan Penolakan <span className="text-danger">*</span>
-                  </span>
-                ) : (
-                  <span>Catatan Keputusan (Opsional)</span>
-                )}
-              </label>
-              <textarea
-                rows={3}
-                value={catatan}
-                onChange={(e) => {
-                  setCatatan(e.target.value);
-                  if (errorMessage) setErrorMessage('');
-                }}
-                disabled={loading}
-                placeholder={
-                  isReject
-                    ? 'Tuliskan alasan penolakan secara jelas dan objektif...'
-                    : 'Tuliskan catatan tambahan untuk mahasiswa bila diperlukan...'
-                }
-                className={`w-full rounded-lg border p-2.5 text-xs text-ink placeholder:text-muted focus:outline-hidden focus:ring-1 ${
-                  errorMessage
-                    ? 'border-danger focus:ring-danger'
-                    : 'border-line focus:border-brand focus:ring-brand'
-                }`}
-              />
-              {errorMessage && (
-                <p className="mt-1 text-[11px] font-medium text-danger">
-                  {errorMessage}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={onClose}
-              className="rounded-lg border border-line bg-white px-3.5 py-2 text-xs font-semibold text-secondary shadow-2xs hover:bg-subtle focus:outline-hidden"
-            >
-              Batal
-            </button>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-xs focus:outline-hidden disabled:opacity-50 ${
-                isReject
-                  ? 'bg-danger hover:bg-rose-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-              }`}
-            >
-              {loading && <IconSpinner className="size-3.5 animate-spin" />}
-              {isApproveAll
-                ? 'Ya, ACC Semua'
-                : isReject
-                ? 'Ya, Tolak Pengajuan'
-                : 'Ya, Setujui (ACC)'}
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   );

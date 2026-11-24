@@ -136,6 +136,13 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       const own = (suffix = '') => `/api/pengajuan/${application.id}/bimbingan${suffix}`;
       const supervisor = (suffix = '') => `/api/pembimbing/bimbingan${suffix}`;
 
+      const inbox = (token = student.token) => req('/api/notifikasi', token);
+      async function unread() {
+        const response = await req('/api/notifikasi/belum-dibaca/count', student.token);
+        assert.equal(response.status, 200);
+        return response.body.data.count;
+      }
+
       const contextPath = '/api/pengajuan/bimbingan/konteks';
 
       await t.test('context memilih pengajuan KP milik mahasiswa', async () => {
@@ -166,6 +173,14 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
           tanggal_bimbingan: '2026-11-10', ringkasan: 'Diskusi ERD' });
         assert.equal(created.status, 201);
         ids.first = created.body.data.id;
+        assert.equal((await req(own('/' + ids.first), student.token)).body.data.status_bimbingan, 'DRAFT');
+        assert.equal((await req(supervisor('/' + ids.first), mentor.token)).status, 404);
+        assert.equal((await req(supervisor('/' + ids.first + '/lampiran/1/file'), mentor.token)).status, 404);
+        assert.equal((await req(supervisor(), mentor.token)).body.data.pagination.total, 0);
+        assert.equal((await req(supervisor('?status_bimbingan=DRAFT'), mentor.token)).body.data.pagination.total, 0);
+        const draftDecision = { expected_versi_pengiriman: 1, hasil: 'TERVALIDASI' };
+        assert.equal((await req(supervisor('/' + ids.first + '/keputusan'), mentor.token, 'POST', draftDecision)).status, 404);
+
         assert.deepEqual(events.student.map(({ type }) => type), ['bimbingan.draft.updated']);
         assert.equal(events.mentor.length, 0);
         assert.equal((await req(own(`/${ids.first}/kirim`), student.token, 'POST', {})).status, 200);
@@ -197,6 +212,10 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal((await req(supervisor(`/${ids.first}/keputusan`), mentor.token,
           'POST', { hasil: 'PERLU_PERBAIKAN', expected_versi_pengiriman: 1,
             catatan: 'Perbaiki ringkasan' })).status, 200);
+        assert.equal(await unread(), 1);
+        const revisionNotice = (await inbox()).body.data.items[0];
+        assert.equal(revisionNotice.judul, 'Bimbingan KP perlu perbaikan');
+        assert.doesNotMatch(revisionNotice.pesan, /Perbaiki ringkasan/);
         const validPdf = pdf();
         assert.equal((await req(own(`/${ids.first}/revisi`), student.token, 'POST',
           { ringkasan: 'Diskusi ERD revisi 1' }, [validPdf])).status, 200);
@@ -217,8 +236,33 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal((await req(own(`/${ids.first}`), outsider.token)).status, 404);
         assert.equal((await req(own(`/${ids.first}/riwayat`), outsider.token)).status, 404);
         assert.deepEqual((await req(own(`/${ids.first}/lampiran/${firstFile}/file`), student.token)).body, validPdf);
-        assert.equal((await req(supervisor(`/${ids.first}/keputusan`), mentor.token,
-          'POST', { hasil: 'TERVALIDASI', expected_versi_pengiriman: 3 })).status, 200);
+        const stream = await fetch(base + '/api/realtime/events', {
+          headers: { Authorization: 'Bearer ' + student.token },
+          signal: AbortSignal.timeout(10000),
+        });
+        assert.equal(stream.status, 200);
+        const reader = stream.body.getReader();
+        try {
+          assert.equal((await req(supervisor(`/${ids.first}/keputusan`), mentor.token,
+            'POST', { hasil: 'TERVALIDASI', expected_versi_pengiriman: 3 })).status, 200);
+          const decoder = new TextDecoder();
+          let frames = '';
+          while (!frames.includes('notifikasi.updated')) {
+            const { done, value } = await reader.read();
+            assert.equal(done, false);
+            frames += decoder.decode(value, { stream: true });
+          }
+          assert.match(frames, /"resource_type":"notifikasi"/);
+        } finally {
+          await reader.cancel();
+        }
+        assert.equal(await unread(), 3);
+        const notices = (await inbox()).body.data.items;
+        assert.equal(notices[0].judul, 'Bimbingan KP tervalidasi');
+        assert.ok(notices.every((notice) => notice.kategori_notifikasi === 'BIMBINGAN_KP' &&
+          notice.tautan_internal === '/mahasiswa/bimbingan/kp'));
+        assert.equal((await inbox(outsider.token)).body.data.pagination.total, 0);
+        assert.equal((await inbox(mentor.token)).body.data.pagination.total, 0);
         assert.equal((await req(supervisor(`/${ids.first}/keputusan`), mentor.token,
           'POST', { hasil: 'TERVALIDASI', expected_versi_pengiriman: 3, catatan: 'Berbeda' })).status, 409);
         assert.equal((await req(own(`/${ids.first}/revisi`), student.token, 'POST', {})).status, 409);
@@ -240,12 +284,19 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
           assert.equal((await req(own(`/${itemId}/kirim`), student.token, 'POST', {})).status, 200);
         }
         const eventsBeforeBulk = events.mentor.length;
+        const notificationEventCount = () => events.student.filter((event) => event.type === 'notifikasi.updated').length;
+        const noticesBeforeBulk = await unread();
+        const noticeEventsBeforeBulk = notificationEventCount();
+        assert.equal(noticesBeforeBulk, 4);
+        assert.equal((await inbox()).body.data.items[0].judul, 'Bimbingan KP ditolak');
         const invalidBulk = { konfirmasi_sudah_diperiksa: true, items: [
           { bimbingan_id: ids.fourth, expected_versi_pengiriman: 1 },
-          { bimbingan_id: ids.third, expected_versi_pengiriman: 1 }] };
+          { bimbingan_id: ids.fifth, expected_versi_pengiriman: 2 }] };
         assert.equal((await req(supervisor('/bulk-validasi'), mentor.token, 'POST', invalidBulk)).status, 409);
         assert.equal((await db.bimbingan.findUnique({ where: { id: ids.fourth } })).status_bimbingan, 'MENUNGGU_VALIDASI');
         assert.equal(events.mentor.length, eventsBeforeBulk);
+        assert.equal(await unread(), noticesBeforeBulk);
+        assert.equal(notificationEventCount(), noticeEventsBeforeBulk);
         const bulk = { konfirmasi_sudah_diperiksa: true, items: [
           { bimbingan_id: ids.fourth, expected_versi_pengiriman: 1 },
           { bimbingan_id: ids.fifth, expected_versi_pengiriman: 1 }] };
@@ -254,6 +305,9 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal((await req(supervisor(`/${ids.fourth}/keputusan`), mentor.token, 'POST',
           { hasil: 'TERVALIDASI', expected_versi_pengiriman: 1 })).body.data.idempotent, true);
         assert.equal(events.mentor.length, eventsBeforeBulk + 1);
+        assert.equal(await unread(), noticesBeforeBulk + 1);
+        assert.equal(notificationEventCount(), noticeEventsBeforeBulk + 1);
+        assert.match((await inbox()).body.data.items[0].pesan, /^2 sesi bimbingan KP/);
         const result = await req(own('/progres'), student.token);
         assert.equal(result.body.data.jumlah.tervalidasi, 3);
         assert.equal(result.body.data.jumlah.ditolak, 1);
@@ -309,11 +363,13 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
 
         const bulk = { konfirmasi_sudah_diperiksa: true,
           items: idsParallel.map((itemId) => ({ bimbingan_id: itemId, expected_versi_pengiriman: 1 })) };
+        const noticesBeforeConcurrentBulk = await unread();
         const results = await Promise.all([
           req(supervisor('/bulk-validasi'), mentor.token, 'POST', bulk),
           req(supervisor('/bulk-validasi'), mentor.token, 'POST', bulk),
         ]);
         assert.ok(results.every((result) => result.status === 200));
+        assert.equal(await unread(), noticesBeforeConcurrentBulk + 1);
         for (const itemId of idsParallel) {
           assert.equal(await db.riwayatBimbingan.count({ where: { bimbingan_id: itemId } }), 2);
         }
@@ -349,6 +405,26 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal(result.body.data.jumlah.tervalidasi, 0);
         assert.equal((await req(`/api/pengajuan/${next.id}/bimbingan/${ids.first}`, student.token)).status, 404);
       });
+      await t.test('ringkasan menghitung lebih dari 100 kiriman aktif dan mengabaikan draf', async () => {
+        const endpoint = supervisor('/ringkasan');
+        assert.equal((await req(endpoint, null)).status, 401);
+        assert.equal((await req(endpoint, reviewer.token)).status, 403);
+        assert.equal((await req(endpoint + '?limit=1', mentor.token)).status, 400);
+        const baseline = (await req(endpoint, mentor.token)).body.data;
+        await db.bimbingan.createMany({ data: [
+          ...Array.from({ length: 105 }, () => ({
+            pengajuan_id: application.id, jenis_bimbingan: 'ONLINE',
+            status_bimbingan: 'MENUNGGU_VALIDASI', versi_pengiriman_terakhir: 1,
+          })),
+          { pengajuan_id: application.id, jenis_bimbingan: 'ONLINE' },
+        ] });
+        assert.deepEqual((await req(endpoint, mentor.token)).body.data, {
+          ...baseline, menunggu: baseline.menunggu + 105, total: baseline.total + 105,
+        });
+        assert.deepEqual((await req(endpoint, otherMentor.token)).body.data, {
+          menunggu: 0, tervalidasi: 0, perbaikan: 0, ditolak: 0, total: 0,
+        });
+      });
     } finally {
       if (server) await new Promise((resolve) => server.close(resolve));
       // Cleanup hanya record fixture yang dibuat setelah verifikasi nama TEST.
@@ -372,6 +448,12 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       await db.mahasiswa.deleteMany({ where: { id: { in: ids.students } } });
       await db.dosen.deleteMany({ where: { id: { in: ids.lecturers } } });
       await db.userRole.deleteMany({ where: { user_id: { in: ids.users } } });
+      const notificationIds = (await db.notifikasi.findMany({
+        where: { dibuat_oleh_user_id: { in: ids.users }, kategori_notifikasi: 'BIMBINGAN_KP' },
+        select: { id: true },
+      })).map((notice) => notice.id);
+      await db.notifikasiPenerima.deleteMany({ where: { notifikasi_id: { in: notificationIds } } });
+      await db.notifikasi.deleteMany({ where: { id: { in: notificationIds } } });
       await db.user.deleteMany({ where: { id: { in: ids.users } } });
       if (ids.period) await db.periodeAkademik.delete({ where: { id: ids.period } });
       if (ids.secondPeriod) await db.periodeAkademik.delete({ where: { id: ids.secondPeriod } });

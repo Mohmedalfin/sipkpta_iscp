@@ -1,3 +1,4 @@
+import { disabledReviewerWorkspace, WORKSPACE_STAGES } from '../services/kaprodi-workspace.service.js';
 import {
   assignKpReviewerBulk, assignKpReviewers, deactivateKpReviewer,
   downloadKpForReviewer, getKpForReviewer, listKpForReviewer,
@@ -5,6 +6,12 @@ import {
   replaceKpReviewer,
   PENUGASAN_REVIEWER_KP,
 } from '../services/penugasan-reviewer-kp.service.js';
+
+import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
+
+function routeStage(request, workspace) {
+  return workspace ? REVIEW_STAGES.includes(request.query.tahap) && request.query.tahap : 'KP';
+}
 
 function invalid(response) {
   response.status(400).json({ success: false,
@@ -44,12 +51,13 @@ function reason(value) {
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(trimmed) ? trimmed : null;
 }
 
-function query(request, kind) {
+function query(request, kind, workspace = false) {
   const allowed = kind === 'applications'
-    ? ['periode', 'status_pengajuan', 'status_penugasan_reviewer', 'q', 'page', 'limit', 'sort']
-    : kind === 'candidates' ? ['q', 'page', 'limit', 'pengajuan_id']
-      : ['dosen_id', 'periode', 'status', 'q', 'page', 'limit'];
+    ? ['periode', 'status_pengajuan', 'status_penugasan_reviewer', 'q', 'page', 'limit', 'sort', 'tahap']
+    : kind === 'candidates' ? ['q', 'page', 'limit', 'pengajuan_id', ...(workspace ? ['tahap'] : [])]
+      : ['dosen_id', 'periode', 'status', 'q', 'page', 'limit', 'tahap'];
   const input = request.query;
+  if (workspace && !routeStage(request, true)) return null;
   if (Object.keys(input).some((key) => !allowed.includes(key))) return null;
   const page = input.page === undefined ? 1 : id(input.page);
   const limit = input.limit === undefined ? 20 : id(input.limit);
@@ -64,8 +72,9 @@ function query(request, kind) {
     input.status !== undefined && ![
       PENUGASAN_REVIEWER_KP.AKTIF, PENUGASAN_REVIEWER_KP.NONAKTIF,
     ].includes(input.status) ||
+    input.tahap !== undefined && !WORKSPACE_STAGES.includes(input.tahap) ||
     input.sort !== undefined && !['baru', 'lama'].includes(input.sort)) return null;
-  return { page, limit, q: q.trim(), sort: input.sort || 'baru',
+  return { page, limit, tahap: input.tahap ?? 'KP', q: q.trim(), sort: input.sort || 'baru',
     periode: input.periode ? id(input.periode) : null,
     pengajuan_id: input.pengajuan_id ? id(input.pengajuan_id) : null,
     dosen_id: input.dosen_id ? id(input.dosen_id) : null,
@@ -84,8 +93,14 @@ function handler(prisma, service, parse, successStatus = 200) {
   };
 }
 
+function stageAwareKpList(service) {
+  return (prisma, parsed) => parsed.tahap === 'KP'
+    ? service(prisma, parsed)
+    : disabledReviewerWorkspace(prisma, parsed);
+}
+
 export function listKpForReviewerController(prisma) {
-  return handler(prisma, listKpForReviewer, (request) => {
+  return handler(prisma, stageAwareKpList(listKpForReviewer), (request) => {
     const parsed = query(request, 'applications');
     return parsed ? [parsed] : null;
   });
@@ -98,13 +113,14 @@ export function getKpForReviewerController(prisma) {
   });
 }
 
-export function downloadKpForReviewerController(prisma) {
+export function downloadKpForReviewerController(prisma, workspace = false) {
   return async (request, response, next) => {
     const applicationId = id(request.params.id);
     const documentId = id(request.params.dokumenId);
-    if (!applicationId || !documentId) return invalid(response);
+    const stage = routeStage(request, workspace);
+    if (!applicationId || !documentId || !stage) return invalid(response);
     try {
-      const file = await downloadKpForReviewer(prisma, applicationId, documentId);
+      const file = await downloadKpForReviewer(prisma, applicationId, documentId, stage);
       response.set({ 'Content-Type': file.mimeType,
         'Content-Disposition': `attachment; filename="${file.filename.replace(/["\\\r\n]/g, '_')}"`,
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
@@ -113,9 +129,9 @@ export function downloadKpForReviewerController(prisma) {
   };
 }
 
-export function listReviewerCandidatesController(prisma) {
+export function listReviewerCandidatesController(prisma, workspace = false) {
   return handler(prisma, listReviewerCandidates, (request) => {
-    const parsed = query(request, 'candidates');
+    const parsed = query(request, 'candidates', workspace);
     return parsed ? [parsed] : null;
   });
 }
@@ -128,44 +144,48 @@ export function listKpReviewersController(prisma) {
 }
 
 export function listReviewerAssignmentsController(prisma) {
-  return handler(prisma, listReviewerAssignments, (request) => {
+  return handler(prisma, stageAwareKpList(listReviewerAssignments), (request) => {
     const parsed = query(request, 'assignments');
     return parsed ? [parsed] : null;
   });
 }
 
-export function assignKpReviewersController(prisma) {
+export function assignKpReviewersController(prisma, workspace = false) {
   return handler(prisma, assignKpReviewers, (request) => {
     const applicationId = id(request.params.id);
     const dosenIds = body(request.body, ['dosen_ids']) && ids(request.body.dosen_ids, 20);
-    return applicationId && dosenIds ? [applicationId, dosenIds, request.auth.user.id] : null;
+    const stage = routeStage(request, workspace);
+    return applicationId && dosenIds && stage ? [applicationId, dosenIds, request.auth.user.id, stage] : null;
   });
 }
 
-export function assignKpReviewerBulkController(prisma) {
+export function assignKpReviewerBulkController(prisma, workspace = false) {
   return handler(prisma, assignKpReviewerBulk, (request) => {
     const applicationIds = body(request.body, ['pengajuan_ids', 'dosen_id']) &&
       ids(request.body.pengajuan_ids, 100);
     const dosenId = request.body?.dosen_id;
-    return applicationIds && Number.isSafeInteger(dosenId) && dosenId > 0 && dosenId <= 2147483647
-      ? [applicationIds, dosenId, request.auth.user.id] : null;
+    const stage = routeStage(request, workspace);
+    return applicationIds && stage && Number.isSafeInteger(dosenId) && dosenId > 0 && dosenId <= 2147483647
+      ? [applicationIds, dosenId, request.auth.user.id, stage] : null;
   });
 }
 
-export function deactivateKpReviewerController(prisma) {
+export function deactivateKpReviewerController(prisma, workspace = false) {
   return handler(prisma, deactivateKpReviewer, (request) => {
     const assignmentId = id(request.params.id);
     const why = body(request.body, ['alasan']) && reason(request.body.alasan);
-    return assignmentId && why ? [assignmentId, why, request.auth.user.id] : null;
+    const stage = routeStage(request, workspace);
+    return assignmentId && why && stage ? [assignmentId, why, request.auth.user.id, stage] : null;
   });
 }
 
-export function replaceKpReviewerController(prisma) {
+export function replaceKpReviewerController(prisma, workspace = false) {
   return handler(prisma, replaceKpReviewer, (request) => {
     const assignmentId = id(request.params.id);
     const why = body(request.body, ['dosen_id_baru', 'alasan']) && reason(request.body.alasan);
     const dosenId = request.body?.dosen_id_baru;
-    return assignmentId && why && Number.isSafeInteger(dosenId) && dosenId > 0 && dosenId <= 2147483647
-      ? [assignmentId, dosenId, why, request.auth.user.id] : null;
+    const stage = routeStage(request, workspace);
+    return assignmentId && why && stage && Number.isSafeInteger(dosenId) && dosenId > 0 && dosenId <= 2147483647
+      ? [assignmentId, dosenId, why, request.auth.user.id, stage] : null;
   });
 }

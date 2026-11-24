@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconAcademicCap,
   IconCalendar,
   IconCheckCircle,
-  IconClose,
   IconEdit,
   IconExclamationCircle,
   IconLockClosed,
@@ -133,53 +133,41 @@ export default function DosenDetailModal({
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-2xl max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-2xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= 1. HEADER MODAL ================= */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Avatar Inisial */}
-            <div className="relative shrink-0">
-              <div className="size-11 rounded-2xl bg-indigo-50 border border-indigo-200/70 flex items-center justify-center text-indigo-700 font-extrabold text-sm tracking-tight shadow-2xs">
-                {initials}
-              </div>
-              <span
-                className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-white ${
-                  current.status_akun === 'AKTIF' ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-                title={`Status Akun: ${current.status_akun}`}
-              />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 id="dosen-detail-modal-title" className="text-base font-bold text-ink truncate leading-snug">
-                  {current.nama_lengkap}
-                </h2>
-                <DosenStatusBadge status={current.status_akun} size="sm" />
-              </div>
-              <p className="text-xs text-muted truncate mt-0.5">
-                Kode Dosen: <span className="font-mono font-bold text-slate-800">{current.kode_dosen}</span>
-                {current.nidn && (
-                  <span className="text-slate-500"> • NIDN: <span className="font-mono">{current.nidn}</span></span>
-                )}
-                {current.program_studi?.nama_prodi && (
-                  <span className="text-slate-500"> • {current.program_studi.nama_prodi}</span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Tutup rincian (Esc)"
-            aria-label="Tutup Detail"
-          >
-            <IconClose className="size-4.5" />
-          </button>
-        </div>
+        <ModalHeader
+          titleId="dosen-detail-modal-title"
+          title={
+            <span className="inline-flex items-center gap-2.5">
+              <span className="relative shrink-0 inline-flex">
+                <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center font-bold text-[11px] sm:text-xs text-white tracking-tight select-none">
+                  {initials}
+                </span>
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 size-2 sm:size-2.5 rounded-full ring-2 ring-brand ${
+                    current.status_akun === 'AKTIF' ? 'bg-emerald-400' : 'bg-slate-300'
+                  }`}
+                  title={`Status Akun: ${current.status_akun}`}
+                />
+              </span>
+              <span className="truncate">{current.nama_lengkap}</span>
+            </span>
+          }
+          badge={<DosenStatusBadge status={current.status_akun} size="sm" />}
+          subtitle={
+            <span>
+              Kode Dosen: <span className="font-mono font-semibold text-white">{current.kode_dosen}</span>
+              {current.nidn && (
+                <span> • NIDN: <span className="font-mono text-white">{current.nidn}</span></span>
+              )}
+              {current.program_studi?.nama_prodi && (
+                <span> • {current.program_studi.nama_prodi}</span>
+              )}
+            </span>
+          }
+          onClose={onClose}
+        />
 
         {/* ================= 2. ISI DETAIL (SCROLLABLE) ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">

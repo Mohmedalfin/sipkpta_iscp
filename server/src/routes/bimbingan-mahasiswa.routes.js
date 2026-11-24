@@ -7,9 +7,10 @@ import {
   studentContextController, progressController, submitController, updateDraftController,
 } from '../controllers/bimbingan.controller.js';
 
-export function createBimbinganMahasiswaRoutes({ prisma }) {
+export function createBimbinganMahasiswaRoutes({ prisma, stage = 'KP' }) {
   const router = Router();
   router.use(authenticate(prisma), authorizeRoles('MAHASISWA'));
+  router.use((_, response, next) => { response.locals.bimbinganStage = stage; next(); });
   router.get('/bimbingan/konteks', studentContextController);
   router.get('/:pengajuanId/bimbingan/progres', progressController);
   router.get('/:pengajuanId/bimbingan', listStudentController);

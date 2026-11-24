@@ -232,3 +232,17 @@ test('notification event goes only to recipients after commit and never after ro
     assert.equal(mine.length, 1);
   } finally { stopMine(); stopForeign(); }
 });
+
+
+test('perubahan akademik ISCP membawa tahap tanpa identitas pemilik', async () => {
+  const changes = [];
+  const stop = subscribeToUser(7, (event) => changes.push(event));
+  try {
+    await publishReviewChanges({ pengajuan: { findMany: async () => [{
+      id: 32, tahap_akademik: { kode_tahap: 'ISCP' }, mahasiswa: { user_id: 7 },
+    }] } }, [32]);
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].tahap, 'ISCP');
+    assert.equal(JSON.stringify(changes[0]).includes('user_id'), false);
+  } finally { stop(); }
+});

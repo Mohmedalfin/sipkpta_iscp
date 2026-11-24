@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowLeft,
   IconArrowRight,
   IconCheckCircle,
-  IconClose,
   IconExclamationCircle,
   IconInformationCircle,
   IconSpinner,
@@ -296,76 +296,66 @@ export default function ReviewWorkspaceModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="workspace-modal-title"
-        className="relative w-full max-w-7xl 2xl:max-w-screen-2xl h-[94vh] sm:h-[92vh] max-h-[920px] 2xl:max-h-[980px] rounded-[20px] sm:rounded-[24px] border border-slate-900/[0.12] bg-canvas flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-7xl 2xl:max-w-screen-2xl h-[94vh] sm:h-[92vh] max-h-[920px] 2xl:max-h-[980px] rounded-[20px] sm:rounded-[24px] bg-canvas flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= 1. MODAL TOP HEADER ================= */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 bg-white/75 backdrop-blur-sm border-b border-slate-900/[0.06] shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            {/* Student Avatar & Basic Info */}
-            <div className="relative shrink-0">
-              <div className="size-9 sm:size-10 rounded-full bg-white/80 border border-slate-900/[0.08] flex items-center justify-center text-slate-800 font-bold text-xs tracking-tight">
-                {student?.nama_lengkap
-                  ? student.nama_lengkap.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
-                  : 'M'}
-              </div>
-              <span
-                className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
-                title="Status Mahasiswa Aktif"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 id="workspace-modal-title" className="text-xs sm:text-base font-bold text-ink truncate leading-snug">
-                {student ? student.nama_lengkap : 'Memuat data mahasiswa…'}
-              </h2>
-              <p className="text-[11px] sm:text-xs text-muted truncate mt-0.5">
-                NIM: <span className="font-mono font-semibold text-secondary">{student?.nim || '-'}</span>
-                {student?.program_studi && ` • ${student.program_studi.nama_prodi}`}
-              </p>
-            </div>
-          </div>
-
-          {/* Queue Navigation & Close Button (Pinned at far right) */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {queueTotal > 1 && (
-              <div className="inline-flex items-center rounded-full border border-slate-900/[0.08] bg-white/80 p-0.5 shadow-none">
+        <ModalHeader
+          titleId="workspace-modal-title"
+          title={
+            <span className="inline-flex items-center gap-2.5">
+              <span className="relative shrink-0 inline-flex">
+                <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center text-white font-bold text-[11px] sm:text-xs tracking-tight select-none">
+                  {student?.nama_lengkap
+                    ? student.nama_lengkap.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
+                    : 'M'}
+                </span>
+                <span
+                  className="absolute bottom-0 right-0 size-2 sm:size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand"
+                  title="Status Mahasiswa Aktif"
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="truncate">{student ? student.nama_lengkap : 'Memuat data mahasiswa…'}</span>
+            </span>
+          }
+          subtitle={
+            <span>
+              NIM: <span className="font-mono font-semibold text-white">{student?.nim || '-'}</span>
+              {student?.program_studi && ` • ${student.program_studi.nama_prodi}`}
+            </span>
+          }
+          actions={
+            queueTotal > 1 ? (
+              <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-xs">
                 <button
                   type="button"
                   onClick={onPrevStudent}
                   disabled={queueIndex <= 0 || loading || actionLoading}
-                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-slate-500 hover:text-ink hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                   title="Mahasiswa sebelumnya"
                   aria-label="Mahasiswa sebelumnya"
                 >
                   <IconArrowLeft className="size-3 sm:size-3.5" />
                 </button>
-                <span className="px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-mono font-semibold text-slate-600 select-none">
+                <span className="px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-mono font-semibold text-white select-none">
                   {queueIndex + 1} / {queueTotal}
                 </span>
                 <button
                   type="button"
                   onClick={onNextStudent}
                   disabled={queueIndex >= queueTotal - 1 || loading || actionLoading}
-                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-slate-500 hover:text-ink hover:bg-slate-100 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                   title="Mahasiswa berikutnya"
                   aria-label="Mahasiswa berikutnya"
                 >
                   <IconArrowRight className="size-3 sm:size-3.5" />
                 </button>
               </div>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={actionLoading}
-              className="size-8 rounded-full border border-slate-900/[0.08] bg-white/80 hover:bg-white flex items-center justify-center text-slate-400 hover:text-ink transition-colors cursor-pointer shadow-none shrink-0"
-              aria-label="Tutup pemeriksaan"
-            >
-              <IconClose className="size-4" />
-            </button>
-          </div>
-        </div>
+            ) : null
+          }
+          onClose={onClose}
+          disabled={actionLoading}
+        />
 
         {/* ================= 2. MOBILE VIEW TAB SWITCHER ================= */}
         <div className="flex lg:hidden bg-white/90 backdrop-blur-sm border-b border-slate-900/[0.08] px-4 shrink-0 text-xs">

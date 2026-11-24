@@ -56,7 +56,7 @@ export async function serializable(prisma, operation) {
   throw new PengajuanKpError(409, 'CONCURRENT_UPDATE', 'Terjadi perubahan bersamaan; silakan coba lagi.');
 }
 
-async function ownStudent(prisma, userId) {
+export async function ownStudent(prisma, userId) {
   const student = await prisma.mahasiswa.findUnique({
     where: { user_id: userId },
     select: {

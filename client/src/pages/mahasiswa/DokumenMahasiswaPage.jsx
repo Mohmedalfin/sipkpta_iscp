@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import ModalHeader from '../../components/common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
   IconArrowUpTray,
@@ -544,49 +545,27 @@ export default function DokumenMahasiswaPage() {
           aria-modal="true"
           aria-labelledby="preview-modal-title"
         >
-          <div className="relative w-full max-w-4xl h-[88vh] rounded-[20px] border border-slate-900/[0.1] bg-white shadow-2xl flex flex-col overflow-hidden">
+          <div className="relative w-full max-w-4xl h-[90vh] rounded-[22px] bg-white shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-900/[0.06] bg-slate-50/50">
-              <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={boxIcon}
-                  alt=""
-                  className="size-9 sm:size-10 shrink-0 select-none pointer-events-none object-contain"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <h2 id="preview-modal-title" className="text-sm font-bold text-ink truncate">
-                    {previewState.namaJenis}
-                  </h2>
-                  <p className="text-[11px] text-muted font-mono">
-                    {previewState.versi ? `Versi ${previewState.versi}` : 'Dokumen Terkini'} • PDF Resmi
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {previewState.url && (
+            <ModalHeader
+              title={previewState.namaJenis}
+              titleId="preview-modal-title"
+              subtitle={`${previewState.versi ? `Versi ${previewState.versi}` : 'Dokumen Terkini'} • PDF Resmi`}
+              actions={
+                previewState.url ? (
                   <a
                     href={previewState.url}
                     download={`${previewState.kodeJenis || 'dokumen'}.pdf`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.08] bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-secondary transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer backdrop-blur-xs"
                     title="Unduh berkas PDF ke perangkat"
                   >
                     <IconArrowDownTray className="size-3.5" />
                     <span className="hidden sm:inline">Unduh PDF</span>
                   </a>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleClosePreview}
-                  className="size-8 rounded-xl flex items-center justify-center text-slate-500 hover:text-ink hover:bg-slate-200/50 transition-colors cursor-pointer"
-                  aria-label="Tutup pratinjau"
-                >
-                  <IconClose className="size-4" />
-                </button>
-              </div>
-            </div>
+                ) : null
+              }
+              onClose={handleClosePreview}
+            />
 
             {/* Modal Content */}
             <div className="flex-1 bg-slate-100 flex items-center justify-center p-2 relative overflow-hidden">

@@ -31,6 +31,7 @@ menunggu hanya karena notifikasi.
 | Reviewer mengirim hasil `LAYAK` atau `REVISI` pada proposal/versi terkini | Mahasiswa pemilik | `REVIEW_PROPOSAL_KP` | `/mahasiswa/pengajuan/kp` |
 | Mahasiswa mengirim revisi proposal baru | Semua Reviewer aktif terkait | `REVISI_PROPOSAL_KP` | `/reviewer/review-kp` |
 | Kaprodi memberi keputusan akhir pengajuan atau menetapkan Pembimbing baru | Mahasiswa pemilik; akun Pembimbing baru setelah halaman pembimbing siap | `KEPUTUSAN_KP` / `PENUGASAN_PEMBIMBING_KP` | Mahasiswa: `/mahasiswa/pengajuan/kp`; Pembimbing: belum diaktifkan |
+| Pembimbing memberi keputusan bimbingan KP baru, termasuk validasi massal | Mahasiswa pemilik | BIMBINGAN_KP | /mahasiswa/bimbingan/kp |
 
 Tindakan bulk mengikuti kejadian per pengajuan yang benar-benar berubah, dengan
 pembuatan penerima dibatch dalam transaksi. Penerima yang sama pada satu kejadian

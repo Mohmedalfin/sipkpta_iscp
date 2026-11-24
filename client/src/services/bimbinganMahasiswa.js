@@ -1,4 +1,5 @@
 import api from './api.js';
+import { studentGuidanceBase } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
 
 export const BIMBINGAN_STATUS = Object.freeze({
@@ -22,12 +23,12 @@ export const BIMBINGAN_JENIS = Object.freeze({
  * @param {string} defaultMessage - Pesan cadangan
  * @returns {string}
  */
-export function bimbinganErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada modul bimbingan.') {
+export function bimbinganErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada modul bimbingan.', stage = 'KP') {
   const errData = error?.response?.data?.error;
   const code = errData?.code;
 
   if (code === 'BIMBINGAN_UNAVAILABLE') {
-    return 'Pengajuan KP Anda belum siap untuk bimbingan atau Dosen Pembimbing belum ditetapkan.';
+    return `Pengajuan ${stage} Anda belum siap untuk bimbingan atau Dosen Pembimbing belum ditetapkan.`;
   }
   if (code === 'BIMBINGAN_NOT_FOUND') {
     return 'Catatan bimbingan tidak ditemukan atau bukan milik pengajuan Anda.';
@@ -59,8 +60,9 @@ export function bimbinganErrorMessage(error, defaultMessage = 'Terjadi kesalahan
   return apiErrorMessage(error, { fallback: defaultMessage });
 }
 
-export async function fetchBimbinganContext({ signal } = {}) {
-  const response = await api.get('/api/pengajuan/bimbingan/konteks', { signal });
+export async function fetchBimbinganContext({ signal, stage, applicationId } = {}) {
+  const response = await api.get(`${studentGuidanceBase(stage)}/bimbingan/konteks`, { signal,
+    params: stage === 'ISCP' && applicationId ? { pengajuan_id: applicationId } : undefined });
   return response.data?.data ?? null;
 }
 
@@ -70,8 +72,8 @@ export async function fetchBimbinganContext({ signal } = {}) {
  * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function fetchBimbinganProgress(pengajuanId, { signal } = {}) {
-  const response = await api.get(`/api/pengajuan/${pengajuanId}/bimbingan/progres`, { signal });
+export async function fetchBimbinganProgress(pengajuanId, { signal, stage } = {}) {
+  const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/progres`, { signal });
   return response.data?.data;
 }
 
@@ -82,7 +84,7 @@ export async function fetchBimbinganProgress(pengajuanId, { signal } = {}) {
  * @param {object} [options]
  * @returns {Promise<{ items: Array, pagination: object, progres: object }>}
  */
-export async function fetchBimbinganList(pengajuanId, params = {}, { signal } = {}) {
+export async function fetchBimbinganList(pengajuanId, params = {}, { signal, stage } = {}) {
   const cleanParams = {};
   const search = params.q?.trim();
   if (search) cleanParams.q = search;
@@ -95,7 +97,7 @@ export async function fetchBimbinganList(pengajuanId, params = {}, { signal } = 
     cleanParams.status_bimbingan = params.status_bimbingan;
   }
 
-  const response = await api.get(`/api/pengajuan/${pengajuanId}/bimbingan`, {
+  const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan`, {
     params: cleanParams,
     signal,
   });
@@ -109,8 +111,8 @@ export async function fetchBimbinganList(pengajuanId, params = {}, { signal } = 
  * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function fetchBimbinganDetail(pengajuanId, id, { signal } = {}) {
-  const response = await api.get(`/api/pengajuan/${pengajuanId}/bimbingan/${id}`, { signal });
+export async function fetchBimbinganDetail(pengajuanId, id, { signal, stage } = {}) {
+  const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}`, { signal });
   return response.data?.data;
 }
 
@@ -123,8 +125,8 @@ export async function fetchBimbinganDetail(pengajuanId, id, { signal } = {}) {
  * @param {string|null} [payload.ringkasan]
  * @returns {Promise<object>}
  */
-export async function createBimbinganDraft(pengajuanId, payload) {
-  const response = await api.post(`/api/pengajuan/${pengajuanId}/bimbingan`, payload);
+export async function createBimbinganDraft(pengajuanId, payload, stage) {
+  const response = await api.post(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan`, payload);
   return response.data?.data;
 }
 
@@ -137,8 +139,8 @@ export async function createBimbinganDraft(pengajuanId, payload) {
  * @param {string|null} [payload.ringkasan]
  * @returns {Promise<object>}
  */
-export async function updateBimbinganDraft(pengajuanId, id, payload) {
-  const response = await api.patch(`/api/pengajuan/${pengajuanId}/bimbingan/${id}`, payload);
+export async function updateBimbinganDraft(pengajuanId, id, payload, stage) {
+  const response = await api.patch(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}`, payload);
   return response.data?.data;
 }
 
@@ -150,27 +152,27 @@ export async function updateBimbinganDraft(pengajuanId, id, payload) {
  * @param {File[]} [files=[]] - Maksimal 3 file PDF
  * @returns {Promise<object>}
  */
-export async function submitBimbingan(pengajuanId, id, payload, files = []) {
-  return sendBimbingan(pengajuanId, id, 'kirim', payload, files);
+export async function submitBimbingan(pengajuanId, id, payload, files = [], stage) {
+  return sendBimbingan(pengajuanId, id, 'kirim', payload, files, stage);
 }
 
 export async function submitBimbinganWithDraft(pengajuanId, {
-  draftId, jenisBimbingan, payload, files, onDraftCreated,
+  draftId, jenisBimbingan, payload, files, onDraftCreated, stage,
 }) {
   let id = draftId;
   if (!id) {
-    const draft = await createBimbinganDraft(pengajuanId, { jenis_bimbingan: jenisBimbingan, ...payload });
+    const draft = await createBimbinganDraft(pengajuanId, { jenis_bimbingan: jenisBimbingan, ...payload }, stage);
     id = draft.id;
     onDraftCreated(id);
   }
-  return submitBimbingan(pengajuanId, id, payload, files);
+  return submitBimbingan(pengajuanId, id, payload, files, stage);
 }
 
-export async function submitBimbinganRevision(pengajuanId, id, payload, files = []) {
-  return sendBimbingan(pengajuanId, id, 'revisi', payload, files);
+export async function submitBimbinganRevision(pengajuanId, id, payload, files = [], stage) {
+  return sendBimbingan(pengajuanId, id, 'revisi', payload, files, stage);
 }
 
-async function sendBimbingan(pengajuanId, id, action, payload, files) {
+async function sendBimbingan(pengajuanId, id, action, payload, files, stage) {
   let body = payload;
   if (files.length) {
     body = new FormData();
@@ -179,7 +181,7 @@ async function sendBimbingan(pengajuanId, id, action, payload, files) {
     }
     for (const file of files) body.append('files', file);
   }
-  const response = await api.post(`/api/pengajuan/${pengajuanId}/bimbingan/${id}/${action}`, body);
+  const response = await api.post(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}/${action}`, body);
   return response.data?.data;
 }
 
@@ -190,8 +192,8 @@ async function sendBimbingan(pengajuanId, id, action, payload, files) {
  * @param {object} [options]
  * @returns {Promise<Array>}
  */
-export async function fetchBimbinganHistory(pengajuanId, id, { signal } = {}) {
-  const response = await api.get(`/api/pengajuan/${pengajuanId}/bimbingan/${id}/riwayat`, { signal });
+export async function fetchBimbinganHistory(pengajuanId, id, { signal, stage } = {}) {
+  const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}/riwayat`, { signal });
   return response.data?.data || [];
 }
 
@@ -202,9 +204,9 @@ export async function fetchBimbinganHistory(pengajuanId, id, { signal } = {}) {
  * @param {number|string} lampiranId
  * @returns {Promise<Blob>}
  */
-export async function downloadBimbinganAttachment(pengajuanId, id, lampiranId) {
+export async function downloadBimbinganAttachment(pengajuanId, id, lampiranId, stage) {
   const response = await api.get(
-    `/api/pengajuan/${pengajuanId}/bimbingan/${id}/lampiran/${lampiranId}/file`,
+    `${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}/lampiran/${lampiranId}/file`,
     { responseType: 'blob' }
   );
   return response.data;

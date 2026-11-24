@@ -349,24 +349,6 @@ export default function KpApplicationTracker({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-1">
           {/* ================= SISI KIRI: PROFIL PEMBIMBING & STATUS PENGAJUAN ================= */}
           <div className="flex items-start gap-3.5 min-w-0 flex-1">
-            {/* Avatar Inisial Dosen / Status Badge */}
-            <div className="relative shrink-0">
-              <div className="size-11 sm:size-12 rounded-full bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 font-bold text-sm tracking-tight shadow-2xs">
-                {initials}
-              </div>
-              <span
-                className={`absolute bottom-0 right-0 size-3 rounded-full ring-2 ring-white ${
-                  isResmi
-                    ? "bg-emerald-500"
-                    : currentStatus === KP_STATUS_PENGAJUAN.TIDAK_ACC
-                      ? "bg-rose-500"
-                      : "bg-amber-500"
-                }`}
-                title={isResmi ? "Dosen Pembimbing Resmi Aktif" : statusCfg.label}
-                aria-hidden="true"
-              />
-            </div>
-
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted">

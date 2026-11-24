@@ -1,4 +1,8 @@
+import { useAcademicStage } from '../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ISCP } from '../../services/iscp.js';
+import { QueryState, panelClass, useIscpQuery } from '../../components/iscp/WorkspaceUi.jsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bimbinganErrorMessage, fetchBimbinganContext } from '../../services/bimbinganMahasiswa.js';
 import { BIMBINGAN_QUERY, isRealtimeQuery } from '../../services/realtimeQueries.js';
@@ -16,14 +20,18 @@ import {
 } from '../../components/mahasiswa/bimbingan/index.js';
 
 export default function BimbinganKpPage() {
+  const stage = useAcademicStage();
+  const [query] = useSearchParams();
+  const applicationId = stage === 'ISCP' ? query.get('pengajuan_id') : null;
   const context = useQuery({
-    queryKey: [BIMBINGAN_QUERY.context],
-    queryFn: ({ signal }) => fetchBimbinganContext({ signal }),
+    queryKey: [BIMBINGAN_QUERY.context, stage, applicationId],
+    queryFn: ({ signal }) => fetchBimbinganContext({ signal, stage, applicationId }),
   });
   const activeApplication = context.data;
-  const pengajuanId = activeApplication?.bimbingan_aktif ? activeApplication.id : null;
+  const completed = stage === 'ISCP' && activeApplication?.status_pengerjaan === 'SELESAI';
+  const pengajuanId = activeApplication?.bimbingan_aktif || completed ? activeApplication.id : null;
   const appError = context.error
-    ? bimbinganErrorMessage(context.error, 'Gagal memverifikasi status pengajuan Kerja Praktik Anda.')
+    ? bimbinganErrorMessage(context.error, `Gagal memverifikasi status pengajuan ${stage}.`, stage)
     : '';
 
   return (
@@ -33,7 +41,7 @@ export default function BimbinganKpPage() {
           Portal Akademik Mahasiswa
         </span>
         <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-          Bimbingan Kerja Praktik
+          Bimbingan {stage === 'ISCP' ? 'ISCP' : 'Kerja Praktik'}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Catat sesi konsultasi tatap muka maupun daring, pantau pemenuhan target minimal bimbingan, dan tinjau arahan Dosen Pembimbing Anda.
@@ -57,6 +65,7 @@ export default function BimbinganKpPage() {
           key={pengajuanId}
           application={activeApplication}
           context={context}
+          readOnly={completed}
         />
       ) : activeApplication !== undefined && (
         <BimbinganLockedState application={activeApplication} />
@@ -65,7 +74,8 @@ export default function BimbinganKpPage() {
   );
 }
 
-function ActiveBimbingan({ application, context }) {
+function ActiveBimbingan({ application, context, readOnly }) {
+  const stage = useAcademicStage();
   const pengajuanId = application.id;
   const supervisor = application.pembimbing?.dosen;
   const topikJudul = application.versi_topik?.judul_penelitian ?? '';
@@ -73,9 +83,11 @@ function ActiveBimbingan({ application, context }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(null);
   const [detailId, setDetailId] = useState(null);
+  const proof = useIscpQuery('iscp-student-completion', ISCP.studentCompletion + '/' + pengajuanId, undefined, readOnly);
+  const eligibility = useIscpQuery('iscp-ta', ISCP.ta, undefined, readOnly);
 
   function handleFormChange(type = 'bimbingan.updated') {
-    const events = [{ type, resource_id: pengajuanId }];
+    const events = [{ type, resource_id: pengajuanId, ...(stage === 'ISCP' ? { tahap: stage } : {}) }];
     void queryClient.invalidateQueries({
       predicate: (query) => isRealtimeQuery(query.queryKey, events),
     }, { cancelRefetch: false });
@@ -83,7 +95,7 @@ function ActiveBimbingan({ application, context }) {
 
   async function handleManualRefresh() {
     const result = await context.refetch({ cancelRefetch: false });
-    if (result.isSuccess && result.data?.bimbingan_aktif && result.data.id === pengajuanId) {
+    if (result.isSuccess && (result.data?.bimbingan_aktif || readOnly) && result.data.id === pengajuanId) {
       await list.reload();
     }
   }
@@ -95,6 +107,15 @@ function ActiveBimbingan({ application, context }) {
 
   return (
     <>
+      {readOnly && <section role="status" className={panelClass + ' space-y-2 text-sm text-secondary'}>
+        <h2 className="font-bold text-ink">ISCP selesai</h2>
+        <QueryState query={proof}>{({ penyelesaian }) => penyelesaian && <p>
+          Bukti ACC #{penyelesaian.id}. {penyelesaian.jumlah_bimbingan_saat_acc} sesi tervalidasi saat ACC.
+        </p>}</QueryState>
+        <QueryState query={eligibility}>{(data) => <p>{data.basic_prerequisite_met
+          ? 'Prasyarat dasar TA terpenuhi. Kelayakan akhir mengikuti aturan pengajuan TA.'
+          : 'Prasyarat dasar TA belum terpenuhi.'}</p>}</QueryState>
+      </section>}
       <BimbinganSupervisorCard application={application} pembimbing={application.pembimbing} />
       <BimbinganProgressCard progres={list.progres} loading={list.loading && !list.progres} />
       <BimbinganToolbar
@@ -108,7 +129,7 @@ function ActiveBimbingan({ application, context }) {
         refreshing={context.isFetching || list.refreshing}
         onReset={list.resetFilters}
         hasActiveFilter={list.hasActiveFilter}
-        onOpenCreate={() => setForm({ mode: 'create' })}
+        onOpenCreate={readOnly ? undefined : () => setForm({ mode: 'create' })}
       />
       <BimbinganTable
         items={list.items}
@@ -120,8 +141,8 @@ function ActiveBimbingan({ application, context }) {
         pagination={list.pagination}
         onPageChange={list.setPage}
         onOpenDetail={(item) => setDetailId(item.id)}
-        onEditDraft={(item) => setForm({ mode: 'edit_draft', item })}
-        onRevise={openRevision}
+        onEditDraft={readOnly ? undefined : (item) => setForm({ mode: 'edit_draft', item })}
+        onRevise={readOnly ? undefined : openRevision}
       />
       {form && (
         <BimbinganFormModal
@@ -144,7 +165,7 @@ function ActiveBimbingan({ application, context }) {
           bimbinganId={detailId}
           supervisor={supervisor}
           topikJudul={topikJudul}
-          onOpenRevision={openRevision}
+          onOpenRevision={readOnly ? undefined : openRevision}
         />
       )}
     </>

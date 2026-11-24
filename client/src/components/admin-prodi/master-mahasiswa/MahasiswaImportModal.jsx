@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
   IconArrowRight,
   IconCheckCircle,
-  IconClose,
   IconDocumentSpreadsheet,
   IconDocumentText,
   IconExclamationCircle,
@@ -13,7 +13,6 @@ import {
   IconSpinner,
   IconTrash,
 } from '../../common/Icons.jsx';
-import boxIcon from '../../../assets/NoBackground Box.svg';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import {
   confirmMahasiswaImport,
@@ -223,42 +222,19 @@ export default function MahasiswaImportModal({
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-2xl max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-2xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= HEADER MODAL & STEPPER ================= */}
-        <div className="px-5 sm:px-6 py-4 bg-white/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5">
-              <img
-                src={boxIcon}
-                alt=""
-                className="size-11 sm:size-12 shrink-0 select-none pointer-events-none object-contain"
-                aria-hidden="true"
-              />
-              <div>
-                <h2 id="mahasiswa-import-modal-title" className="text-base font-bold text-ink leading-tight">
-                  Impor Massal Data Mahasiswa
-                </h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Unggah berkas CSV untuk mendaftarkan banyak akun mahasiswa sekaligus.
-                </p>
-              </div>
-            </div>
+        <ModalHeader
+          title="Impor Massal Data Mahasiswa"
+          titleId="mahasiswa-import-modal-title"
+          subtitle="Unggah berkas CSV untuk mendaftarkan banyak akun mahasiswa sekaligus."
+          onClose={handleResetAndClose}
+          disabled={uploading || confirming}
+        />
 
-            <button
-              type="button"
-              onClick={handleResetAndClose}
-              disabled={uploading || confirming}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
-              title="Tutup Modal (Esc)"
-              aria-label="Tutup Modal"
-            >
-              <IconClose className="size-4.5" />
-            </button>
-          </div>
-
-          {/* Stepper Indikator */}
-          <div className="mt-4 pt-3 border-t border-slate-900/[0.06] flex items-center justify-between">
+        {/* Stepper Indikator */}
+        <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-b border-slate-900/[0.06] flex items-center justify-between shrink-0">
             {/* Step 1 */}
             <div className="flex items-center gap-2">
               <span
@@ -315,7 +291,6 @@ export default function MahasiswaImportModal({
               </span>
             </div>
           </div>
-        </div>
 
         {/* ================= BODY WIZARD (SCROLLABLE) ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">

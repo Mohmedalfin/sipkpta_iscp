@@ -9,6 +9,10 @@ import {
   kurikulumIndex, kurikulumDetail, kurikulumCreate, kurikulumUpdate,
 } from '../controllers/konfigurasi-akademik.controller.js';
 
+import {
+  completionRuleCreate, completionRuleDetail, completionRulesList, completionRuleUpdate,
+} from '../controllers/penyelesaian-kp.controller.js';
+
 export function createKonfigurasiAkademikRoutes({ prisma }) {
   const router = Router();
   router.use(authenticate(prisma), authorizeRoles('ADMIN_PRODI'));
@@ -36,5 +40,9 @@ export function createKonfigurasiAkademikRoutes({ prisma }) {
   router.post('/kurikulum', kurikulumCreate(prisma));
   router.get('/kurikulum/:id', kurikulumDetail(prisma));
   router.patch('/kurikulum/:id', kurikulumUpdate(prisma));
+  router.get('/aturan-penyelesaian', completionRulesList);
+  router.post('/aturan-penyelesaian', completionRuleCreate);
+  router.get('/aturan-penyelesaian/:id', completionRuleDetail);
+  router.patch('/aturan-penyelesaian/:id', completionRuleUpdate);
   return router;
 }

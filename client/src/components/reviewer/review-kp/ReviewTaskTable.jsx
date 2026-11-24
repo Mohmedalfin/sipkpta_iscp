@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
 import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
 import {
@@ -55,6 +56,7 @@ export default function ReviewTaskTable({
   onOpen,
   onResetFilter,
 }) {
+  const stage = useAcademicStage();
   const items = list?.items || [];
   const loading = Boolean(list?.loading);
   const error = list?.error || '';
@@ -125,7 +127,7 @@ export default function ReviewTaskTable({
                 hasActiveFilter={hasActiveFilter}
                 onResetFilter={onResetFilter}
                 icon={<IconDocumentSearch className="size-6 text-muted" />}
-                title="Belum ada penugasan proposal KP"
+                title={`Belum ada penugasan proposal ${stage}`}
                 filteredTitle="Tidak ada proposal yang sesuai"
                 description="Belum ada proposal Kerja Praktik yang ditugaskan kepada Anda saat ini."
                 filteredDescription="Tidak ada proposal yang sesuai dengan kriteria pencarian atau filter status yang dipilih."

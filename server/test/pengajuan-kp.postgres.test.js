@@ -152,6 +152,7 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
   { skip: process.env.SIPKITA_PENGAJUAN_KP_REAL_DB !== '1' }, async () => {
     assert.ok(process.env.DATABASE_URL, 'DATABASE_URL baseline diperlukan untuk membentuk URI TEST tanpa mencetak kredensial.');
     const target = new URL(process.env.DATABASE_URL);
+    assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname), 'Host PostgreSQL TEST harus lokal.');
     target.pathname = `/${TEST_DATABASE}`;
     target.searchParams.delete('schema');
     const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.toString() }) });
@@ -881,6 +882,12 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       }
       const reviewEnded = await historicalReview(assignmentToEnd.id, reviewerUserB.id);
       const reviewReplaced = await historicalReview(assignmentToReplace.id, lecturerUser.id);
+      const threeReviewers = await kaprodiRequest(base, kaprodiToken,
+        '/akademik/penugasan-reviewer?tahap=KP&pengajuan_id=' + applicationD);
+      assert.equal(threeReviewers.body.data.pagination.total, 1);
+      assert.equal(threeReviewers.body.data.items[0].jumlah_reviewer_aktif, 3);
+      assert.equal(threeReviewers.body.data.items[0].jumlah_reviewer_layak_terkini, 2);
+      assert.equal(threeReviewers.body.data.items[0].status_review, 'DALAM_REVIEW');
       assert.equal((await kaprodiRequest(base, kaprodiToken,
         `/penugasan-reviewer/${assignmentToEnd.id}`, {
           method: 'PATCH', body: { alasan: 'Reviewer berhalangan' },
@@ -1017,6 +1024,11 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       assert.equal(detailD2.review_saya, 'BELUM_DIREVIEW');
       assert.equal(detailD2.riwayat_saya.length, 1);
       assert.equal(detailD2.rekap.review_selesai, false);
+      const afterProposalChange = await kaprodiRequest(base, kaprodiToken,
+        '/akademik/penugasan-reviewer/' + applicationD + '?tahap=KP');
+      assert.equal(afterProposalChange.body.data.item.proposal_terkini_id, revisionD.body.data.dokumen_pengajuan_id);
+      assert.equal(afterProposalChange.body.data.item.jumlah_reviewer_layak_terkini, 0);
+      assert.equal(afterProposalChange.body.data.item.status_review, 'DALAM_REVIEW');
       const studentAfterRevision = (await request(base, tokenD,
         `/${applicationD}/review`)).body.data;
       assert.ok(studentAfterRevision.riwayat_revisi.some((item) =>
@@ -1200,6 +1212,62 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         '/pengajuan-kp/finalisasi?status_finalisasi=SIAP_DITETAPKAN&page=1&limit=2');
       assert.equal(readyList.status, 200);
       assert.equal(readyList.body.data.pagination.total, 2);
+      const reviewerWorkspace = '/akademik/penugasan-reviewer';
+      const supervisorWorkspace = '/manajemen-pembimbing';
+      const kaprodiRead = (path, token = kaprodiToken) => kaprodiRequest(base, token, path);
+      for (const path of [reviewerWorkspace, supervisorWorkspace]) {
+        assert.equal((await kaprodiRead(path + '?tahap=KP', null)).status, 401);
+        for (const token of [tokenA, adminToken, reviewerTokenC]) {
+          assert.equal((await kaprodiRead(path + '?tahap=KP', token)).status, 403);
+        }
+        for (const query of ['', '?tahap=XYZ', '?tahap=KP&limit=101', '?tahap=KP&sort=lain',
+          '?tahap=KP&periode=0', '?tahap=KP&status=lain', '?tahap=KP&page=2147483647']) {
+          assert.equal((await kaprodiRead(path + query)).status, 400);
+        }
+        for (const tahap of ['ISCP', 'TA']) {
+          const disabled = await kaprodiRead(path + '?tahap=' + tahap);
+          assert.equal(disabled.status, 200);
+          assert.equal(disabled.body.data.feature_enabled, false);
+          assert.equal(disabled.body.data.total_is_authoritative, false);
+          assert.equal(disabled.body.data.summary, undefined);
+          assert.deepEqual(disabled.body.data.items, []);
+          assert.ok(Object.values(disabled.body.data.capabilities).every((enabled) => enabled === false));
+          const disabledDetail = await kaprodiRead(path + '/' + applicationA + '?tahap=' + tahap);
+          assert.equal(disabledDetail.body.data.item, null);
+        }
+      }
+
+      for (const legacy of ['/pengajuan', '/penugasan-reviewer']) {
+        const baseline = await kaprodiRead(legacy + '?page=1&limit=2');
+        assert.deepEqual(await kaprodiRead(legacy + '?page=1&limit=2&tahap=KP'), baseline);
+        const disabled = await kaprodiRead(legacy + '?tahap=ISCP');
+        assert.equal(disabled.body.data.feature_enabled, false);
+      }
+      assert.equal((await kaprodiRead('/pengajuan-kp/finalisasi?tahap=ISCP')).status, 400);
+
+      const centralReady = await kaprodiRead(supervisorWorkspace + '?tahap=KP&status_finalisasi=SIAP_DITETAPKAN&limit=2');
+      assert.equal(centralReady.status, 200, JSON.stringify(centralReady.body));
+      assert.equal(centralReady.body.data.pagination.total, readyList.body.data.pagination.total);
+      assert.deepEqual(centralReady.body.data.items.map((item) => item.id),
+        readyList.body.data.items.map((item) => item.id));
+      const centralAll = await kaprodiRead(supervisorWorkspace + '?tahap=KP&limit=100');
+      const legacyAll = await kaprodiRead('/pengajuan-kp/finalisasi?limit=100');
+      assert.deepEqual(centralAll.body.data.items.map((item) => [item.id, item.status_finalisasi]),
+        legacyAll.body.data.items.map((item) => [item.id, item.status_finalisasi]));
+      const centralDetail = await kaprodiRead(supervisorWorkspace + '/' + applicationA + '?tahap=KP');
+      assert.equal(centralDetail.body.data.item.status_finalisasi, readyA.body.data.status_finalisasi);
+      assert.deepEqual(centralDetail.body.data.item.alasan, readyA.body.data.alasan);
+
+      const readyReview = await kaprodiRead(reviewerWorkspace + '/' + applicationA + '?tahap=KP');
+      assert.equal(readyReview.body.data.item.reviewer[0].hasil_versi_terkini, 'LAYAK');
+      assert.equal(readyReview.body.data.item.can_assign_reviewer, true);
+      const filteredReview = await kaprodiRead(reviewerWorkspace + '?tahap=KP&periode=' + period.id +
+        '&status=REVIEW_SELESAI&pengajuan_id=' + applicationA + '&q=' + encodeURIComponent(studentA.nim));
+      assert.equal(filteredReview.body.data.pagination.total, 1);
+      assert.equal(filteredReview.body.data.items[0].id, applicationA);
+      const percent = await kaprodiRead(reviewerWorkspace + '?tahap=KP&q=%25');
+      assert.equal(percent.status, 200);
+      assert.equal(percent.body.data.pagination.total, 0);
       const candidatesH = await kaprodiRequest(base, kaprodiToken,
         `/pembimbing-kp/kandidat?pengajuan_id=${applicationA}`);
       assert.equal(candidatesH.status, 200);
@@ -1271,7 +1339,7 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       assert.equal((await request(base, tokenA, `/${applicationA}`)).body.data.pembimbing.dosen.id,
         ids.extraDosen[0]);
       assert.equal((await kaprodiRequest(base, kaprodiToken,
-        '/pengajuan-kp/finalisasi?status_finalisasi=SUDAH_DITETAPKAN')).body.data
+        `/pengajuan-kp/finalisasi?status_finalisasi=SUDAH_DITETAPKAN&q=${tag}`)).body.data
         .pagination.total, 3);
       assert.equal((await kaprodiRequest(base, kaprodiToken,
         `/pengajuan-kp/${applicationA}/finalisasi`)).body.data.status_pengajuan, 'ACC');
@@ -1321,6 +1389,17 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       assert.equal(await prisma.penugasanDosen.count({ where: {
         pengajuan_id: applicationB, jenis_penugasan: 'REVIEWER', status_penugasan: 'AKTIF',
       } }), 1);
+      const beforeReads = await prisma.penugasanDosen.count({ where: { pengajuan_id: { in: [applicationA, applicationB] } } });
+      const locked = await kaprodiRead(supervisorWorkspace + '/' + applicationA + '?tahap=KP');
+      assert.equal(locked.body.data.item.can_replace_pembimbing, false);
+      assert.ok(locked.body.data.item.alasan_aksi_tidak_tersedia.includes('SUPERVISION_STARTED'));
+      assert.equal(locked.body.data.item.pembimbing.sumber_penugasan, 'KAPRODI');
+      const replacedWorkspace = await kaprodiRead(supervisorWorkspace + '/' + applicationB + '?tahap=KP');
+      assert.equal(replacedWorkspace.body.data.item.riwayat_pembimbing.length, 2);
+      assert.equal(replacedWorkspace.body.data.item.pembimbing.asal_penugasan_id, replacedH.body.data.penugasan_lama_id);
+      const finalizedReview = await kaprodiRead(reviewerWorkspace + '/' + applicationA + '?tahap=KP');
+      assert.equal(finalizedReview.body.data.item.can_assign_reviewer, false);
+      assert.equal(await prisma.penugasanDosen.count({ where: { pengajuan_id: { in: [applicationA, applicationB] } } }), beforeReads);
       const anotherProdi = await prisma.programStudi.create({ data: {
         kode_prodi: `D2_OTHER_${tag}`, nama_prodi: `Prodi Lain ${tag}`,
         jenjang: prodi.jenjang, nama_fakultas: prodi.nama_fakultas,
@@ -1348,8 +1427,63 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         `/pengajuan/${applicationB}/reviewer`, {
           method: 'POST', body: { dosen_ids: [lecturer.id] },
         })).status, 403);
+      for (const path of [reviewerWorkspace, supervisorWorkspace]) {
+        assert.equal((await kaprodiRead(path + '?tahap=KP')).status, 403);
+        assert.equal((await kaprodiRead(path + '/' + applicationA + '?tahap=KP')).status, 403);
+      }
+      const kaprodiDosen = await prisma.dosen.create({ data: { user_id: kaprodiUser.id, program_studi_id: prodi.id,
+        kode_dosen: 'KWorkspace' + tag, nama_lengkap: 'Kaprodi T0 T2',
+        tanggal_lahir: new Date('1980-01-01T00:00:00Z') } });
+      ids.extraDosen.push(kaprodiDosen.id);
+      await prisma.mahasiswa.update({ where: { id: studentD.id }, data: { program_studi_id: anotherProdi.id } });
+      try {
+        assert.equal((await kaprodiRead(supervisorWorkspace + '/' + applicationD + '?tahap=KP')).status, 404);
+        assert.equal((await kaprodiRead(supervisorWorkspace + '?tahap=KP&pengajuan_id=' + applicationD)).status, 404);
+        const scoped = await kaprodiRead(supervisorWorkspace + '?tahap=KP&q=' + encodeURIComponent(studentD.nim));
+        assert.equal(scoped.body.data.pagination.total, 0);
+        assert.ok(Object.values(scoped.body.data.summary).every((total) => total === 0));
+      } finally {
+        await prisma.mahasiswa.update({ where: { id: studentD.id }, data: { program_studi_id: prodi.id } });
+      }
       await prisma.programStudi.delete({ where: { id: anotherProdi.id } });
       ids.otherProdi = null;
+
+      let iscpStage = await prisma.tahapAkademik.findUnique({ where: { kode_tahap: 'ISCP' } });
+      if (!iscpStage) {
+        const largest = await prisma.tahapAkademik.aggregate({ _max: { urutan: true } });
+        iscpStage = await prisma.tahapAkademik.create({ data: {
+          kode_tahap: 'ISCP', nama_tahap: 'Fixture ISCP', urutan: (largest._max.urutan ?? 0) + 1,
+        } });
+        ids.workspaceIscpStage = iscpStage.id;
+      }
+      const iscp = await prisma.pengajuan.create({ data: {
+        mahasiswa_id: studentA.id, tahap_akademik_id: iscpStage.id, periode_akademik_id: period.id,
+        jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'DIAJUKAN',
+      } });
+      assert.equal((await kaprodiRead(reviewerWorkspace + '?tahap=ISCP')).body.data.total_is_authoritative, false);
+      assert.equal((await kaprodiRead(reviewerWorkspace + '/' + iscp.id + '?tahap=KP')).status, 404);
+      assert.equal((await kaprodiRequest(base, kaprodiToken, '/pengajuan/' + iscp.id + '/reviewer', {
+        method: 'POST', body: { dosen_ids: [lecturer.id] },
+      })).status, 422);
+      assert.equal((await kaprodiRequest(base, kaprodiToken, '/pengajuan-kp/' + iscp.id + '/pembimbing', {
+        method: 'POST', body: { dosen_id: lecturer.id, expected_dokumen_pengajuan_id: 1 },
+      })).status, 404);
+      assert.equal(await prisma.penugasanDosen.count({ where: { pengajuan_id: iscp.id } }), 0);
+
+      // TEST-only benchmark fixture is cleaned by the existing per-student cleanup.
+      await prisma.pengajuan.createMany({ data: Array.from({ length: 1001 }, (_, i) => ({
+        mahasiswa_id: studentA.id, tahap_akademik_id: stage.id, periode_akademik_id: period.id,
+        jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'DIAJUKAN',
+        diajukan_at: new Date('2026-11-02T00:00:00.000Z'), nomor_pengajuan: 'WORK-' + tag + '-' + i,
+      })) });
+      const largeQuery = '?tahap=KP&status_finalisasi=BELUM_SIAP&limit=100&q=' + encodeURIComponent(studentA.nim);
+      const last = await kaprodiRead(supervisorWorkspace + largeQuery + '&page=11');
+      assert.equal(last.body.data.pagination.total, 1001);
+      assert.equal(last.body.data.items.length, 1);
+      const empty = await kaprodiRead(supervisorWorkspace + largeQuery + '&page=12');
+      assert.equal(empty.body.data.pagination.total, 1001);
+      assert.deepEqual(empty.body.data.items, []);
+
     } finally {
       unsubscribeRealtime();
       unsubscribeNotifications();
@@ -1463,6 +1597,7 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
           await prisma.jenisDokumen.deleteMany({ where: { id: { in: ids.createdDocumentTypes } } });
         }
         if (ids.createdPeriod) await prisma.periodeAkademik.delete({ where: { id: ids.createdPeriod } });
+        if (ids.workspaceIscpStage) await prisma.tahapAkademik.delete({ where: { id: ids.workspaceIscpStage } });
         if (ids.createdStage) await prisma.tahapAkademik.delete({ where: { id: ids.createdStage } });
         if (ids.otherProdi) await prisma.programStudi.delete({ where: { id: ids.otherProdi } });
         assert.equal(await prisma.user.count({ where: { login_id: { startsWith: 'kp.d2.' } } }), 0);

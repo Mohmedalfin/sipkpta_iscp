@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconClose, IconSpinner } from '../../common/Icons.jsx';
-import boxIcon from '../../../assets/NoBackground Box.svg';
+import ModalHeader from '../../common/ModalHeader.jsx';
+import { IconSpinner } from '../../common/Icons.jsx';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 
 const PRESET_REASONS = [
@@ -62,39 +62,19 @@ export default function RevisionNoteModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="revision-modal-title"
-        className="relative w-full max-w-lg rounded-[22px] border border-slate-900/[0.12] bg-white/95 backdrop-blur-md p-6 shadow-2xl text-ink"
+        className="relative w-full max-w-lg max-h-[90vh] rounded-[22px] bg-white shadow-2xl overflow-hidden text-ink flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-900/[0.06]">
-          <div className="flex items-center gap-3">
-            <img
-              src={boxIcon}
-              alt=""
-              className="size-11 sm:size-12 shrink-0 select-none pointer-events-none object-contain"
-              aria-hidden="true"
-            />
-            <div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">
-                Permintaan Revisi Dokumen
-              </span>
-              <h2 id="revision-modal-title" className="text-base font-bold text-ink">
-                Minta Perbaikan: {documentTitle}
-              </h2>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="size-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-ink hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Tutup dialog"
-          >
-            <IconClose className="size-4" />
-          </button>
-        </div>
+        <ModalHeader
+          title={`Minta Perbaikan: ${documentTitle}`}
+          titleId="revision-modal-title"
+          subtitle="Tuliskan instruksi atau alasan perbaikan dokumen untuk mahasiswa."
+          onClose={onClose}
+          disabled={submitting}
+        />
 
         {/* Content & Form */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto [scrollbar-gutter:stable] p-5 sm:p-6 space-y-4">
           <div>
             <label htmlFor="revision-note-input" className="block text-xs font-bold text-ink mb-1">
               Catatan Alasan Perbaikan <span className="text-danger">*</span>

@@ -1,4 +1,5 @@
 import RefreshButton from '../../common/RefreshButton.jsx';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import { ListSkeleton } from '../../common/TableSkeletonRows.jsx';
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -179,7 +180,7 @@ export function FormDialog({
   children,
   submitLabel = 'Simpan Konfigurasi',
   cancelLabel = 'Batal',
-  maxWidth = 'max-w-xl',
+  maxWidth = 'max-w-2xl',
 }) {
   const dialogRef = useRef(null);
 
@@ -198,43 +199,16 @@ export function FormDialog({
     >
       <section
         ref={dialogRef}
-        className={`relative w-full ${maxWidth} max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink`}
+        className={`relative w-full ${maxWidth} max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink`}
       >
-        {/* ================= 1. HEADER MODAL (Clean tanpa kicker) ================= */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0 pr-4">
-            <img
-              src={boxIcon}
-              alt=""
-              className="size-11 sm:size-12 shrink-0 select-none pointer-events-none object-contain"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2
-                id="settings-dialog-title"
-                className="text-base font-bold text-ink leading-tight truncate"
-              >
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="text-xs text-muted mt-0.5 truncate">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Tutup formulir"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
-            title="Tutup formulir (Esc)"
-          >
-            <IconClose className="size-4.5" />
-          </button>
-        </div>
+        {/* ================= 1. HEADER MODAL ================= */}
+        <ModalHeader
+          title={title}
+          titleId="settings-dialog-title"
+          subtitle={subtitle}
+          onClose={onClose}
+          disabled={busy}
+        />
 
         {/* ================= 2. ISI FORMULIR (SCROLLABLE) ================= */}
         <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">

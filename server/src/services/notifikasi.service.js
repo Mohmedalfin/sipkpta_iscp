@@ -2,7 +2,7 @@ import { rememberNotificationRecipients } from './notification-publication.servi
 import { publishNotificationChanges } from './realtime.service.js';
 const allowedRoutes = new Set([
   '/mahasiswa/pengajuan/kp', '/admin-prodi/verifikasi-pengajuan-kp',
-  '/kaprodi/kp/penugasan-reviewer', '/reviewer/review-kp',
+  '/kaprodi/kp/penugasan-reviewer', '/reviewer/review-kp', '/mahasiswa/bimbingan/kp',
 ]);
 
 export class NotifikasiError extends Error {

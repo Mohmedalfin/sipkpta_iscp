@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../context/AcademicStageContext.jsx';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { bimbinganErrorMessage, fetchBimbinganList } from '../services/bimbinganMahasiswa.js';
@@ -9,6 +10,7 @@ const initialFilters = { page: 1, status_bimbingan: '', jenis_bimbingan: '', q: 
 const emptyPagination = { page: 1, limit: LIMIT, total: 0, total_pages: 1 };
 
 export default function useBimbinganMahasiswaList(pengajuanId) {
+  const stage = useAcademicStage();
   const [filters, setFilters] = useState(initialFilters);
   const [search, setSearch] = useState('');
   const keyword = search.trim();
@@ -22,9 +24,9 @@ export default function useBimbinganMahasiswaList(pengajuanId) {
   }, [keyword, filters.q]);
 
   const query = useQuery({
-    queryKey: [BIMBINGAN_QUERY.list, pengajuanId, filters],
+    queryKey: [BIMBINGAN_QUERY.list, pengajuanId, filters, stage],
     enabled: Boolean(pengajuanId),
-    queryFn: ({ signal }) => fetchBimbinganList(pengajuanId, { ...filters, limit: LIMIT }, { signal }),
+    queryFn: ({ signal }) => fetchBimbinganList(pengajuanId, { ...filters, limit: LIMIT }, { signal, stage }),
     placeholderData: (previous, query) => query?.queryKey[1] === pengajuanId ? previous : undefined,
   });
 
@@ -39,7 +41,7 @@ export default function useBimbinganMahasiswaList(pengajuanId) {
   return {
     loading: Boolean(pengajuanId) && (query.isPending || query.isPlaceholderData),
     refreshing: query.isFetching,
-    error: query.error ? bimbinganErrorMessage(query.error, 'Gagal memuat daftar catatan bimbingan.') : '',
+    error: query.error ? bimbinganErrorMessage(query.error, 'Gagal memuat daftar catatan bimbingan.', stage) : '',
     items: query.data?.items ?? [],
     progres: query.data?.progres ?? null,
     pagination: query.data?.pagination ?? emptyPagination,

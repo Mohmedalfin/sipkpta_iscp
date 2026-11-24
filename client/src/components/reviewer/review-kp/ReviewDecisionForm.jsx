@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
 import {
   IconCheckCircle,
@@ -21,6 +22,7 @@ import ReviewStatus from './ReviewStatus.jsx';
  * @param {Function} props.onBusy - Callback penanda status loading ke modal induk
  */
 export default function ReviewDecisionForm({ detail, onSaved, onBusy }) {
+  const stage = useAcademicStage();
   const [result, setResult] = useState('LAYAK');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ export default function ReviewDecisionForm({ detail, onSaved, onBusy }) {
     if (onBusy) onBusy(true);
 
     try {
-      await saveReviewerResult(detail.pengajuan_id, reviewPayload(detail, result, note));
+      await saveReviewerResult(detail.pengajuan_id, reviewPayload(detail, result, note), stage);
       onSaved();
     } catch (failure) {
       const msg = await reviewerError(failure);

@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../context/AcademicStageContext.jsx';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import useReviewerKpList from '../../hooks/useReviewerKpList.js';
@@ -22,6 +23,7 @@ import {
  * Rute: /reviewer/kp/review
  */
 export default function ReviewKpPage() {
+  const stage = useAcademicStage();
   const list = useReviewerKpList();
   const toast = useToast();
 
@@ -39,16 +41,16 @@ export default function ReviewKpPage() {
   });
 
   // Ambil metrik ringkasan keseluruhan penugasan reviewer aktif
-  const summary = useQuery({ queryKey: ['reviewer-kp-list', { limit: 100 }],
-    queryFn: ({ signal }) => fetchReviewerTasks({ limit: 100 }, { signal }),
-    refetchInterval: 120000, refetchIntervalInBackground: false });
+  const summary = useQuery({ queryKey: [stage === 'ISCP' ? 'reviewer-iscp-list' : 'reviewer-kp-list', { limit: 100 }],
+    queryFn: ({ signal }) => fetchReviewerTasks({ limit: 100 }, { signal, stage }),
+    enabled: stage === 'KP', refetchInterval: 120000, refetchIntervalInBackground: false });
   useEffect(() => {
       const data = summary.data;
       if (!data) return;
       const allTasks = data?.items || [];
-      const belumDireview = allTasks.filter((t) => t.review_saya === 'BELUM_DIREVIEW').length;
-      const layak = allTasks.filter((t) => t.review_saya === 'LAYAK').length;
-      const tidakLayak = allTasks.filter((t) => t.review_saya === 'TIDAK_LAYAK').length;
+      const belumDireview = data.summary?.BELUM_DIREVIEW ?? allTasks.filter((t) => t.review_saya === 'BELUM_DIREVIEW').length;
+      const layak = data.summary?.LAYAK ?? allTasks.filter((t) => t.review_saya === 'LAYAK').length;
+      const tidakLayak = data.summary?.TIDAK_LAYAK ?? allTasks.filter((t) => t.review_saya === 'TIDAK_LAYAK').length;
 
       setCounts({
         belumDireview,
@@ -67,6 +69,10 @@ export default function ReviewKpPage() {
     selected.every((item) => item.eligible_layak_bulk);
 
   // Quick filter kartu metrik
+  const reviewCounts = stage === 'ISCP' && list.summary ? {
+    belumDireview: list.summary.BELUM_DIREVIEW, layak: list.summary.LAYAK, tidakLayak: list.summary.TIDAK_LAYAK,
+    total: list.summary.BELUM_DIREVIEW + list.summary.LAYAK + list.summary.TIDAK_LAYAK,
+  } : counts;
   const activeQuickFilter = list.query.status_review || 'ALL';
 
   const handleSelectQuickFilter = (filterKey) => {
@@ -137,11 +143,11 @@ export default function ReviewKpPage() {
     setBusy(true);
     try {
       const blob = await downloadReviewerZip(
-        all ? null : selected.map((item) => item.pengajuan_id)
+        all ? null : selected.map((item) => item.pengajuan_id), stage
       );
       saveReviewerBlob(
         blob,
-        all ? 'Semua_Proposal_KP_Reviewer.zip' : 'Proposal_KP_Pilihan.zip'
+        all ? `Semua_Proposal_${stage}_Reviewer.zip` : `Proposal_${stage}_Pilihan.zip`
       );
       toast.success(
         all
@@ -163,7 +169,7 @@ export default function ReviewKpPage() {
           Portal Dosen Reviewer
         </span>
         <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-          Review Proposal KP
+          Review Proposal {stage}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Periksa proposal Kerja Praktik mahasiswa yang ditugaskan kepada Anda dan berikan arahan perbaikan akademik.
@@ -181,7 +187,7 @@ export default function ReviewKpPage() {
 
       {/* 2. KPI Summary Cards */}
       <ReviewKpSummaryCards
-        counts={counts}
+        counts={reviewCounts}
         activeFilter={activeQuickFilter}
         onSelectFilter={handleSelectQuickFilter}
         loading={list.loading}

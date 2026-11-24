@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import RefreshButton from '../../common/RefreshButton.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
 import { IconClose, IconPlus, IconSearch } from '../../common/Icons.jsx';
@@ -49,6 +50,7 @@ export default function BimbinganToolbar({
   onOpenCreate,
   disabled = false,
 }) {
+  const stage = useAcademicStage();
   return (
     <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm p-3.5 sm:p-5 shadow-none space-y-3 sm:space-y-3.5 relative z-20">
       {/* ================= BARIS 1: PENCARIAN & AKSI ================= */}
@@ -94,7 +96,7 @@ export default function BimbinganToolbar({
         <button
           type="button"
           onClick={onOpenCreate}
-          disabled={disabled}
+          disabled={disabled || !onOpenCreate}
           className="w-full sm:hidden inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-pressed text-white px-3.5 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           title="Catat sesi bimbingan baru"
         >
@@ -125,7 +127,7 @@ export default function BimbinganToolbar({
           <button
             type="button"
             onClick={onOpenCreate}
-            disabled={disabled}
+            disabled={disabled || !onOpenCreate}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-pressed text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title="Catat sesi bimbingan baru"
           >
@@ -178,7 +180,7 @@ export default function BimbinganToolbar({
           )}
 
           <span className="truncate">
-            Menampilkan catatan bimbingan KP Anda
+            Menampilkan catatan bimbingan {stage} Anda
           </span>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import api from './api.js';
+import { stageParams } from './academicStage.js';
 import { apiBlobErrorMessage } from './apiError.js';
 
 export const REVIEW_LABELS = Object.freeze({ BELUM_DIREVIEW: 'Belum direview', LAYAK: 'Layak', TIDAK_LAYAK: 'Tidak layak' });
@@ -12,12 +13,13 @@ export function reviewPayload(detail, result, note = '') {
     expected_versi_topik_id: detail.versi_proposal.versi_topik_id };
 }
 
-export function bulkReviewPayload(items) {
+export function bulkReviewPayload(items, stage) {
   if (!items.length || items.length > 50 || items.some((item) => !item.eligible_layak_bulk)) {
     throw new Error('Pilih 1–50 proposal yang belum direview dan masih dapat dinilai.');
   }
   return { konfirmasi: true, items: items.map((item) => ({ pengajuan_id: item.pengajuan_id,
-    expected_dokumen_pengajuan_id: item.versi_proposal.id })) };
+    expected_dokumen_pengajuan_id: item.versi_proposal.id,
+    ...(stage === 'ISCP' ? { expected_versi_topik_id: item.versi_proposal.versi_topik_id } : {}) })) };
 }
 
 export async function reviewerError(error) {
@@ -26,24 +28,24 @@ export async function reviewerError(error) {
   return apiBlobErrorMessage(error, { fallback: 'Permintaan gagal. Coba kembali.' });
 }
 
-export async function fetchReviewerTasks(params = {}, { signal } = {}) {
-  return (await api.get('/api/reviewer/pengajuan', { params, signal })).data.data;
+export async function fetchReviewerTasks(params = {}, { signal, stage } = {}) {
+  return (await api.get('/api/reviewer/pengajuan', { params: { ...params, ...stageParams(stage) }, signal })).data.data;
 }
-export async function fetchReviewerTask(id, { signal } = {}) {
-  return (await api.get(`/api/reviewer/pengajuan/${id}`, { signal })).data.data;
+export async function fetchReviewerTask(id, { signal, stage } = {}) {
+  return (await api.get(`/api/reviewer/pengajuan/${id}`, { signal, params: stageParams(stage) })).data.data;
 }
-export async function fetchReviewerPdf(id, { signal } = {}) {
-  return (await api.get(`/api/reviewer/pengajuan/${id}/proposal/file`, { responseType: 'blob', signal })).data;
+export async function fetchReviewerPdf(id, { signal, stage } = {}) {
+  return (await api.get(`/api/reviewer/pengajuan/${id}/proposal/file`, { responseType: 'blob', signal, params: stageParams(stage) })).data;
 }
-export async function saveReviewerResult(id, payload) {
-  return (await api.post(`/api/reviewer/pengajuan/${id}/review`, payload)).data.data;
+export async function saveReviewerResult(id, payload, stage) {
+  return (await api.post(`/api/reviewer/pengajuan/${id}/review`, payload, { params: stageParams(stage) })).data.data;
 }
-export async function saveBulkReviewerResult(items) {
-  return (await api.post('/api/reviewer/review/bulk-layak', bulkReviewPayload(items))).data.data;
+export async function saveBulkReviewerResult(items, stage) {
+  return (await api.post('/api/reviewer/review/bulk-layak', bulkReviewPayload(items, stage), { params: stageParams(stage) })).data.data;
 }
-export async function downloadReviewerZip(ids) {
+export async function downloadReviewerZip(ids, stage) {
   const body = ids ? { scope: 'SELECTED', pengajuan_ids: ids } : { scope: 'ALL_ASSIGNED' };
-  return (await api.post('/api/reviewer/proposal/download-bulk', body, { responseType: 'blob' })).data;
+  return (await api.post('/api/reviewer/proposal/download-bulk', body, { responseType: 'blob', params: stageParams(stage) })).data;
 }
 export function saveReviewerBlob(blob, filename) {
   const url = URL.createObjectURL(blob);

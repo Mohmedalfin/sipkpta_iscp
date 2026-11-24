@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
-  IconClose,
   IconExclamationCircle,
   IconInformationCircle,
   IconLockClosed,
   IconSpinner,
 } from '../../common/Icons.jsx';
-import boxIcon from '../../../assets/NoBackground Box.svg';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import {
   createDosen,
@@ -242,43 +241,20 @@ export default function DosenFormModal({
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-2xl max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-2xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= 1. HEADER MODAL ================= */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-3.5">
-            <img
-              src={boxIcon}
-              alt=""
-              className="size-11 sm:size-12 shrink-0 select-none pointer-events-none object-contain"
-              aria-hidden="true"
-            />
-            <div>
-              <h2
-                id="dosen-form-modal-title"
-                className="text-base sm:text-lg font-bold text-ink leading-snug"
-              >
-                {isCreate ? 'Tambah Dosen Baru' : 'Edit Data Dosen'}
-              </h2>
-              <p className="text-xs text-secondary mt-0.5">
-                {isCreate
-                  ? 'Daftarkan data dosen dan buatkan akun login otomatis'
-                  : `Perbarui profil akademik dosen: ${initialData?.nama_lengkap || ''}`}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
-            title="Tutup formulir (Esc)"
-            aria-label="Tutup formulir"
-          >
-            <IconClose className="size-4.5" />
-          </button>
-        </div>
+        <ModalHeader
+          title={isCreate ? 'Tambah Dosen Baru' : 'Edit Data Dosen'}
+          titleId="dosen-form-modal-title"
+          subtitle={
+            isCreate
+              ? 'Daftarkan data dosen dan buatkan akun login otomatis'
+              : `Perbarui profil akademik dosen: ${initialData?.nama_lengkap || ''}`
+          }
+          onClose={onClose}
+          disabled={submitting}
+        />
 
         {/* ================= 2. FORMULIR (SCROLLABLE BODY) ================= */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">

@@ -1,0 +1,250 @@
+import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
+import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
+import AdminPagination from '../../admin-prodi/shared/AdminPagination.jsx';
+import BimbinganStatusBadge, { BimbinganJenisBadge } from '../../mahasiswa/bimbingan/BimbinganStatusBadge.jsx';
+import {
+  IconEye,
+  IconPaperClip,
+  IconUsers,
+} from '../../common/Icons.jsx';
+import { BIMBINGAN_STATUS } from '../../../services/bimbinganPembimbing.js';
+
+function formatShortDate(isoString) {
+  if (!isoString) return '-';
+  try {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '-';
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return '-';
+  }
+}
+
+/**
+ * Tabel Interaktif Antrean & Riwayat Bimbingan Mahasiswa untuk Dosen Pembimbing
+ *
+ * @param {object} props
+ * @param {Array} props.items - Daftar log bimbingan
+ * @param {boolean} [props.loading] - State loading
+ * @param {string} [props.error] - Pesan kesalahan
+ * @param {Function} [props.onRetry] - Handler coba lagi
+ * @param {boolean} [props.hasActiveFilter] - Penanda filter aktif
+ * @param {Function} [props.onResetFilter] - Handler reset filter
+ * @param {object} props.pagination - Data pagination
+ * @param {Function} props.onPageChange - Handler ganti halaman
+ * @param {Array<number>} [props.selectedIds] - Daftar ID bimbingan terpilih untuk aksi massal
+ * @param {Function} [props.onToggleSelect] - Handler toggle seleksi per baris
+ * @param {Function} [props.onToggleSelectAll] - Handler toggle seleksi seluruh halaman
+ * @param {Function} props.onOpenReview - Handler buka modal telaah/keputusan
+ */
+export default function BimbinganKpTable({
+  items = [],
+  loading = false,
+  error = '',
+  onRetry,
+  hasActiveFilter = false,
+  onResetFilter,
+  pagination = { page: 1, limit: 10, total: 0, total_pages: 1 },
+  onPageChange,
+  selectedIds = [],
+  onToggleSelect,
+  onToggleSelectAll,
+  onOpenReview,
+}) {
+  // Hanya item berstatus MENUNGGU_VALIDASI yang eligible untuk validasi massal
+  const eligibleItems = items.filter((item) => item.status_bimbingan === BIMBINGAN_STATUS.MENUNGGU);
+  const allEligibleSelected =
+    eligibleItems.length > 0 &&
+    eligibleItems.every((item) => selectedIds.includes(item.id));
+  const someEligibleSelected =
+    eligibleItems.length > 0 &&
+    eligibleItems.some((item) => selectedIds.includes(item.id)) &&
+    !allEligibleSelected;
+
+  return (
+    <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none relative z-0">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[960px] text-left text-xs border-collapse">
+          <thead className="border-b border-slate-900/[0.08] bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-secondary">
+            <tr>
+              {/* Checkbox Kolom Seleksi Massal */}
+              <th scope="col" className="px-4 py-3.5 w-12 text-center">
+                <input
+                  type="checkbox"
+                  aria-label="Pilih semua sesi bimbingan yang menunggu validasi pada halaman ini"
+                  checked={allEligibleSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = someEligibleSelected;
+                  }}
+                  onChange={onToggleSelectAll}
+                  disabled={loading || eligibleItems.length === 0}
+                  className="rounded border-slate-300 text-brand focus:ring-brand/40 size-4 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                />
+              </th>
+              <th scope="col" className="px-4 py-3.5 min-w-[200px]">
+                Mahasiswa
+              </th>
+              <th scope="col" className="px-4 py-3.5 w-32 whitespace-nowrap">
+                Sesi & Versi
+              </th>
+              <th scope="col" className="px-4 py-3.5 w-40 whitespace-nowrap">
+                Jenis & Tanggal
+              </th>
+              <th scope="col" className="px-4 py-3.5 min-w-[240px]">
+                Ringkasan Materi Bimbingan
+              </th>
+              <th scope="col" className="px-4 py-3.5 w-40 min-w-[145px] whitespace-nowrap">
+                Status
+              </th>
+              <th scope="col" className="px-4 py-3.5 text-right w-24 whitespace-nowrap">
+                Aksi
+              </th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-900/[0.05] text-ink">
+            {loading ? (
+              <TableSkeletonRows count={5} columns={7} />
+            ) : error ? (
+              <TableErrorState colSpan={7} error={error} onRetry={onRetry} />
+            ) : items.length === 0 ? (
+              <TableEmptyState
+                colSpan={7}
+                icon={IconUsers}
+                title="Tidak Ada Antrean Bimbingan"
+                description="Belum ada catatan konsultasi atau bimbingan yang diajukan oleh mahasiswa bimbingan Anda."
+                filteredTitle="Sesi bimbingan tidak ditemukan"
+                filteredDescription="Tidak ada log bimbingan yang sesuai dengan filter atau kata kunci pencarian Anda."
+                hasActiveFilter={hasActiveFilter}
+                onResetFilter={onResetFilter}
+              />
+            ) : (
+              items.map((item) => {
+                const mahasiswa = item.pengajuan?.mahasiswa || {};
+                const isSelected = selectedIds.includes(item.id);
+                const isEligibleForBulk = item.status_bimbingan === BIMBINGAN_STATUS.MENUNGGU;
+
+                const initials = mahasiswa.nama_lengkap
+                  ? mahasiswa.nama_lengkap
+                      .split(' ')
+                      .filter(Boolean)
+                      .map((w) => w[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase()
+                  : 'MH';
+
+                return (
+                  <tr
+                    key={item.id}
+                    className={`transition-colors duration-150 hover:bg-slate-50/70 ${
+                      isSelected ? 'bg-indigo-50/40' : ''
+                    }`}
+                  >
+                    {/* Checkbox Baris */}
+                    <td className="px-4 py-3.5 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih bimbingan sesi #${item.id} mahasiswa ${mahasiswa.nama_lengkap || ''}`}
+                        checked={isSelected}
+                        onChange={() => onToggleSelect && onToggleSelect(item.id)}
+                        disabled={!isEligibleForBulk && !isSelected}
+                        title={
+                          isEligibleForBulk
+                            ? 'Pilih untuk validasi massal'
+                            : 'Hanya sesi berstatus Menunggu Validasi yang dapat dipilih'
+                        }
+                        className="rounded border-slate-300 text-brand focus:ring-brand/40 size-4 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      />
+                    </td>
+
+                    {/* Kolom Mahasiswa */}
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="size-8 rounded-full bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 font-bold text-[11px] shrink-0">
+                          {initials}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-ink leading-tight truncate" title={mahasiswa.nama_lengkap}>
+                            {mahasiswa.nama_lengkap || 'Nama Mahasiswa'}
+                          </p>
+                          <p className="text-[11px] text-muted font-mono mt-0.5">
+                            NIM: {mahasiswa.nim || '-'}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Kolom Sesi & Versi */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="font-semibold text-ink">
+                        Sesi #{item.id}
+                      </div>
+                      <div className="text-[11px] text-muted mt-0.5">
+                        Kirim ke-{item.versi_pengiriman_terakhir || 1}
+                      </div>
+                    </td>
+
+                    {/* Kolom Jenis & Tanggal */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <BimbinganJenisBadge jenis={item.jenis_bimbingan} />
+                      <div className="text-[11px] text-secondary mt-1">
+                        {formatShortDate(item.tanggal_bimbingan)}
+                      </div>
+                    </td>
+
+                    {/* Kolom Ringkasan Materi */}
+                    <td className="px-4 py-3.5">
+                      <p className="text-secondary line-clamp-2 leading-relaxed" title={item.ringkasan}>
+                        {item.ringkasan || <span className="italic text-muted">Belum ada ringkasan materi</span>}
+                      </p>
+                      {item.catatan_pembimbing_terakhir && (
+                        <p className="text-[11px] text-amber-800 bg-amber-50/80 rounded px-2 py-0.5 mt-1 line-clamp-1 border border-amber-200/60" title={item.catatan_pembimbing_terakhir}>
+                          <strong>Catatan Anda:</strong> {item.catatan_pembimbing_terakhir}
+                        </p>
+                      )}
+                    </td>
+
+                    {/* Kolom Status Bimbingan */}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <BimbinganStatusBadge status={item.status_bimbingan} />
+                    </td>
+
+                    {/* Kolom Aksi */}
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => onOpenReview && onOpenReview(item)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/[0.12] bg-white hover:bg-slate-50 hover:border-slate-300 text-ink px-2.5 py-1.5 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        title="Telaah dan periksa sesi bimbingan ini"
+                      >
+                        <IconEye className="size-3.5 text-muted shrink-0" />
+                        <span>Telaah</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Footer */}
+      {!loading && !error && items.length > 0 && (
+        <div className="px-4 py-3 border-t border-slate-900/[0.08] bg-slate-50/40">
+          <AdminPagination
+            pagination={pagination}
+            onPageChange={onPageChange}
+            loading={loading}
+            unit="sesi bimbingan"
+          />
+        </div>
+      )}
+    </div>
+  );
+}

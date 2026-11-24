@@ -120,6 +120,7 @@ export async function publishApplicationChanges(prisma, applicationIds, type) {
   try {
     const rows = await prisma.pengajuan.findMany({ where: { id: { in: [...new Set(applicationIds)] } },
       select: { id: true, mahasiswa: { select: { user_id: true } },
+        tahap_akademik: { select: { kode_tahap: true } },
         ...(type === BIMBINGAN_UPDATED && { penugasan_dosen: {
           where: activeBimbinganSupervisor, select: { dosen: { select: { user_id: true } } },
         } }),
@@ -127,7 +128,8 @@ export async function publishApplicationChanges(prisma, applicationIds, type) {
     for (const row of rows) {
       const event = { event_id: randomUUID(), schema_version: 1,
         type, resource_type: 'pengajuan', resource_id: row.id,
-        occurred_at: new Date().toISOString() };
+        occurred_at: new Date().toISOString(),
+        ...(row.tahap_akademik?.kode_tahap === 'ISCP' ? { tahap: 'ISCP' } : {}) };
       if (guidance) {
         enqueueForRole(row.mahasiswa.user_id, 'MAHASISWA', event);
         for (const { dosen } of row.penugasan_dosen ?? []) {

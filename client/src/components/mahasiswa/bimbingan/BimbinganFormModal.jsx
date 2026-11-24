@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useToast } from '../../../context/ToastContext.jsx';
 import {
@@ -8,6 +9,7 @@ import {
   updateBimbinganDraft,
 } from '../../../services/bimbinganMahasiswa.js';
 import BimbinganStatusBadge from './BimbinganStatusBadge.jsx';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowUpTray,
   IconCalendar,
@@ -72,6 +74,7 @@ export default function BimbinganFormModal({
   supervisor = null,
   topikJudul = '',
 }) {
+  const stage = useAcademicStage();
   const toast = useToast();
   const fileInputRef = useRef(null);
   const modalRef = useRef(null);
@@ -205,10 +208,10 @@ export default function BimbinganFormModal({
       };
 
       if (isEdit) {
-        await updateBimbinganDraft(pengajuanId, draftId, payload);
+        await updateBimbinganDraft(pengajuanId, draftId, payload, stage);
         toast.success('Draf bimbingan berhasil diperbarui.');
       } else {
-        await createBimbinganDraft(pengajuanId, { ...payload, jenis_bimbingan: jenisBimbingan });
+        await createBimbinganDraft(pengajuanId, { ...payload, jenis_bimbingan: jenisBimbingan }, stage);
         toast.success('Draf bimbingan berhasil disimpan.');
       }
 
@@ -219,7 +222,7 @@ export default function BimbinganFormModal({
       onSuccess?.('bimbingan.draft.updated');
       onClose();
     } catch (err) {
-      setFormError(bimbinganErrorMessage(err, 'Gagal menyimpan draf bimbingan.'));
+      setFormError(bimbinganErrorMessage(err, 'Gagal menyimpan draf bimbingan.', stage));
     } finally {
       actionInFlight.current = false;
       setSavingDraft(false);
@@ -246,11 +249,12 @@ export default function BimbinganFormModal({
 
     try {
       if (isRevision) {
-        await submitBimbinganRevision(pengajuanId, initialData.id, payload, files);
+        await submitBimbinganRevision(pengajuanId, initialData.id, payload, files, stage);
         toast.success('Revisi catatan bimbingan berhasil dikirim ke Dosen Pembimbing.');
       } else {
         await submitBimbinganWithDraft(pengajuanId, {
           draftId, jenisBimbingan, payload, files,
+          stage,
           onDraftCreated: (id) => {
             createdDraft = true;
             setDraftId(id);
@@ -263,7 +267,7 @@ export default function BimbinganFormModal({
       onClose();
     } catch (err) {
       if (createdDraft) onSuccess?.('bimbingan.draft.updated');
-      setFormError(bimbinganErrorMessage(err, 'Gagal mengirim catatan bimbingan ke pembimbing.'));
+      setFormError(bimbinganErrorMessage(err, 'Gagal mengirim catatan bimbingan ke pembimbing.', stage));
     } finally {
       actionInFlight.current = false;
       setSubmitting(false);
@@ -282,72 +286,33 @@ export default function BimbinganFormModal({
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-3xl sm:max-w-4xl max-h-[92vh] rounded-[22px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-4xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
-        {/* ================= 1. HEADER MODAL SELARAS ================= */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-slate-50/80 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Brand Icon Box: Sesuai gaya BimbinganDetailModal */}
-            <div
-              className={`size-11 sm:size-12 rounded-2xl flex items-center justify-center font-extrabold text-sm tracking-tight shadow-2xs shrink-0 ${
-                isRevision
-                  ? 'bg-amber-50 border border-amber-200/80 text-amber-700'
-                  : 'bg-brand-soft border border-blue-200/70 text-brand'
-              }`}
-            >
-              {isRevision ? (
-                <IconArrowUpTray className="size-5 sm:size-6 text-amber-600" />
-              ) : isEdit ? (
-                <IconDocumentText className="size-5 sm:size-6 text-brand" />
-              ) : (
-                <IconPlus className="size-5 sm:size-6 text-brand" />
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                  Portal Mahasiswa • Log Bimbingan Kerja Praktik
-                </span>
-                {initialData?.id && (
-                  <span className="inline-flex items-center rounded-md bg-slate-200/80 px-1.5 py-0.2 text-[10px] font-mono font-bold text-slate-700">
-                    ID #{initialData.id}
-                  </span>
-                )}
-              </div>
-              <h2 id="bimbingan-modal-title" className="text-base sm:text-lg font-extrabold text-ink tracking-tight truncate">
-                {isRevision
-                  ? `Kirim Revisi Sesi Bimbingan #${initialData?.nomor_sesi || initialData?.id}`
-                  : isEdit
-                  ? 'Lanjutkan Draf Bimbingan'
-                  : 'Catat Sesi Bimbingan Baru'}
-              </h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {isRevision ? (
-              <div className="hidden sm:inline-flex">
-                <BimbinganStatusBadge status="PERLU_PERBAIKAN" />
-              </div>
+        {/* ================= 1. HEADER MODAL ================= */}
+        <ModalHeader
+          titleId="bimbingan-modal-title"
+          title={
+            isRevision
+              ? `Kirim Revisi Sesi Bimbingan #${initialData?.nomor_sesi || initialData?.id}`
+              : isEdit
+              ? 'Lanjutkan Draf Bimbingan'
+              : 'Catat Sesi Bimbingan Baru'
+          }
+          badge={
+            isRevision ? (
+              <BimbinganStatusBadge status="PERLU_PERBAIKAN" />
             ) : isEdit ? (
-              <div className="hidden sm:inline-flex">
-                <BimbinganStatusBadge status="DRAFT" />
-              </div>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isBusy}
-              aria-label="Tutup formulir"
-              title="Tutup (Esc)"
-              className="size-8.5 rounded-xl text-slate-400 hover:text-ink hover:bg-slate-200/60 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <IconClose className="size-4" />
-            </button>
-          </div>
-        </div>
+              <BimbinganStatusBadge status="DRAFT" />
+            ) : null
+          }
+          subtitle={
+            isRevision
+              ? 'Perbarui ringkasan materi dan berkas lampiran sesuai arahan perbaikan pembimbing'
+              : 'Isi ringkasan konsultasi bimbingan Kerja Praktik dan lampirkan berkas bila ada'
+          }
+          onClose={onClose}
+          disabled={isBusy}
+        />
 
         {/* ================= 2. BODY FORMULIR (SCROLLABLE) ================= */}
         <div className="overflow-y-auto p-5 sm:p-6 space-y-5 flex-1">
@@ -378,7 +343,7 @@ export default function BimbinganFormModal({
               {supervisorName && (
                 <div className="min-w-0 space-y-0.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
-                    Dosen Pembimbing KP
+                    Dosen Pembimbing {stage}
                   </span>
                   <div className="flex items-center gap-1.5 font-bold text-ink truncate" title={supervisorName}>
                     <IconUser className="size-3.5 text-brand shrink-0" />
@@ -399,35 +364,27 @@ export default function BimbinganFormModal({
             </div>
           )}
 
-          {/* Hero Callout Arahan Pembimbing untuk Mode Revisi */}
+          {/* Alert Callout Arahan Pembimbing untuk Mode Revisi */}
           {isRevision && (
-            <div className="rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-50/90 to-amber-100/40 p-4.5 sm:p-5 shadow-xs space-y-3">
-              <div className="flex items-center gap-3 pb-2.5 border-b border-amber-200/80">
-                <div className="size-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                  <IconExclamationTriangle className="size-5" />
-                </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <IconExclamationTriangle className="size-4.5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
-                    Tindakan Mahasiswa Diperlukan
-                  </span>
-                  <h3 className="text-sm font-bold text-amber-950">
+                  <h3 className="text-xs font-bold text-amber-900">
                     Arahan & Catatan Perbaikan dari Dosen Pembimbing
                   </h3>
+                  <p className="text-[11px] text-amber-700 mt-0.5">
+                    Silakan perbaiki ringkasan materi atau lampiran sesuai arahan pembimbing di bawah ini.
+                  </p>
                 </div>
               </div>
 
-              <div className="rounded-xl bg-white/95 border border-amber-200 p-3.5 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap font-medium shadow-2xs">
-                {initialData?.catatan_pembimbing_terakhir ? (
-                  <div>
-                    <span className="font-bold text-amber-900 block mb-1">Catatan Pembimbing:</span>
-                    &ldquo;{initialData.catatan_pembimbing_terakhir}&rdquo;
-                  </div>
-                ) : (
-                  <span className="text-muted italic">
-                    Dosen pembimbing menandai perlu perbaikan tanpa catatan teks tambahan.
-                  </span>
-                )}
-              </div>
+              {initialData?.catatan_pembimbing_terakhir && (
+                <div className="rounded-lg bg-white/90 border border-amber-200/80 p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
+                  <span className="font-semibold block text-amber-900 mb-0.5 text-[11px]">Catatan Pembimbing:</span>
+                  &ldquo;{initialData.catatan_pembimbing_terakhir}&rdquo;
+                </div>
+              )}
             </div>
           )}
 
@@ -620,40 +577,36 @@ export default function BimbinganFormModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isBusy}
-                className="w-full rounded-2xl border-2 border-dashed border-slate-200 hover:border-brand/60 bg-slate-50/60 hover:bg-indigo-50/20 p-5 text-center transition-all flex flex-col items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-xl border border-dashed border-slate-300 hover:border-brand/60 bg-slate-50/50 hover:bg-slate-50 p-4 text-center transition-colors flex flex-col items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <div className="size-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 shadow-2xs">
-                  <IconPaperClip className="size-4.5 text-brand" />
-                </div>
+                <IconPaperClip className="size-4.5 text-brand" />
                 <div>
-                  <p className="text-xs font-bold text-ink">
-                    Klik untuk memilih dokumen PDF atau lampiran progres
+                  <p className="text-xs font-semibold text-ink">
+                    Pilih dokumen PDF atau lampiran progres
                   </p>
                   <p className="text-[11px] text-muted mt-0.5">
-                    Hanya format .pdf (Maks. 5 MB per berkas, maksimal {MAX_FILES} berkas)
+                    Format .pdf (Maks. 5 MB per berkas, maksimal {MAX_FILES} berkas)
                   </p>
                 </div>
               </button>
             )}
 
-            {/* Daftar Berkas Terpilih (Sesuai Gaya BimbinganDetailModal) */}
+            {/* Daftar Berkas Terpilih */}
             {files.length > 0 && (
               <div className="space-y-2 pt-1" aria-label="Daftar berkas lampiran bimbingan terpilih">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
                   Berkas Terpilih ({files.length}):
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {files.map((file, idx) => (
                     <div
                       key={`${file.name}-${idx}`}
-                      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/90 bg-white hover:border-brand/30 shadow-2xs transition-all text-xs group"
+                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200/80 bg-slate-50/30 text-xs"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="size-8 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600 font-bold text-[10px] shrink-0">
-                          PDF
-                        </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <IconDocumentText className="size-4 text-rose-500 shrink-0" />
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-ink max-w-[170px] sm:max-w-[200px]" title={file.name}>
+                          <p className="truncate font-medium text-ink max-w-[160px] sm:max-w-[190px]" title={file.name}>
                             {file.name}
                           </p>
                           <p className="text-[10px] text-muted font-mono">
@@ -667,7 +620,7 @@ export default function BimbinganFormModal({
                         onClick={() => handleRemoveFile(idx)}
                         disabled={isBusy}
                         title={`Hapus lampiran ${file.name}`}
-                        className="size-7.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         <IconTrash className="size-3.5" />
                       </button>
@@ -679,13 +632,13 @@ export default function BimbinganFormModal({
           </div>
         </div>
 
-        {/* ================= 3. FOOTER MODAL SELARAS ================= */}
-        <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-slate-50/80 border-t border-slate-900/[0.08] shrink-0">
+        {/* ================= 3. FOOTER MODAL ================= */}
+        <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-white border-t border-slate-200/80 shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={isBusy}
-            className="w-full sm:w-auto rounded-xl border border-slate-900/[0.12] bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-secondary hover:text-ink transition-colors disabled:opacity-50 cursor-pointer"
           >
             Batal
           </button>

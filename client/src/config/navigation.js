@@ -216,6 +216,12 @@ export const ADMIN_PRODI_NAVIGATION = [
         to: '/admin-prodi/verifikasi-pengajuan-kp',
         icon: IconBriefcase,
       },
+      {
+        type: 'link',
+        label: 'Verifikasi Pengajuan ISCP',
+        to: '/admin-prodi/verifikasi-pengajuan-iscp',
+        icon: IconCube,
+      },
     ],
   },
 ];
@@ -234,26 +240,13 @@ export const KAPRODI_NAVIGATION = [
     ],
   },
   {
-    group: 'Pengajuan & Penugasan',
+    group: 'Pengajuan Akademik',
     items: [
       {
-        type: 'accordion',
-        key: 'pengajuanKp',
+        type: 'link',
         label: 'Pengajuan KP',
+        to: '/kaprodi/kp',
         icon: IconBriefcase,
-        activePrefixes: ['/kaprodi/kp'],
-        children: [
-          {
-            label: 'Penugasan Reviewer',
-            to: '/kaprodi/kp/penugasan-reviewer',
-            icon: IconDocumentSearch,
-          },
-          {
-            label: 'Finalisasi & Pembimbing',
-            to: '/kaprodi/kp/finalisasi',
-            icon: IconUsers,
-          },
-        ],
       },
       {
         type: 'link',
@@ -266,6 +259,23 @@ export const KAPRODI_NAVIGATION = [
         label: 'Pengajuan Tugas Akhir',
         to: '/kaprodi/ta',
         icon: IconAcademicCap,
+      },
+    ],
+  },
+  {
+    group: 'Penugasan Dosen',
+    items: [
+      {
+        type: 'link',
+        label: 'Penugasan Reviewer',
+        to: '/kaprodi/penugasan-reviewer',
+        icon: IconDocumentSearch,
+      },
+      {
+        type: 'link',
+        label: 'Manajemen Pembimbing',
+        to: '/kaprodi/manajemen-pembimbing',
+        icon: IconUsers,
       },
     ],
   },
@@ -477,21 +487,33 @@ export const ROUTE_BREADCRUMBS = {
     { label: 'Bimbingan & Seminar' },
     { label: 'Jadwal Seminar' },
   ],
-  '/kaprodi/kp/penugasan-reviewer': [
+  '/kaprodi/kp': [
+    { label: 'Pengajuan Akademik' },
     { label: 'Pengajuan KP' },
-    { label: 'Penugasan Reviewer' },
-  ],
-  '/kaprodi/kp/finalisasi': [
-    { label: 'Pengajuan KP' },
-    { label: 'Finalisasi & Pembimbing' },
   ],
   '/kaprodi/iscp': [
-    { label: 'Pengajuan & Penugasan' },
+    { label: 'Pengajuan Akademik' },
     { label: 'Pengajuan ISCP' },
   ],
   '/kaprodi/ta': [
-    { label: 'Pengajuan & Penugasan' },
+    { label: 'Pengajuan Akademik' },
     { label: 'Pengajuan Tugas Akhir' },
+  ],
+  '/kaprodi/penugasan-reviewer': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Penugasan Reviewer' },
+  ],
+  '/kaprodi/manajemen-pembimbing': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Manajemen Pembimbing' },
+  ],
+  '/kaprodi/kp/penugasan-reviewer': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Penugasan Reviewer' },
+  ],
+  '/kaprodi/kp/finalisasi': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Manajemen Pembimbing' },
   ],
   '/kaprodi/monitoring': [
     { label: 'Monitoring & Akademik' },

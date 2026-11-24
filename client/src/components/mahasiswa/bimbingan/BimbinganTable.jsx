@@ -170,7 +170,7 @@ export default function BimbinganTable({
                     {/* Kolom 6: Aksi */}
                     <td className="px-4 py-3.5 text-right align-middle whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap shrink-0">
-                        {isDraft ? (
+                        {isDraft && onEditDraft ? (
                           <button
                             type="button"
                             onClick={() => onEditDraft?.(item)}
@@ -180,7 +180,7 @@ export default function BimbinganTable({
                             <IconEdit className="size-3 text-slate-500 shrink-0" />
                             <span>Edit</span>
                           </button>
-                        ) : isRevisionNeeded ? (
+                        ) : isRevisionNeeded && onRevise ? (
                           <button
                             type="button"
                             onClick={() => onRevise?.(item)}

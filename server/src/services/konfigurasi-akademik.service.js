@@ -1,3 +1,4 @@
+import { iscpRequirementAllowed, lockIscpRequirements } from './pengajuan-iscp-rules.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
 
 export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', 'PENGAJUAN_PERPANJANGAN']);
@@ -426,6 +427,9 @@ export async function createRequirement(prisma, input) {
     prisma.jenisDokumen.findFirst({ where: { id: input.jenis_dokumen_id, kategori_dokumen: 'PENGAJUAN' } }),
   ]);
   if (!periode || !tahap || !jenis) fail(404, 'CONFIGURATION_REFERENCE_NOT_FOUND', 'Referensi persyaratan tidak ditemukan.');
+  if (tahap.kode_tahap === 'ISCP') {
+    return createIscpRequirement(prisma, input, jenis);
+  }
   const approvedKpCodes = new Set(['BUKTI_BAYAR_PROPOSAL_KP', 'PROPOSAL_KP',
     'BUKTI_SPP_VARIABEL_KP', 'SERTIFIKAT_SOSIALISASI_KP', 'SURAT_PERNYATAAN_SOSIALISASI_KP']);
   if (tahap.kode_tahap !== 'KP' || input.pilihan_topik !== 'BARU' || !approvedKpCodes.has(jenis.kode_jenis) ||
@@ -441,11 +445,33 @@ export async function createRequirement(prisma, input) {
   catch (error) { dbConflict(error); }
 }
 
+async function createIscpRequirement(prisma, input, type) {
+  if (!iscpRequirementAllowed(type, input)) {
+    fail(409, 'ISCP_DOCUMENT_POLICY', 'Proposal ISCP harus berupa PDF wajib baru. Proposal KP tidak dapat dipakai.');
+  }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await lockIscpRequirements(tx, input.periode_akademik_id);
+      const used = await tx.pengajuan.count({ where: {
+        periode_akademik_id: input.periode_akademik_id, tahap_akademik_id: input.tahap_akademik_id,
+        jenis_pengajuan: input.jenis_pengajuan, pilihan_topik: input.pilihan_topik,
+      } });
+      if (used) fail(409, 'REQUIREMENT_PERIOD_IN_USE', 'Persyaratan periode yang sudah memiliki Pengajuan tidak boleh ditambah.');
+      return tx.persyaratanPengajuan.create({ data: { ...input, is_aktif: input.is_aktif ?? true } });
+    });
+  } catch (error) { dbConflict(error); }
+}
+
 export async function updateRequirement(prisma, id, input) {
   await scoped(prisma);
   return prisma.$transaction(async (tx) => {
-    const current = await tx.persyaratanPengajuan.findUnique({ where: { id },
+    const load = () => tx.persyaratanPengajuan.findUnique({ where: { id },
       include: { jenis_dokumen: true, tahap_akademik: true } });
+    let current = await load();
+    if (current?.tahap_akademik.kode_tahap === 'ISCP') {
+      await lockIscpRequirements(tx, current.periode_akademik_id);
+      current = await load();
+    }
     if (!current || current.jenis_dokumen.kategori_dokumen !== 'PENGAJUAN') fail(404, 'REQUIREMENT_NOT_FOUND', 'Persyaratan tidak ditemukan.');
     const allowed = ['is_wajib', 'boleh_gunakan_dokumen_sebelumnya', 'petunjuk', 'urutan_tampil', 'is_aktif'];
     if (Object.keys(input).some((key) => !allowed.includes(key)) ||
@@ -460,6 +486,10 @@ export async function updateRequirement(prisma, id, input) {
     const substantive = allowed.filter((key) => key !== 'petunjuk');
     const changed = substantive.some((key) => Object.hasOwn(input, key) && input[key] !== current[key]);
     if (changed) {
+      if (current.tahap_akademik.kode_tahap === 'ISCP' &&
+        !iscpRequirementAllowed(current.jenis_dokumen, { ...current, ...input })) {
+        fail(409, 'ISCP_DOCUMENT_POLICY', 'Proposal ISCP harus tetap wajib dan diunggah baru.');
+      }
       if (current.tahap_akademik.kode_tahap === 'KP' && current.jenis_pengajuan === 'REGULER' &&
         current.pilihan_topik === 'BARU' && kpDocumentSizes.has(current.jenis_dokumen.kode_jenis) &&
         (input.is_wajib !== undefined && input.is_wajib !== kpRequiredDocuments.has(current.jenis_dokumen.kode_jenis) ||

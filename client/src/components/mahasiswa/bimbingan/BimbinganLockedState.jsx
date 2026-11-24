@@ -1,3 +1,4 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { Link } from 'react-router-dom';
 import { IconArrowRight, IconBriefcase, IconLockClosed } from '../../common/Icons.jsx';
 
@@ -10,6 +11,7 @@ import { IconArrowRight, IconBriefcase, IconLockClosed } from '../../common/Icon
  * @param {object} [props.application] - Data pengajuan saat ini jika ada
  */
 export default function BimbinganLockedState({ reason, application }) {
+  const stage = useAcademicStage();
   const statusPengajuan = application?.status_pengajuan;
 
   let customTitle = 'Modul Bimbingan Belum Aktif';
@@ -24,6 +26,11 @@ export default function BimbinganLockedState({ reason, application }) {
     customTitle = 'Menunggu Penetapan Dosen Pembimbing';
     customDesc =
       'Proposal KP Anda telah disetujui (ACC). Ketua Program Studi saat ini sedang dalam proses penetapan Dosen Pembimbing untuk Anda.';
+  }
+
+  if (stage === 'ISCP') {
+    customTitle = 'Bimbingan ISCP belum tersedia';
+    customDesc = 'Bimbingan terbuka setelah administrasi disetujui, semua Reviewer aktif menyatakan proposal terbaru layak, dan Pembimbing ISCP ditetapkan.';
   }
 
   return (
@@ -43,11 +50,11 @@ export default function BimbinganLockedState({ reason, application }) {
       {/* Action shortcuts */}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <Link
-          to="/mahasiswa/pengajuan/kp"
+          to={`/mahasiswa/pengajuan/${stage.toLowerCase()}`}
           className="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-pressed text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
         >
           <IconBriefcase className="size-3.5 text-white" />
-          <span>Lihat Status Pengajuan KP</span>
+          <span>Lihat Status Pengajuan {stage}</span>
           <IconArrowRight className="size-3.5 text-white" />
         </Link>
 

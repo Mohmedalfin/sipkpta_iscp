@@ -326,3 +326,5 @@ async function approveAll(prisma, { id, expectedSnapshot, actorUserId }) {
       status_pemeriksaan_akademik: 'OK_LENGKAP', status_pengajuan: 'ACC', diputuskan_at: now };
   });
 }
+
+export { scope as resolveAdminApplicationProdi, history as recordAdminApplicationStatus };

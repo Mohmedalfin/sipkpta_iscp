@@ -1,11 +1,12 @@
+import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
+import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
   IconArrowLeft,
   IconArrowRight,
-  IconClose,
   IconExclamationCircle,
   IconInformationCircle,
   IconSpinner,
@@ -66,6 +67,7 @@ export default function ReviewWorkspaceModal({
   onPrevStudent,
   onNextStudent,
 }) {
+  const stage = useAcademicStage();
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -89,7 +91,7 @@ export default function ReviewWorkspaceModal({
   useEffect(() => {
     const controller = new AbortController();
     setState({ loading: true, detail: null, blob: null, url: '', error: '', pdfError: '', pdfLoading: true });
-    fetchReviewerTask(id, { signal: controller.signal }).then((detail) => {
+    fetchReviewerTask(id, { signal: controller.signal, stage }).then((detail) => {
       if (!controller.signal.aborted) setState((old) => ({ ...old, loading: false, detail }));
     }).catch(async (error) => {
       if (controller.signal.aborted) return;
@@ -97,14 +99,14 @@ export default function ReviewWorkspaceModal({
       if (!controller.signal.aborted) setState((old) => ({ ...old, loading: false, error: message }));
     });
     return () => controller.abort();
-  }, [id, version]);
+  }, [id, version, stage]);
 
   useEffect(() => {
     if (state.loading || state.error || !state.detail || String(state.detail.pengajuan_id) !== String(id)) return;
     const controller = new AbortController();
     let url = '';
     setState((old) => ({ ...old, pdfLoading: true, pdfError: '', url: '', blob: null }));
-    fetchReviewerPdf(id, { signal: controller.signal }).then((blob) => {
+    fetchReviewerPdf(id, { signal: controller.signal, stage }).then((blob) => {
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(blob);
       setState((old) => ({ ...old, pdfLoading: false, blob, url }));
@@ -114,7 +116,7 @@ export default function ReviewWorkspaceModal({
       if (!controller.signal.aborted) setState((old) => ({ ...old, pdfLoading: false, pdfError: message }));
     });
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [id, pdfVersion, state.loading, state.error, state.detail]);
+  }, [id, pdfVersion, state.loading, state.error, state.detail, stage]);
 
   function saved() {
     onSaved();
@@ -145,77 +147,64 @@ export default function ReviewWorkspaceModal({
     >
       <div
         ref={ref}
-        className="relative w-full max-w-7xl 2xl:max-w-screen-2xl h-[94vh] sm:h-[92vh] max-h-[920px] 2xl:max-h-[980px] rounded-[20px] sm:rounded-[24px] border border-slate-900/[0.12] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
+        className="relative w-full max-w-7xl 2xl:max-w-screen-2xl h-[94vh] sm:h-[92vh] max-h-[920px] 2xl:max-h-[980px] rounded-[20px] sm:rounded-[24px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
         {/* ================= 1. MODAL TOP HEADER ================= */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-b border-slate-900/[0.08] shrink-0">
-          {/* Sisi Kiri: Profil Mahasiswa */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="relative shrink-0">
-              <div className="size-9 sm:size-10 rounded-full bg-slate-100 border border-slate-900/[0.08] flex items-center justify-center text-slate-800 font-bold text-xs tracking-tight">
-                {getInitials(mahasiswaNama)}
-              </div>
-              <span
-                className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
-                title="Status Mahasiswa Aktif"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2
-                id="review-workspace-title"
-                className="text-xs sm:text-base font-bold text-ink truncate leading-snug"
-              >
-                {mahasiswaNama}
-              </h2>
-              <p className="text-[11px] sm:text-xs text-muted truncate mt-0.5">
-                NIM: <span className="font-mono font-semibold text-secondary">{mahasiswaNim}</span>
-                {periode ? ` • Periode ${periode}` : ''}
-              </p>
-            </div>
-          </div>
-
-          {/* Sisi Kanan: Navigasi Antrean & Tombol Tutup */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {queueTotal > 1 && (
-              <div className="inline-flex items-center rounded-full border border-slate-900/[0.08] bg-slate-50 p-0.5 shadow-none">
+        <ModalHeader
+          titleId="review-workspace-title"
+          title={
+            <span className="inline-flex items-center gap-2.5">
+              <span className="relative shrink-0 inline-flex">
+                <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center text-white font-bold text-[11px] sm:text-xs tracking-tight">
+                  {getInitials(mahasiswaNama)}
+                </span>
+                <span
+                  className="absolute bottom-0 right-0 size-2 sm:size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand"
+                  title="Status Mahasiswa Aktif"
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="truncate">{mahasiswaNama}</span>
+            </span>
+          }
+          subtitle={
+            <span>
+              NIM: <span className="font-mono font-semibold text-white">{mahasiswaNim}</span>
+              {periode ? ` • Periode ${periode}` : ''}
+            </span>
+          }
+          actions={
+            queueTotal > 1 ? (
+              <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-xs">
                 <button
                   type="button"
                   disabled={queueIndex <= 1 || state.loading || busy}
                   onClick={onPrevStudent}
-                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-slate-500 hover:text-ink hover:bg-white disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                   title="Proposal sebelumnya"
                   aria-label="Proposal sebelumnya"
                 >
                   <IconArrowLeft className="size-3 sm:size-3.5" />
                 </button>
-                <span className="px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-mono font-semibold text-slate-600 select-none">
+                <span className="px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-mono font-semibold text-white select-none">
                   {queueIndex} / {queueTotal}
                 </span>
                 <button
                   type="button"
                   disabled={queueIndex >= queueTotal || state.loading || busy}
                   onClick={onNextStudent}
-                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-slate-500 hover:text-ink hover:bg-white disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="size-6 sm:size-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/20 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                   title="Proposal berikutnya"
                   aria-label="Proposal berikutnya"
                 >
                   <IconArrowRight className="size-3 sm:size-3.5" />
                 </button>
               </div>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-              className="size-8 rounded-full border border-slate-900/[0.08] bg-white hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-ink transition-colors cursor-pointer shadow-none shrink-0 disabled:opacity-50"
-              aria-label="Tutup pemeriksaan"
-            >
-              <IconClose className="size-4" />
-            </button>
-          </div>
-        </div>
+            ) : null
+          }
+          onClose={onClose}
+          disabled={busy}
+        />
 
         {/* ================= 2. MOBILE VIEW TAB SWITCHER ================= */}
         <div className="flex lg:hidden bg-white border-b border-slate-900/[0.08] px-4 shrink-0 text-xs">
@@ -297,7 +286,7 @@ export default function ReviewWorkspaceModal({
                       onClick={() =>
                         saveReviewerBlob(
                           state.blob,
-                          state.detail?.proposal?.nama_file_asli || 'Proposal_KP.pdf'
+                          state.detail?.proposal?.nama_file_asli || `Proposal_${stage}.pdf`
                         )
                       }
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer shadow-2xs shrink-0"

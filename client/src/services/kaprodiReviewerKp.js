@@ -1,6 +1,8 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 
+export const canAssignReviewer = (application) => application.can_assign_reviewer ?? true;
+
 /**
  * Status penugasan reviewer KP
  */
@@ -36,9 +38,7 @@ export function buildApplicationQueryParams(params = {}) {
   if (typeof params.q === 'string' && params.q.trim()) {
     clean.q = params.q.trim();
   }
-  if (params.periode && Number.isInteger(Number(params.periode))) {
-    clean.periode = Number(params.periode);
-  }
+  if (params.periode && Number.isInteger(Number(params.periode))) clean.periode = Number(params.periode);
   if (['DIAJUKAN', 'ACC', 'TIDAK_ACC'].includes(params.status_pengajuan)) {
     clean.status_pengajuan = params.status_pengajuan;
   }
@@ -47,6 +47,12 @@ export function buildApplicationQueryParams(params = {}) {
   }
   if (['baru', 'lama'].includes(params.sort)) {
     clean.sort = params.sort;
+  }
+  if (['KP', 'ISCP', 'TA'].includes(params.tahap)) {
+    clean.tahap = params.tahap;
+  }
+  if (['BELUM_DITUGASKAN', 'DALAM_REVIEW', 'REVIEW_SELESAI', 'SUDAH_DITUGASKAN'].includes(params.status)) {
+    clean.status = params.status;
   }
   return clean;
 }
@@ -57,7 +63,7 @@ export function buildApplicationQueryParams(params = {}) {
  * @param {string} defaultMessage - Pesan cadangan
  * @returns {string}
  */
-export function kaprodiReviewerKpErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada penugasan reviewer KP.') {
+export function kaprodiReviewerKpErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada penugasan reviewer.') {
   const errData = error?.response?.data?.error;
   const code = errData?.code;
 
@@ -65,7 +71,7 @@ export function kaprodiReviewerKpErrorMessage(error, defaultMessage = 'Terjadi k
     return 'Dosen yang dipilih bukan kandidat Reviewer aktif pada Program Studi ini.';
   }
   if (code === 'APPLICATION_NOT_FOUND') {
-    return 'Data pengajuan KP tidak ditemukan atau bukan milik Program Studi Anda.';
+    return 'Data pengajuan tidak ditemukan atau bukan milik Program Studi Anda.';
   }
   if (code === 'APPLICATION_FINALIZED') {
     return 'Dosen Pembimbing sudah ditetapkan; penugasan Reviewer sudah dikunci.';
@@ -88,6 +94,9 @@ export function kaprodiReviewerKpErrorMessage(error, defaultMessage = 'Terjadi k
   if (code === 'INVALID_APPLICATIONS') {
     return 'Satu atau lebih pengajuan tidak dapat menerima penugasan reviewer.';
   }
+  if (code === 'PROPOSAL_UNAVAILABLE') {
+    return 'Berkas proposal pengajuan belum tersedia atau belum diunggah.';
+  }
   if (code === 'VALIDATION_ERROR') {
     return 'Parameter atau input penugasan tidak valid. Periksa kembali pilihan Anda.';
   }
@@ -95,13 +104,32 @@ export function kaprodiReviewerKpErrorMessage(error, defaultMessage = 'Terjadi k
 }
 
 /**
- * Mengambil daftar pengajuan KP mahasiswa untuk penugasan reviewer Kaprodi
+ * Mengambil daftar pengajuan mahasiswa untuk penugasan reviewer Kaprodi (Cross-Stage)
  * @param {object} params
- * @returns {Promise<{ items: Array, pagination: object }>}
+ * @param {object} [options]
+ * @returns {Promise<{ items: Array, pagination: object, summary?: object }>}
  */
 export async function fetchKaprodiKpApplications(params = {}, { signal } = {}) {
   const cleanParams = buildApplicationQueryParams(params);
-  const response = await api.get('/api/kaprodi/pengajuan', { params: cleanParams, signal });
+  const tahap = cleanParams.tahap || params.tahap;
+  const url = tahap
+    ? '/api/kaprodi/akademik/penugasan-reviewer'
+    : '/api/kaprodi/pengajuan';
+
+  let query = { ...cleanParams };
+  if (tahap) {
+    query.tahap = tahap;
+    if (Number.isInteger(params.pengajuan_id) && params.pengajuan_id > 0) query.pengajuan_id = params.pengajuan_id;
+    delete query.status_penugasan_reviewer;
+    if (!query.status && cleanParams.status_penugasan_reviewer === 'BELUM_ADA') {
+      query.status = 'BELUM_DITUGASKAN';
+    }
+    if (!query.status && cleanParams.status_penugasan_reviewer === 'SUDAH_ADA') {
+      query.status = 'SUDAH_DITUGASKAN';
+    }
+  }
+
+  const response = await api.get(url, { params: query, signal });
   return (
     response.data?.data || {
       items: [],
@@ -111,32 +139,40 @@ export async function fetchKaprodiKpApplications(params = {}, { signal } = {}) {
 }
 
 /**
- * Mengambil detail lengkap satu pengajuan KP (termasuk info proposal & penugasan)
+ * Mengambil detail lengkap satu pengajuan (termasuk info proposal & penugasan)
  * @param {number|string} id
+ * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function fetchKaprodiKpDetail(id, { signal } = {}) {
-  const response = await api.get(`/api/kaprodi/pengajuan/${id}`, { signal });
-  return response.data?.data;
+export async function fetchKaprodiKpDetail(id, { signal, stage } = {}) {
+  const tahap = stage || 'KP';
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/${id}`
+    : `/api/kaprodi/pengajuan/${id}`;
+  const response = await api.get(url, { params: stage ? { tahap } : undefined, signal });
+  const data = response.data?.data;
+  return data?.item || data;
 }
 
 /**
  * Mengambil daftar kandidat dosen reviewer aktif
  * @param {object} params
- * @param {number} [params.page=1]
- * @param {number} [params.limit=100]
- * @param {string} [params.q='']
- * @param {number} [params.pengajuan_id]
+ * @param {object} [options]
  * @returns {Promise<{ items: Array, pagination: object }>}
  */
-export async function fetchReviewerCandidates(params = {}, { signal } = {}) {
+export async function fetchReviewerCandidates(params = {}, { signal, stage } = {}) {
   const cleanParams = {};
   if (params.page) cleanParams.page = Number(params.page);
   if (params.limit) cleanParams.limit = Number(params.limit);
   if (params.q?.trim()) cleanParams.q = params.q.trim();
   if (params.pengajuan_id) cleanParams.pengajuan_id = Number(params.pengajuan_id);
+  const tahap = params.tahap || stage;
+  if (tahap) cleanParams.tahap = tahap;
 
-  const response = await api.get('/api/kaprodi/kandidat-reviewer', { params: cleanParams, signal });
+  const url = tahap
+    ? '/api/kaprodi/akademik/penugasan-reviewer/kandidat'
+    : '/api/kaprodi/kandidat-reviewer';
+  const response = await api.get(url, { params: cleanParams, signal });
   return response.data?.data || { items: [], pagination: { page: 1, limit: 20, total: 0, total_pages: 1 } };
 }
 
@@ -145,21 +181,35 @@ export async function fetchReviewerCandidates(params = {}, { signal } = {}) {
  * @param {number|string} id
  * @returns {Promise<{ items: Array, jumlah_reviewer_aktif: number }>}
  */
-export async function fetchApplicationReviewers(id) {
-  const response = await api.get(`/api/kaprodi/pengajuan/${id}/reviewer`);
-  return response.data?.data || { items: [], jumlah_reviewer_aktif: 0 };
+export async function fetchApplicationReviewers(id, { stage } = {}) {
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/${id}`
+    : `/api/kaprodi/pengajuan/${id}/reviewer`;
+  const response = await api.get(url, { params: stage ? { tahap: stage } : undefined });
+  const data = response.data?.data;
+  const item = data?.item || data;
+  return {
+    items: item?.penugasan_dosen || item?.items || [],
+    jumlah_reviewer_aktif: item?.jumlah_reviewer_aktif || 0,
+  };
 }
 
 /**
  * Menugaskan satu atau beberapa reviewer ke pengajuan tertentu
  * @param {number|string} pengajuanId
  * @param {Array<number>} dosenIds
+ * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function assignApplicationReviewers(pengajuanId, dosenIds) {
-  const response = await api.post(`/api/kaprodi/pengajuan/${pengajuanId}/reviewer`, {
-    dosen_ids: dosenIds.map(Number),
-  });
+export async function assignApplicationReviewers(pengajuanId, dosenIds, { stage } = {}) {
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/${pengajuanId}/reviewer`
+    : `/api/kaprodi/pengajuan/${pengajuanId}/reviewer`;
+  const response = await api.post(
+    url,
+    { dosen_ids: dosenIds.map(Number) },
+    { params: stage ? { tahap: stage } : undefined }
+  );
   return response.data?.data;
 }
 
@@ -167,13 +217,21 @@ export async function assignApplicationReviewers(pengajuanId, dosenIds) {
  * Menugaskan satu dosen reviewer ke banyak pengajuan sekaligus (Shortcut Bulk Assignment)
  * @param {Array<number>} pengajuanIds
  * @param {number|string} dosenId
+ * @param {object} [options]
  * @returns {Promise<{ created: number, already_assigned: number, items: Array }>}
  */
-export async function assignBulkReviewers(pengajuanIds, dosenId) {
-  const response = await api.post('/api/kaprodi/penugasan-reviewer/bulk', {
-    pengajuan_ids: pengajuanIds.map(Number),
-    dosen_id: Number(dosenId),
-  });
+export async function assignBulkReviewers(pengajuanIds, dosenId, { stage } = {}) {
+  const url = stage
+    ? '/api/kaprodi/akademik/penugasan-reviewer/bulk'
+    : '/api/kaprodi/penugasan-reviewer/bulk';
+  const response = await api.post(
+    url,
+    {
+      pengajuan_ids: pengajuanIds.map(Number),
+      dosen_id: Number(dosenId),
+    },
+    { params: stage ? { tahap: stage } : undefined }
+  );
   return response.data?.data;
 }
 
@@ -183,13 +241,21 @@ export async function assignBulkReviewers(pengajuanIds, dosenId) {
  * @param {object} payload
  * @param {number} payload.dosen_id_baru
  * @param {string} payload.alasan
+ * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function replaceApplicationReviewer(penugasanId, { dosen_id_baru, alasan }) {
-  const response = await api.post(`/api/kaprodi/penugasan-reviewer/${penugasanId}/ganti`, {
-    dosen_id_baru: Number(dosen_id_baru),
-    alasan,
-  });
+export async function replaceApplicationReviewer(penugasanId, { dosen_id_baru, alasan }, { stage } = {}) {
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/penugasan/${penugasanId}/ganti`
+    : `/api/kaprodi/penugasan-reviewer/${penugasanId}/ganti`;
+  const response = await api.post(
+    url,
+    {
+      dosen_id_baru: Number(dosen_id_baru),
+      alasan,
+    },
+    { params: stage ? { tahap: stage } : undefined }
+  );
   return response.data?.data;
 }
 
@@ -197,23 +263,34 @@ export async function replaceApplicationReviewer(penugasanId, { dosen_id_baru, a
  * Menonaktifkan penugasan reviewer dengan alasan
  * @param {number|string} penugasanId
  * @param {string} alasan
+ * @param {object} [options]
  * @returns {Promise<object>}
  */
-export async function deactivateApplicationReviewer(penugasanId, alasan) {
-  const response = await api.patch(`/api/kaprodi/penugasan-reviewer/${penugasanId}`, {
-    alasan,
-  });
+export async function deactivateApplicationReviewer(penugasanId, alasan, { stage } = {}) {
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/penugasan/${penugasanId}`
+    : `/api/kaprodi/penugasan-reviewer/${penugasanId}`;
+  const response = await api.patch(
+    url,
+    { alasan },
+    { params: stage ? { tahap: stage } : undefined }
+  );
   return response.data?.data;
 }
 
 /**
- * Mengunduh berkas dokumen proposal pengajuan KP
+ * Mengunduh berkas dokumen proposal pengajuan (Cross-Stage)
  * @param {number|string} pengajuanId
  * @param {number|string} dokumenId
+ * @param {object} [options]
  * @returns {Promise<Blob>}
  */
-export async function downloadProposalDocument(pengajuanId, dokumenId) {
-  const response = await api.get(`/api/kaprodi/pengajuan/${pengajuanId}/dokumen/${dokumenId}/file`, {
+export async function downloadProposalDocument(pengajuanId, dokumenId, { stage } = {}) {
+  const url = stage
+    ? `/api/kaprodi/akademik/penugasan-reviewer/${pengajuanId}/dokumen/${dokumenId}/file`
+    : `/api/kaprodi/pengajuan/${pengajuanId}/dokumen/${dokumenId}/file`;
+  const response = await api.get(url, {
+    params: stage ? { tahap: stage } : undefined,
     responseType: 'blob',
   });
   return response.data;
