@@ -1,16 +1,22 @@
-import { toggleFinalisasiPage, toggleFinalisasiSelection } from '../../utils/finalisasiSelection.js';
+import { useQuery } from '@tanstack/react-query';
+import useAssignmentDraftSelection from '../../hooks/useAssignmentDraftSelection.js';
+import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentDrafts.jsx';
+import ProcessSchedulePanel from '../../components/kaprodi/ProcessSchedulePanel.jsx';
+import {
+  canPublishSupervisorDraft, fetchDispositionSchedules, fetchKaprodiFinalisasiKpList,
+  kaprodiFinalisasiKpErrorMessage, publishSupervisorDrafts, saveDispositionSchedule,
+} from '../../services/kaprodiFinalisasiKp.js';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import SupervisorQuotaPanel from '../../components/kaprodi/manajemen-pembimbing/SupervisorQuotaPanel.jsx';
 import {
-  BulkAssignSupervisorModal,
   PembimbingSummaryCards,
   PembimbingTable,
   PembimbingToolbar,
   FinalisasiWorkspaceModal,
 } from '../../components/kaprodi/manajemen-pembimbing/index.js';
 import useKaprodiFinalisasiKpList from '../../hooks/useKaprodiFinalisasiKpList.js';
-import { useToast } from '../../context/ToastContext.jsx';
 import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
 
 /**
@@ -21,41 +27,30 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
   const stage = propStage || (searchParams.get('tahap') === 'ISCP' ? 'ISCP' : 'KP');
-  const toast = useToast();
   const list = useKaprodiFinalisasiKpList(stage, context);
 
-  // State pemilihan baris untuk aksi massal
-  const [selectedApplications, setSelectedApplications] = useState([]);
-  const selectedIds = selectedApplications.map((item) => item.id);
+  const scheduleKey = ['kaprodi-disposition-schedules', stage];
+  const schedule = useQuery({ queryKey: scheduleKey,
+    queryFn: ({ signal }) => fetchDispositionSchedules(stage, signal) });
+  const filters = { tahap: stage, q: list.query.q, sort: list.query.sort,
+    status_finalisasi: list.query.status_finalisasi, ...context };
+  const selection = useAssignmentDraftSelection(filters, list.loading ? [] : list.items, list.reload, {
+    isReady: canPublishSupervisorDraft, fetchRows: fetchKaprodiFinalisasiKpList, publishRows: publishSupervisorDrafts,
+    errorMessage: kaprodiFinalisasiKpErrorMessage, label: 'Pembimbing', needsReason: (row) => Boolean(row.pembimbing),
+  });
 
   // State Modal Workspace (Tahap 2)
   const [selectedPengajuanId, setSelectedPengajuanId] = useState(null);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
 
-  // State Modal Penetapan Massal (Tahap 3 - Khusus KP)
-  const [bulkModalOpen, setBulkModalOpen] = useState(false);
-
   // Reset seleksi saat tahap berganti
   useEffect(() => {
-    setSelectedApplications([]);
     setSelectedPengajuanId(null);
     setWorkspaceModalOpen(false);
-    setBulkModalOpen(false);
   }, [stage]);
-
-  // Handler seleksi satu baris
-  const handleToggleSelect = (id) => {
-    const item = list.items.find((row) => row.id === id);
-    setSelectedApplications((previous) => toggleFinalisasiSelection(previous, item));
-  };
-
-  const handleToggleSelectAll = () => {
-    setSelectedApplications((previous) => toggleFinalisasiPage(previous, list.items));
-  };
 
   // Handler filter cepat kartu ringkasan KPI
   const handleSelectQuickFilter = (status) => {
-    setSelectedApplications([]);
     list.setStatusFinalisasi(status);
   };
 
@@ -87,16 +82,14 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
     setSelectedPengajuanId(null);
   };
 
-  // Handler buka modal penetapan massal (Tahap 3 - Khusus KP)
-  const handleOpenBulkAssign = () => {
-    if (selectedIds.length === 0) return;
-    setBulkModalOpen(true);
-  };
-
-  const handleBulkSuccess = () => {
-    setSelectedApplications([]);
-    list.reload();
-  };
+  function changePeriod(periodId) {
+    const params = new URLSearchParams(searchParams);
+    params.delete('pengajuan_id');
+    if (periodId) params.set('periode', periodId);
+    else params.delete('periode');
+    list.setPage(1);
+    setSearchParams(params, { replace: true });
+  }
 
   const handleResetFilters = () => {
     if (context.periode || context.pengajuan_id) setSearchParams({ tahap: stage }, { replace: true });
@@ -121,6 +114,11 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
             : 'Pemeriksaan kelayakan terpadu (berkas, nilai akademik, verifikasi data diri, review proposal) dan penetapan Dosen Pembimbing Kerja Praktik.'}
         </p>
       </div>
+
+      <ProcessSchedulePanel key={stage} stage={stage} query={schedule} queryKey={scheduleKey}
+        title="Atur jadwal disposisi pembimbing" processLabel="disposisi" saveSchedule={saveDispositionSchedule}
+        onSaved={() => { selection.clear(); void list.reload(); }} />
+      <SupervisorQuotaPanel key={stage} stage={stage} initialPeriod={context.periode} />
 
       {/* Banner Pesan Error jika request gagal */}
       <ErrorBanner
@@ -150,8 +148,13 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         onRefresh={list.reload}
         onReset={handleResetFilters}
         loading={list.loading}
-        selectedCount={selectedIds.length}
-        onOpenBulkAssign={handleOpenBulkAssign}
+        selectedCount={selection.selectedIds.length}
+        onOpenPublish={selection.confirm}
+        onSelectReady={selection.selectAllReady}
+        selectingReady={selection.selectingReady}
+        periods={schedule.data ?? []}
+        period={String(context.periode ?? '')}
+        onPeriodChange={changePeriod}
         stage={stage}
       />
 
@@ -161,9 +164,9 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         loading={list.loading}
         error={list.error}
         onRetry={list.reload}
-        selectedIds={selectedIds}
-        onToggleSelect={handleToggleSelect}
-        onToggleSelectAll={handleToggleSelectAll}
+        selectedIds={selection.selectedIds}
+        onToggleSelect={selection.toggle}
+        onToggleSelectAll={selection.togglePage}
         onOpenAction={handleOpenAction}
         pagination={list.pagination}
         onPageChange={list.setPage}
@@ -181,7 +184,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         open={workspaceModalOpen}
         onClose={handleCloseWorkspace}
         pengajuanId={selectedPengajuanId}
-        onSuccess={list.reload}
+        onDraftSaved={selection.draftSaved}
         queueIndex={queueIndex}
         queueTotal={queueTotal}
         onPrevStudent={handlePrevStudent}
@@ -189,16 +192,9 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         stage={stage}
       />
 
-      {/* Modal Penetapan Pembimbing Massal (Khusus KP) */}
-      {stage === 'KP' && (
-        <BulkAssignSupervisorModal
-          open={bulkModalOpen}
-          onClose={() => setBulkModalOpen(false)}
-          selectedIds={selectedIds}
-          items={selectedApplications}
-          onSuccess={handleBulkSuccess}
-        />
-      )}
+      <ConfirmAssignmentDrafts selection={selection} stage={stage} label="Pembimbing"
+        currentNames={(row) => row.pembimbing?.nama_lengkap || row.pembimbing?.dosen?.nama_lengkap}
+        draftNames={(row) => row.draf_pembimbing.pilihan.dosen.nama_lengkap} />
     </div>
   );
 }

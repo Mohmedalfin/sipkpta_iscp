@@ -102,11 +102,34 @@ function workspaceRows(prodiId, query, workspace) {
     )`;
 }
 
-export async function queryKaprodiWorkspace(db, prodiId, query, workspace) {
+export async function queryKaprodiWorkspace(db, prodiId, query, workspace, windows = null) {
   const statusColumn = workspace === 'reviewer' ? Prisma.sql`status_review` : Prisma.sql`status_finalisasi`;
-  const byStatus = workspace === 'reviewer' && query.status === 'SUDAH_DITUGASKAN'
-    ? Prisma.sql`WHERE jumlah_reviewer_aktif > 0`
-    : query.status ? Prisma.sql`WHERE ${statusColumn} = ${query.status}` : Prisma.empty;
+  const filters = [];
+  if (workspace === 'reviewer' && query.status === 'SUDAH_DITUGASKAN') {
+    filters.push(Prisma.sql`jumlah_reviewer_aktif > 0`);
+  } else if (query.status) filters.push(Prisma.sql`${statusColumn} = ${query.status}`);
+  if (query.draf_siap && workspace === 'reviewer') filters.push(Prisma.sql`
+    pembimbing IS NULL AND NOT sudah_selesai AND coalesce(status_pengerjaan, '') NOT IN ('SELESAI', 'DITUTUP')
+    AND status_pengajuan IN ('DIAJUKAN', 'ACC') AND proposal_terkini_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM draf_penugasan_dosen d
+      WHERE d.pengajuan_id = classified.id AND d.jenis_penugasan = 'REVIEWER')`);
+  if (query.draf_siap && workspace === 'pembimbing') {
+    const periodIds = [...windows].filter(([, status]) => status === 'DIBUKA').map(([id]) => id);
+    filters.push(periodIds.length ? Prisma.sql`
+    periode_akademik_id IN (${Prisma.join(periodIds)})
+    AND
+    NOT sudah_selesai AND coalesce(status_pengerjaan, '') NOT IN ('SELESAI', 'DITUTUP')
+    AND (
+      (pembimbing IS NULL AND status_finalisasi IN ('SIAP_DITETAPKAN', 'PERLU_PENETAPAN_MANUAL', 'SIAP_DIWARISKAN'))
+      OR (pembimbing IS NOT NULL AND status_pengajuan = 'ACC' AND NOT sudah_ada_bimbingan
+        ${query.tahap === 'ISCP' ? Prisma.sql`AND is_ready` : Prisma.empty})
+    )
+    AND EXISTS (SELECT 1 FROM draf_penugasan_dosen d
+      WHERE d.pengajuan_id = classified.id AND d.jenis_penugasan = 'PEMBIMBING'
+      AND d.dosen_id IS DISTINCT FROM (classified.pembimbing->>'dosen_id')::int)
+    ` : Prisma.sql`FALSE`);
+  }
+  const matchingFilters = filters.length ? Prisma.sql`WHERE ${Prisma.join(filters, ' AND ')}` : Prisma.empty;
   const administrativeApprovals = workspace === 'reviewer'
     ? Prisma.sql`, (SELECT count(*)::int FROM classified WHERE status_pengajuan = 'ACC') AS approved`
     : Prisma.empty;
@@ -116,7 +139,7 @@ export async function queryKaprodiWorkspace(db, prodiId, query, workspace) {
     ? iscpFinalizationRows(candidateFilters(prodiId, query, workspace)) : workspaceRows(prodiId, query, workspace);
   const [result] = await db.$queryRaw(Prisma.sql`
     ${source},
-    matching AS (SELECT * FROM classified ${byStatus}),
+    matching AS (SELECT * FROM classified ${matchingFilters}),
     page AS (SELECT * FROM matching ORDER BY ${orderBy} LIMIT ${query.limit} OFFSET ${offset}), status_counts AS (
       SELECT ${statusColumn} AS status, count(*)::int AS total FROM classified GROUP BY ${statusColumn}
     )

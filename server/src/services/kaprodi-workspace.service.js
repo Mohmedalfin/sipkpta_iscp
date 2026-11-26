@@ -1,9 +1,10 @@
 import { authorizedProdiId } from './mahasiswa.service.js';
-import { getKpForReviewer } from './penugasan-reviewer-kp.service.js';
+import { getKpForReviewer, recommendedReviewer, reviewerDraftStates } from './penugasan-reviewer-kp.service.js';
 import { getFinalisasiKp, resolveFinalisasiKpProdi } from './finalisasi-kp.service.js';
 import { ISCP_FINALIZATION_STATUSES, presentIscpFinalization } from './finalisasi-iscp-readiness.service.js';
 import { queryKaprodiWorkspace } from './kaprodi-workspace-query.service.js';
 import { reviewerApplicationScope, reviewerStageEnabled } from './reviewer-stage.service.js';
+import { findSupervisorDrafts, presentSupervisorDraft, supervisorDispositionPeriods } from './disposisi-pembimbing.service.js';
 
 export const WORKSPACE_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 export const REVIEWER_STATUSES = Object.freeze(['BELUM_DITUGASKAN', 'DALAM_REVIEW', 'REVIEW_SELESAI']);
@@ -95,12 +96,18 @@ export async function listKaprodiWorkspace(db, workspace, actorId, query) {
   if (!feature.feature_enabled) return { ...feature, items: [], pagination: pagination(query, 0) };
   if (query.pengajuan_id) await assertVisibleApplication(db, prodiId, query.pengajuan_id, query.tahap);
 
-  const { items, total, counts, approved } = await queryKaprodiWorkspace(db, prodiId, query, workspace);
+  const windows = workspace === 'pembimbing' ? await supervisorDispositionPeriods(db, query.tahap) : null;
+  const { items, total, counts, approved } = await queryKaprodiWorkspace(db, prodiId, query, workspace, windows);
+  const drafts = workspace === 'reviewer' ? await reviewerDraftStates(db, items.map((row) => row.id)) : null;
+  const supervisorDrafts = windows ? await findSupervisorDrafts(db, items.map((row) => row.id)) : null;
   const statuses = workspace === 'reviewer' ? REVIEWER_STATUSES
     : query.tahap === 'ISCP' ? ISCP_FINALIZATION_STATUSES : SUPERVISOR_STATUSES;
   const summary = Object.fromEntries(statuses.map((status) => [status, counts[status] ?? 0]));
   if (workspace === 'reviewer') summary.ACC = approved;
-  return { ...feature, items: items.map((row) => presentRow(row, workspace)),
+  return { ...feature, items: items.map((row) => ({
+    ...presentRow(row, workspace), ...(drafts ? { draf_reviewer: drafts.get(row.id) ?? null }
+      : { draf_pembimbing: presentSupervisorDraft(row, supervisorDrafts.get(row.id), windows) }),
+  })),
     pagination: pagination(query, total),
     summary,
   };
@@ -149,14 +156,25 @@ export async function readKaprodiWorkspace(db, workspace, actorId, tahap, id) {
 
   if (workspace === 'reviewer') {
     const detail = await getKpForReviewer(db, id, tahap);
-    const reviewer = await reviewerResults(db, id, row, detail.penugasan_dosen);
-    return { ...feature, item: { ...detail, ...presentRow(row, workspace), reviewer } };
+    const [reviewer, states, reviewer_rekomendasi] = await Promise.all([
+      reviewerResults(db, id, row, detail.penugasan_dosen),
+      reviewerDraftStates(db, [id], true),
+      recommendedReviewer(db, detail.usulan_pembimbing?.id, prodiId),
+    ]);
+    return { ...feature, item: { ...detail, ...presentRow(row, workspace), reviewer,
+      draf_reviewer: states.get(id), reviewer_rekomendasi } };
   }
-  const riwayat_pembimbing = await supervisorHistory(db, id);
-  if (tahap === 'ISCP') return { ...feature, item: { ...presentRow(row, workspace), riwayat_pembimbing } };
+  const [riwayat_pembimbing, drafts, windows, pembimbing_warisan] = await Promise.all([
+    supervisorHistory(db, id), findSupervisorDrafts(db, [id]), supervisorDispositionPeriods(db, tahap),
+    row.status_finalisasi === 'SIAP_DIWARISKAN' ? db.dosen.findUnique({ where: { id: row.dosen_warisan_id },
+      select: { id: true, nama_lengkap: true, kode_dosen: true } }) : null,
+  ]);
+  const draf_pembimbing = presentSupervisorDraft(row, drafts.get(id), windows);
+  if (tahap === 'ISCP') return { ...feature, item: { ...presentRow(row, workspace), riwayat_pembimbing,
+    draf_pembimbing, pembimbing_warisan } };
   const detail = await getFinalisasiKp(db, actorId, id);
   return { ...feature, item: { ...detail, ...presentRow(row, workspace),
     pembimbing: row.pembimbing ? { ...detail.pembimbing, ...row.pembimbing } : null,
-    riwayat_pembimbing,
+    riwayat_pembimbing, draf_pembimbing,
   } };
 }

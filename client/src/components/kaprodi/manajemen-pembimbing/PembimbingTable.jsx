@@ -1,3 +1,4 @@
+import { canPublishSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
 import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
 import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
 import {
@@ -65,17 +66,14 @@ export default function PembimbingTable({
 }) {
   const isIscp = stage === 'ISCP';
 
-  // Hanya baris dengan status 'SIAP_DITETAPKAN' (is_eligible = true) pada KP yang dapat dipilih secara massal
-  const eligibleItems = isIscp
-    ? []
-    : items.filter((item) => item.is_eligible && item.status_finalisasi === 'SIAP_DITETAPKAN');
+  const eligibleItems = items.filter(canPublishSupervisorDraft);
   const eligibleIds = eligibleItems.map((item) => item.id);
   const allEligibleSelected =
     eligibleIds.length > 0 && eligibleIds.every((id) => selectedIds.includes(id));
   const isIndeterminate =
     eligibleIds.some((id) => selectedIds.includes(id)) && !allEligibleSelected;
 
-  const totalCols = isIscp ? 6 : 7;
+  const totalCols = 7;
 
   return (
     <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none">
@@ -83,22 +81,19 @@ export default function PembimbingTable({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-900/[0.08] bg-slate-50/70 text-secondary uppercase font-bold text-[10px] tracking-wider">
-              {/* Checkbox Header (hanya untuk KP dengan aksi massal) */}
-              {!isIscp && (
-                <th scope="col" className="w-10 px-4 py-3.5 text-center">
-                  <input
-                    type="checkbox"
-                    aria-label="Pilih semua pengajuan siap ditetapkan di halaman ini"
-                    checked={allEligibleSelected}
-                    ref={(el) => {
-                      if (el) el.indeterminate = isIndeterminate;
-                    }}
-                    onChange={onToggleSelectAll}
-                    disabled={loading || eligibleIds.length === 0}
-                    className="rounded border-slate-900/20 text-brand focus:ring-brand/30 size-3.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                  />
-                </th>
-              )}
+              <th scope="col" className="w-10 px-4 py-3.5 text-center">
+                <input
+                  type="checkbox"
+                  aria-label="Pilih semua pengajuan siap ditetapkan di halaman ini"
+                  checked={allEligibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = isIndeterminate;
+                  }}
+                  onChange={onToggleSelectAll}
+                  disabled={loading || eligibleIds.length === 0}
+                  className="rounded border-slate-900/20 text-brand focus:ring-brand/30 size-3.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                />
+              </th>
               <th scope="col" className="px-4 py-3.5 min-w-[200px]">
                 Mahasiswa
               </th>
@@ -152,7 +147,7 @@ export default function PembimbingTable({
               // Data Baris Nyata
               items.map((item) => {
                 const isSelected = selectedIds.includes(item.id);
-                const isEligible = item.is_eligible && item.status_finalisasi === 'SIAP_DITETAPKAN';
+                const isEligible = canPublishSupervisorDraft(item);
                 const nim = item.mahasiswa?.nim || '-';
                 const nama = item.mahasiswa?.nama_lengkap || '-';
                 const initial = nama.charAt(0).toUpperCase();
@@ -173,24 +168,21 @@ export default function PembimbingTable({
                       isSelected ? 'bg-brand/[0.04]' : ''
                     }`}
                   >
-                    {/* Checkbox Pemilihan (hanya KP) */}
-                    {!isIscp && (
-                      <td className="px-4 py-3.5 text-center">
-                        <input
-                          type="checkbox"
-                          aria-label={`Pilih pengajuan ${nama}`}
-                          checked={isSelected}
-                          onChange={() => onToggleSelect && onToggleSelect(item.id)}
-                          disabled={!isEligible}
-                          title={
-                            isEligible
-                              ? `Pilih pengajuan ${nama}`
-                              : 'Hanya pengajuan dengan status Siap Ditetapkan yang dapat dipilih untuk aksi massal.'
-                          }
-                          className="rounded border-slate-900/20 text-brand focus:ring-brand/30 size-3.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                        />
-                      </td>
-                    )}
+                    <td className="px-4 py-3.5 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih pengajuan ${nama}`}
+                        checked={isSelected}
+                        onChange={() => onToggleSelect && onToggleSelect(item.id)}
+                        disabled={!isEligible}
+                        title={
+                          isEligible
+                            ? `Pilih pengajuan ${nama}`
+                            : 'Pilih draf yang siap dalam jadwal disposisi aktif.'
+                        }
+                        className="rounded border-slate-900/20 text-brand focus:ring-brand/30 size-3.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                      />
+                    </td>
 
                     {/* Info Mahasiswa */}
                     <td className="px-4 py-3.5">
@@ -287,6 +279,9 @@ export default function PembimbingTable({
                         status={item.status_finalisasi}
                         reasons={item.alasan || item.reasons}
                       />
+                      {item.draf_pembimbing?.pilihan && <p className="mt-1 text-xs text-brand">
+                        {isEligible ? 'Draf siap ditetapkan' : 'Draf tersimpan'}
+                      </p>}
                     </td>
 
                     {/* Tombol Aksi Kontekstual */}
@@ -299,7 +294,7 @@ export default function PembimbingTable({
                           title="Wariskan Dosen Pembimbing KP untuk ISCP"
                         >
                           <IconCheckCircle className="size-3" />
-                          <span>Wariskan</span>
+                          <span>Susun draf warisan</span>
                         </button>
                       ) : item.status_finalisasi === 'SIAP_DITETAPKAN' ||
                         item.status_finalisasi === 'PERLU_PENETAPAN_MANUAL' ||
@@ -311,7 +306,7 @@ export default function PembimbingTable({
                           title="Tetapkan Dosen Pembimbing untuk pengajuan ini"
                         >
                           <IconCheckCircle className="size-3" />
-                          <span>Tetapkan</span>
+                          <span>Susun draf</span>
                         </button>
                       ) : item.status_finalisasi === 'SUDAH_DITETAPKAN' ? (
                         <button

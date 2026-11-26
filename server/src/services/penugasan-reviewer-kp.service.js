@@ -1,4 +1,5 @@
 import { createNotifikasi } from './notifikasi.service.js';
+import { createHash } from 'node:crypto';
 import { authorizedProdiId } from './mahasiswa.service.js';
 import { readPrivateDocument } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
@@ -50,7 +51,8 @@ function assignmentSelect() {
 async function application(prisma, id, prodiId, stage) {
   const item = await prisma.pengajuan.findFirst({ where: { id, ...applicationWhere(prodiId, stage),
     ...(stage === 'ISCP' ? { status_pengajuan: { not: 'DRAFT' }, diajukan_at: { not: null } } : {}) },
-    select: { id: true, status_pengajuan: true, status_pengerjaan: true, diajukan_at: true } });
+    select: { id: true, status_pengajuan: true, status_pengerjaan: true, diajukan_at: true,
+      penyelesaian_tahap: { select: { id: true } } } });
   if (!item) throw new PenugasanReviewerKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
   return item;
 }
@@ -60,13 +62,19 @@ function assignable(item, stage) {
     (stage !== 'ISCP' || item.diajukan_at && !['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan));
 }
 
-async function candidate(prisma, id, prodiId) {
-  const dosen = await prisma.dosen.findFirst({ where: {
-    id, program_studi_id: prodiId, status_data: AKTIF,
+function candidateWhere(prodiId) {
+  return { program_studi_id: prodiId, status_data: AKTIF,
     user: { status_akun: AKTIF, user_roles_diperoleh: { some: {
       role: { kode_peran: JENIS },
     } } },
-  }, select: { id: true, user_id: true, kode_dosen: true, nama_lengkap: true } });
+  };
+}
+
+const lecturerSelect = { id: true, kode_dosen: true, nama_lengkap: true };
+
+async function candidate(prisma, id, prodiId) {
+  const dosen = await prisma.dosen.findFirst({ where: { id, ...candidateWhere(prodiId) },
+    select: { ...lecturerSelect, user_id: true } });
   if (!dosen) throw new PenugasanReviewerKpError(422, 'INVALID_REVIEWER', 'Dosen bukan kandidat Reviewer aktif pada Prodi ini.');
   return dosen;
 }
@@ -164,9 +172,7 @@ export async function downloadKpForReviewer(prisma, id, documentId, stage = 'KP'
 export async function listReviewerCandidates(prisma, query) {
   const prodiId = await scope(prisma);
   if (query.pengajuan_id) await application(prisma, query.pengajuan_id, prodiId, query.tahap);
-  const where = { program_studi_id: prodiId, status_data: AKTIF,
-    user: { status_akun: AKTIF, user_roles_diperoleh: { some: {
-      role: { kode_peran: JENIS } } } },
+  const where = { ...candidateWhere(prodiId),
     ...(query.tahap === 'ISCP' && query.pengajuan_id
       ? { penugasan_dosen: { none: { ...reviewerWhere, pengajuan_id: query.pengajuan_id } } } : {}),
     ...(query.q ? { OR: [{ nama_lengkap: { contains: query.q, mode: 'insensitive' } },
@@ -238,6 +244,132 @@ async function requireReviewerMutable(tx, id) {
     'Pembimbing sudah ditetapkan; penugasan Reviewer terkunci.');
 }
 
+async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null) {
+  const created = await tx.penugasanDosen.create({ data: {
+    pengajuan_id: id, dosen_id: dosen.id, jenis_penugasan: JENIS,
+    sumber_penugasan: SUMBER, ditetapkan_oleh_user_id: actorUserId,
+    ...(previous ? { asal_penugasan_id: previous.id } : {}),
+  }, select: { id: true } });
+  if (previous) await tx.auditLog.create({ data: { aktor_user_id: actorUserId,
+    aksi: stage + '_REVIEWER_GANTI', entitas: 'PenugasanDosen', entitas_id: BigInt(created.id),
+    data_sebelum: { penugasan_id: previous.id, dosen_id: previous.dosen_id },
+    data_sesudah: { penugasan_id: created.id, dosen_id: dosen.id }, keterangan: reason,
+  } });
+  if (stage === 'KP') await createNotifikasi(tx, { kategori: 'PENUGASAN_REVIEWER_KP',
+    judul: 'Penugasan Reviewer KP', pesan: 'Anda mendapat penugasan review proposal KP.',
+    route: '/reviewer/review-kp', actorUserId, recipientIds: [dosen.user_id],
+  });
+  return created;
+}
+
+function clearReviewerDraft(tx, id) {
+  return tx.drafPenugasanDosen.deleteMany({ where: { pengajuan_id: id, jenis_penugasan: JENIS } });
+}
+
+export async function reviewerDraftStates(db, ids, includeEmpty = false) {
+  if (!ids.length) return new Map();
+  const select = { id: true, pengajuan_id: true, dosen_id: true, dosen: { select: lecturerSelect } };
+  const drafts = await db.drafPenugasanDosen.findMany({
+    where: { pengajuan_id: { in: ids }, jenis_penugasan: JENIS },
+    orderBy: { urutan: 'asc' }, select,
+  });
+  const states = new Map((includeEmpty ? ids : [...new Set(drafts.map((row) => row.pengajuan_id))])
+    .map((id) => [id, { pilihan: [], aktif: [] }]));
+  if (!states.size) return states;
+  const active = await db.penugasanDosen.findMany({
+    where: { pengajuan_id: { in: [...states.keys()] }, ...reviewerWhere },
+    orderBy: { id: 'asc' }, select,
+  });
+  for (const row of drafts) states.get(row.pengajuan_id).pilihan.push(row);
+  for (const row of active) states.get(row.pengajuan_id).aktif.push(row);
+  for (const state of states.values()) {
+    state.snapshot = createHash('sha256').update(JSON.stringify([
+      state.pilihan.map((row) => row.id), state.aktif.map((row) => row.id),
+    ])).digest('hex');
+  }
+  return states;
+}
+
+export async function recommendedReviewer(db, dosenId, prodiId) {
+  if (!dosenId) return null;
+  return db.dosen.findFirst({ where: { id: dosenId, ...candidateWhere(prodiId) }, select: lecturerSelect });
+}
+
+async function lockedDraftState(tx, id, prodiId, stage, snapshot) {
+  await lockKpApplication(tx, id);
+  const item = await application(tx, id, prodiId, stage);
+  await requireReviewerMutable(tx, id);
+  if (!assignable(item, stage) || item.penyelesaian_tahap || ['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan)) {
+    throw new PenugasanReviewerKpError(409, 'APPLICATION_NOT_ASSIGNABLE', 'Pengajuan tidak dapat ditetapkan.');
+  }
+  const state = (await reviewerDraftStates(tx, [id], true)).get(id);
+  if (state.snapshot !== snapshot) {
+    throw new PenugasanReviewerKpError(409, 'STALE_REVIEWER_DRAFT',
+      'Draf atau penugasan aktif telah berubah. Muat ulang pengajuan.');
+  }
+  return state;
+}
+
+export function saveReviewerDraft(db, id, input, actorUserId, stage) {
+  return serializable(db, async (tx) => {
+    const prodiId = await scope(tx);
+    await requireStageEnabled(tx, stage);
+    const state = await lockedDraftState(tx, id, prodiId, stage, input.snapshot);
+    if (input.dosenIds.length && !(await reviewProposalIds(tx, [id], stage)).length) {
+      throw new PenugasanReviewerKpError(409, 'PROPOSAL_UNAVAILABLE', 'Proposal terkini tidak tersedia.');
+    }
+    const activeIds = new Set(state.aktif.map((row) => row.dosen_id));
+    const changed = input.dosenIds.length > 0 && (input.dosenIds.length !== activeIds.size ||
+      input.dosenIds.some((dosenId) => !activeIds.has(dosenId)));
+    if (changed) {
+      for (const dosenId of input.dosenIds) await candidate(tx, dosenId, prodiId);
+    }
+    await clearReviewerDraft(tx, id);
+    if (changed) {
+      await tx.drafPenugasanDosen.createMany({ data: input.dosenIds.map((dosen_id, index) => ({
+        pengajuan_id: id, jenis_penugasan: JENIS, dosen_id, urutan: index + 1, diubah_oleh_user_id: actorUserId,
+      })) });
+    }
+    return (await reviewerDraftStates(tx, [id], true)).get(id);
+  });
+}
+
+export function publishReviewerDrafts(db, items, reason, actorUserId, stage) {
+  return afterKpChange(db, 'pengajuan.assignment.updated', () => serializable(db, async (tx) => {
+    const prodiId = await scope(tx);
+    await requireStageEnabled(tx, stage);
+    const ids = [];
+    for (const { id, snapshot } of [...items].sort((a, b) => a.id - b.id)) {
+      try {
+        const state = await lockedDraftState(tx, id, prodiId, stage, snapshot);
+        if (!state.pilihan.length || !(await reviewProposalIds(tx, [id], stage)).length) {
+          throw new PenugasanReviewerKpError(409, 'DRAFT_NOT_READY', 'Draf belum siap atau proposal terkini tidak tersedia.');
+        }
+        const desired = new Set(state.pilihan.map((row) => row.dosen_id));
+        const current = new Set(state.aktif.map((row) => row.dosen_id));
+        const removed = state.aktif.filter((row) => !desired.has(row.dosen_id));
+        if (removed.length && !reason) {
+          throw new PenugasanReviewerKpError(400, 'REPLACEMENT_REASON_REQUIRED', 'Isi alasan perubahan reviewer aktif.');
+        }
+        const candidates = [];
+        for (const row of state.pilihan) candidates.push(await candidate(tx, row.dosen_id, prodiId));
+        for (const row of removed) await endAssignment(tx, row, reason, actorUserId, stage);
+        const added = candidates.filter((dosen) => !current.has(dosen.id));
+        for (const [index, dosen] of added.entries()) {
+          await createAssignment(tx, id, dosen, actorUserId, stage, removed[index], reason);
+        }
+        if (stage === 'ISCP') await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
+        await clearReviewerDraft(tx, id);
+        ids.push(id);
+      } catch (error) {
+        if (error instanceof PenugasanReviewerKpError) error.details = [{ pengajuan_id: id, code: error.code }];
+        throw error;
+      }
+    }
+    return { pengajuan_ids: ids, total: ids.length };
+  }, { timeout: 60000 }), (result) => result.pengajuan_ids);
+}
+
 async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prodiId, stage) {
   await requireStageEnabled(tx, stage);
   const results = [];
@@ -269,19 +401,12 @@ async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prod
           penugasan_id: existing.id, result: 'already_assigned' });
         continue;
       }
-      const created = await tx.penugasanDosen.create({ data: {
-        pengajuan_id: id, dosen_id: dosenId, jenis_penugasan: JENIS,
-        sumber_penugasan: SUMBER, ditetapkan_oleh_user_id: actorUserId,
-      }, select: { id: true } });
-      if (stage === 'KP') await createNotifikasi(tx, { kategori: 'PENUGASAN_REVIEWER_KP',
-        judul: 'Penugasan Reviewer KP', pesan: 'Anda mendapat penugasan review proposal KP.',
-        route: '/reviewer/review-kp', actorUserId,
-        recipientIds: [candidates.get(dosenId).user_id],
-      });
+      const created = await createAssignment(tx, id, candidates.get(dosenId), actorUserId, stage);
       createdForApplication = true;
       results.push({ pengajuan_id: id, dosen_id: dosenId,
         penugasan_id: created.id, result: 'created' });
     }
+    if (createdForApplication) await clearReviewerDraft(tx, id);
     if (stage === 'ISCP' && createdForApplication) {
       await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
     }
@@ -362,6 +487,7 @@ async function deactivateReviewer(prisma, id, reason, actorUserId, stage = 'KP')
       throw new PenugasanReviewerKpError(409, 'APPLICATION_NOT_ASSIGNABLE', 'Penugasan Reviewer ISCP sudah terkunci.');
     }
     await endAssignment(tx, row, reason, actorUserId, stage);
+    await clearReviewerDraft(tx, row.pengajuan_id);
     if (stage === 'ISCP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
     return { id: row.id, status_penugasan: NONAKTIF };
   });
@@ -390,21 +516,9 @@ async function replaceReviewer(prisma, id, newDosenId, reason, actorUserId, stag
     if (existing) throw new PenugasanReviewerKpError(409, 'REVIEWER_ALREADY_ASSIGNED',
       'Reviewer pengganti sudah aktif pada pengajuan ini.');
     await endAssignment(tx, row, reason, actorUserId, stage);
-    const created = await tx.penugasanDosen.create({ data: {
-      pengajuan_id: row.pengajuan_id, dosen_id: newDosenId,
-      jenis_penugasan: JENIS, sumber_penugasan: SUMBER,
-      asal_penugasan_id: row.id, ditetapkan_oleh_user_id: actorUserId,
-    }, select: { id: true } });
-    await tx.auditLog.create({ data: { aktor_user_id: actorUserId,
-      aksi: stage + '_REVIEWER_GANTI', entitas: 'PenugasanDosen', entitas_id: BigInt(created.id),
-      data_sebelum: { penugasan_id: row.id, dosen_id: row.dosen_id },
-      data_sesudah: { penugasan_id: created.id, dosen_id: newDosenId }, keterangan: reason,
-    } });
+    const created = await createAssignment(tx, row.pengajuan_id, reviewer, actorUserId, stage, row, reason);
+    await clearReviewerDraft(tx, row.pengajuan_id);
     if (stage === 'ISCP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
-    if (stage === 'KP') await createNotifikasi(tx, { kategori: 'PENUGASAN_REVIEWER_KP',
-      judul: 'Penugasan Reviewer KP', pesan: 'Anda mendapat penugasan review proposal KP.',
-      route: '/reviewer/review-kp', actorUserId, recipientIds: [reviewer.user_id],
-    });
     return { penugasan_lama_id: row.id, penugasan_baru_id: created.id,
       pengajuan_id: row.pengajuan_id, dosen_id_baru: newDosenId };
   });

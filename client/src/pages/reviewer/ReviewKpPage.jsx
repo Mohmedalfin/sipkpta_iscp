@@ -18,6 +18,16 @@ import {
   saveReviewerBlob,
 } from '../../services/reviewerKp.js';
 
+const scheduleDate = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+});
+const scheduleLabels = {
+  DIBUKA: 'Masa review sedang dibuka.',
+  BELUM_DIBUKA: 'Masa review belum dibuka.',
+  DITUTUP: 'Masa review sudah ditutup.',
+  NONAKTIF: 'Jadwal review sedang nonaktif.',
+};
+
 /**
  * Halaman Utama Review Proposal KP oleh Dosen Reviewer
  * Rute: /reviewer/kp/review
@@ -43,7 +53,7 @@ export default function ReviewKpPage() {
   // Ambil metrik ringkasan keseluruhan penugasan reviewer aktif
   const summary = useQuery({ queryKey: [stage === 'ISCP' ? 'reviewer-iscp-list' : 'reviewer-kp-list', { limit: 100 }],
     queryFn: ({ signal }) => fetchReviewerTasks({ limit: 100 }, { signal, stage }),
-    enabled: stage === 'KP', refetchInterval: 120000, refetchIntervalInBackground: false });
+    enabled: stage === 'KP', refetchInterval: 30000, refetchIntervalInBackground: false });
   useEffect(() => {
       const data = summary.data;
       if (!data) return;
@@ -172,9 +182,20 @@ export default function ReviewKpPage() {
           Review Proposal {stage}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
-          Periksa proposal Kerja Praktik mahasiswa yang ditugaskan kepada Anda dan berikan arahan perbaikan akademik.
+          Periksa proposal yang ditugaskan kepada Anda dan berikan arahan perbaikan akademik.
         </p>
       </div>
+
+      {!list.loading && !list.error && (
+        <div role="status" className="rounded-lg border border-line bg-white px-4 py-3 text-sm text-secondary">
+          {scheduleLabels[list.jadwal_review?.status_jadwal] ?? 'Jadwal review belum diatur oleh Kaprodi.'}
+          {list.jadwal_review && (
+            <p className="mt-1">
+              {scheduleDate.format(new Date(list.jadwal_review.tanggal_buka))} – {scheduleDate.format(new Date(list.jadwal_review.tanggal_tutup))} WIB
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Alert Error jika ada */}
       {list.error && (
@@ -212,6 +233,7 @@ export default function ReviewKpPage() {
         busy={busy}
         selectedCount={selected.length}
         canBulk={canBulk}
+        canDownloadAll={ready && list.jadwal_review?.status_jadwal === 'DIBUKA'}
         onDownloadSelected={() => download(false)}
         onDownloadAll={() => download(true)}
         onOpenBulkReview={() => setBulkModalOpen(true)}

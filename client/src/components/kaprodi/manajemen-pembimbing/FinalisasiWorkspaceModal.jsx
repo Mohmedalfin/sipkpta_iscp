@@ -7,27 +7,22 @@ import {
   IconArrowDownTray,
   IconArrowLeft,
   IconArrowRight,
-  IconCheckCircle,
   IconDocumentText,
   IconExclamationCircle,
   IconExclamationTriangle,
   IconSpinner,
 } from '../../common/Icons.jsx';
-import ConfirmDialog from '../../common/ConfirmDialog.jsx';
 import {
   FinalisasiStatusBadge,
   ProposalVersionBadge,
 } from './PembimbingStatusBadge.jsx';
 import KelayakanChecklist from './KelayakanChecklist.jsx';
-import AssignSupervisorForm from './AssignSupervisorForm.jsx';
+import SupervisorDraftEditor from './SupervisorDraftEditor.jsx';
 import SupervisorManagementCard from './SupervisorManagementCard.jsx';
 import {
-  assignSupervisor,
   downloadProposalDocument,
   fetchKaprodiFinalisasiKpDetail,
   kaprodiFinalisasiKpErrorMessage,
-  replaceSupervisor,
-  retryIscpInheritance,
 } from '../../../services/kaprodiFinalisasiKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 
@@ -67,7 +62,7 @@ function formatShortDate(isoString) {
  * @param {boolean} props.open - State modal terbuka
  * @param {Function} props.onClose - Handler saat modal ditutup
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
- * @param {Function} [props.onSuccess] - Callback saat penetapan/penggantian berhasil
+ * @param {Function} [props.onDraftSaved] - Callback saat draf tersimpan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
  * @param {Function} [props.onPrevStudent] - Navigasi ke pengajuan sebelumnya
@@ -78,7 +73,7 @@ export default function FinalisasiWorkspaceModal({
   stage = 'KP',
   onClose,
   pengajuanId,
-  onSuccess,
+  onDraftSaved,
   queueIndex = 1,
   queueTotal = 1,
   onPrevStudent,
@@ -89,8 +84,6 @@ export default function FinalisasiWorkspaceModal({
   const modalRef = useRef(null);
   useFocusTrap(modalRef, open, () => { if (!mutationInFlight.current) onClose(); });
   const mutationInFlight = useRef(false);
-  const currentContext = useRef(null);
-  currentContext.current = open ? pengajuanId : null;
   const queryClient = useQueryClient();
   const requestController = useRef(null);
 
@@ -104,17 +97,8 @@ export default function FinalisasiWorkspaceModal({
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
   const detailRequestIdRef = useRef(0);
 
-  // State Submisi
-  const [submittingAssign, setSubmittingAssign] = useState(false);
-  const [submittingReplace, setSubmittingReplace] = useState(false);
+  const [mutating, setMutating] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState(false);
-
-  // Dialog Konfirmasi Penetapan
-  const [confirmAssign, setConfirmAssign] = useState({
-    open: false,
-    dosenId: null,
-    dosenName: '',
-  });
 
   /**
    * Muat data detail kelayakan pengajuan dan daftar kandidat pembimbing
@@ -166,7 +150,6 @@ export default function FinalisasiWorkspaceModal({
   useEffect(() => {
     if (open && pengajuanId) {
       loadDetailAndCandidates();
-      setConfirmAssign({ open: false, dosenId: null, dosenName: '' });
     } else {
       detailRequestIdRef.current += 1;
       setLoading(true);
@@ -178,8 +161,6 @@ export default function FinalisasiWorkspaceModal({
       requestController.current?.abort();
     };
   }, [open, pengajuanId, loadDetailAndCandidates]);
-
-  const mutating = submittingAssign || submittingReplace;
 
   if (!open) return null;
 
@@ -227,100 +208,8 @@ export default function FinalisasiWorkspaceModal({
     }
   };
 
-  /**
-   * Handler Buka Dialog Konfirmasi Penetapan
-   */
-  const handlePromptAssign = (dosenId) => {
-    const candidate = candidates.find((c) => c.id === dosenId);
-    setConfirmAssign({
-      open: true,
-      dosenId,
-      dosenName: candidate?.nama_lengkap || 'Dosen Pembimbing',
-    });
-  };
-
-  /**
-   * Eksekusi Penetapan Pembimbing Resmi
-   */
-  const handleExecuteAssign = async () => {
-    if (candidatesUnavailable || !confirmAssign.dosenId || !detail?.proposal_terkini?.id) return;
-
-    if (mutationInFlight.current || !detail || String(detail.id) !== String(pengajuanId)) return;
-    mutationInFlight.current = true;
-    setSubmittingAssign(true);
-    try {
-      const payload = {
-        dosen_id: confirmAssign.dosenId,
-        expected_dokumen_pengajuan_id: detail.proposal_terkini.id,
-        expected_versi_topik_id: detail.versi_topik?.id,
-      };
-      await assignSupervisor(pengajuanId, payload, { stage });
-
-      toast.success(
-        `Dosen Pembimbing ${confirmAssign.dosenName} berhasil ditetapkan untuk ${mahasiswaNama}.`
-      );
-      setConfirmAssign({ open: false, dosenId: null, dosenName: '' });
-
-      // Muat ulang detail internal & refresh antrean di halaman luar
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      void candidateQuery.refetch({ cancelRefetch: false });
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      toast.error(kaprodiFinalisasiKpErrorMessage(err, 'Gagal menetapkan dosen pembimbing.'));
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingAssign(false);
-    }
-  };
-
-  /**
-   * Eksekusi Penggantian Pembimbing Resmi
-   */
-  const handleExecuteReplace = async ({ dosen_baru_id, alasan_penggantian }) => {
-    if (mutationInFlight.current || !detail || String(detail.id) !== String(pengajuanId)) return;
-    mutationInFlight.current = true;
-    if (candidatesUnavailable) { mutationInFlight.current = false; return; }
-    setSubmittingReplace(true);
-    try {
-      await replaceSupervisor(
-        pengajuanId,
-        {
-          dosen_baru_id,
-          alasan_penggantian,
-          expected_penugasan_id: detail.pembimbing?.penugasan_id,
-        },
-        { stage }
-      );
-
-      toast.success('Dosen pembimbing berhasil diganti.');
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      void candidateQuery.refetch({ cancelRefetch: false });
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      toast.error(kaprodiFinalisasiKpErrorMessage(err, 'Gagal mengganti dosen pembimbing.'));
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingReplace(false);
-    }
-  };
-
-  const retryInheritance = async () => {
-    if (mutationInFlight.current) return;
-    mutationInFlight.current = true;
-    setSubmittingAssign(true);
-    try {
-      const response = await retryIscpInheritance(pengajuanId);
-      if (response?.pembimbing) toast.success('Pembimbing ISCP telah ditetapkan.');
-      else toast.warning('Pewarisan belum tersedia. Periksa kesiapan terbaru.');
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      onSuccess?.();
-    } catch (error) {
-      toast.error(kaprodiFinalisasiKpErrorMessage(error, 'Gagal mengulangi pewarisan.'));
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingAssign(false);
-    }
-  };
+  const canEditDraft = detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing ||
+    detail?.can_retry_inheritance;
 
   return (
     <>
@@ -505,51 +394,20 @@ export default function FinalisasiWorkspaceModal({
 
                 {/* Kolom Kanan: Aksi Penetapan & Kelayakan (7 Cols) */}
                 <div className="lg:col-span-7 space-y-4">
-                  {/* 1. Komponen Aksi Utama Kaprodi */}
-                  {(detail.status_finalisasi === 'SIAP_DITETAPKAN' || detail.can_assign_pembimbing_manually) ? (
-                    <AssignSupervisorForm
-                      candidates={candidates}
-                      usulanPembimbing={detail.usulan_pembimbing}
-                      submitting={submittingAssign || candidatesUnavailable}
-                      onSubmit={handlePromptAssign}
-                    />
-                  ) : detail.status_finalisasi === 'SUDAH_DITETAPKAN' ? (
-                    <SupervisorManagementCard
-                      pembimbing={detail.pembimbing}
-                      statusBimbingan={detail.status_bimbingan}
-                      candidates={candidates}
-                      submittingReplace={submittingReplace || candidatesUnavailable}
-                      onReplace={handleExecuteReplace}
-                      canReplace={!isIscp || detail.can_replace_pembimbing}
-                      stage={stage}
-                    />
-                  ) : isIscp && detail.can_retry_inheritance ? (
-                    <div className="rounded-[18px] border border-brand/20 bg-brand/[0.04] p-4 space-y-3 shadow-none">
-                      <div className="flex items-center gap-2">
-                        <IconCheckCircle className="size-4 text-brand shrink-0" />
-                        <h4 className="font-bold text-xs text-ink">
-                          Pewarisan Pembimbing KP Siap Diterapkan
-                        </h4>
-                      </div>
-                      <p className="text-[11px] text-secondary leading-relaxed">
-                        Mahasiswa telah menyelesaikan Kerja Praktik dan Dosen Pembimbing KP sebelumnya memenuhi syarat untuk melanjutkan pembimbingan pada tahapan ISCP ini.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={retryInheritance}
-                        disabled={mutating}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        {submittingAssign ? (
-                          <IconSpinner className="size-3.5 animate-spin text-white" />
-                        ) : (
-                          <IconCheckCircle className="size-3.5" />
-                        )}
-                        <span>Wariskan Pembimbing Sekarang</span>
-                      </button>
-                    </div>
-                  ) : (
-                    // Banner jika BELUM_SIAP
+                  {detail.pembimbing && (
+                    <SupervisorManagementCard pembimbing={detail.pembimbing} statusBimbingan={detail.status_bimbingan}
+                      canReplace={false} readOnly stage={stage} />
+                  )}
+                  {(canEditDraft || detail.draf_pembimbing?.pilihan) ? (
+                    <SupervisorDraftEditor key={detail.id} detail={detail} candidates={candidates}
+                      unavailable={candidatesUnavailable} stage={stage} canEdit={canEditDraft}
+                      onBusyChange={(busy) => { mutationInFlight.current = busy; setMutating(busy); }}
+                      onSaved={(draf_pembimbing) => {
+                        const updated = { ...detail, draf_pembimbing };
+                        setDetail(updated);
+                        onDraftSaved(updated);
+                      }} />
+                  ) : !detail.pembimbing && (
                     <div className="rounded-[18px] border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 space-y-1.5 shadow-none">
                       <div className="flex items-center gap-2">
                         <IconExclamationTriangle className="size-4 text-amber-600 shrink-0" />
@@ -619,18 +477,6 @@ export default function FinalisasiWorkspaceModal({
         </div>
       </div>
 
-      {/* Dialog Konfirmasi Penetapan Pembimbing */}
-      <ConfirmDialog
-        open={confirmAssign.open}
-        onClose={() => setConfirmAssign({ open: false, dosenId: null, dosenName: '' })}
-        onConfirm={handleExecuteAssign}
-        title="Tetapkan Dosen Pembimbing?"
-        description={`Anda akan menetapkan ${confirmAssign.dosenName} sebagai Dosen Pembimbing resmi untuk pengajuan ${stage} mahasiswa ${mahasiswaNama}. Lanjutkan?`}
-        confirmLabel="Ya, Tetapkan Pembimbing"
-        cancelLabel="Batal"
-        variant="primary"
-        loading={submittingAssign}
-      />
     </>
   );
 }

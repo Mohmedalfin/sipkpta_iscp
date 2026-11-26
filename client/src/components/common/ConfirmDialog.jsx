@@ -48,6 +48,8 @@ export default function ConfirmDialog({
   cancelLabel = 'Kembali',
   variant = 'primary',
   loading = false,
+  confirmDisabled = false,
+  children,
   icon = null,
   confirmIcon,
   cancelIcon,
@@ -109,6 +111,7 @@ export default function ConfirmDialog({
         <p id="confirm-dialog-description" className="mt-2.5 text-xs sm:text-sm text-secondary/80 leading-relaxed max-w-[340px]">
           {description}
         </p>
+        {children}
 
         {/* Action Buttons (side-by-side with icons like reference_03) */}
         <div className="mt-7 flex items-center justify-center gap-3 w-full">
@@ -125,7 +128,7 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             className={`flex-1 flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-bold text-white whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed px-4 py-2.5 ${config.buttonStyle}`}
           >
             {loading ? (

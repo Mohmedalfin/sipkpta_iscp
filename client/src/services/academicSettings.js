@@ -1,4 +1,8 @@
 import api from './api.js';
+
+export async function fetchSupervisorDispositionNotice(signal) {
+  return (await api.get('/api/konfigurasi/akademik/jadwal-disposisi-pembimbing', { signal })).data.data;
+}
 import { apiErrorMessage } from './apiError.js';
 
 const root = '/api/admin-prodi/konfigurasi';

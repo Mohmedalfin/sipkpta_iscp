@@ -4,10 +4,12 @@ import {
   downloadKpForReviewer, getKpForReviewer, listKpForReviewer,
   listKpReviewers, listReviewerAssignments, listReviewerCandidates,
   replaceKpReviewer,
+  publishReviewerDrafts, saveReviewerDraft,
   PENUGASAN_REVIEWER_KP,
 } from '../services/penugasan-reviewer-kp.service.js';
 
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
+import { listKaprodiReviewSchedules, saveKaprodiReviewSchedule } from '../services/konfigurasi-akademik.service.js';
 
 function routeStage(request, workspace) {
   return workspace ? REVIEW_STAGES.includes(request.query.tahap) && request.query.tahap : 'KP';
@@ -97,6 +99,48 @@ function stageAwareKpList(service) {
   return (prisma, parsed) => parsed.tahap === 'KP'
     ? service(prisma, parsed)
     : disabledReviewerWorkspace(prisma, parsed);
+}
+
+export function listProcessSchedulesController(prisma, process) {
+  return handler(prisma, listKaprodiReviewSchedules, (request) => {
+    const stage = routeStage(request, true);
+    return stage ? [stage, process] : null;
+  });
+}
+
+export function saveProcessScheduleController(prisma, process) {
+  return handler(prisma, saveKaprodiReviewSchedule, (request) => {
+    const stage = routeStage(request, true);
+    const periodId = id(request.params.periodeId);
+    return stage && periodId && body(request.body, ['tanggal_buka', 'tanggal_tutup', 'is_aktif'])
+      ? [stage, periodId, request.body, request.auth.user.id, process] : null;
+  });
+}
+
+const validSnapshot = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
+export function saveReviewerDraftController(prisma) {
+  return handler(prisma, saveReviewerDraft, (request) => {
+    const stage = routeStage(request, true);
+    const applicationId = id(request.params.id);
+    if (!stage || !applicationId || !body(request.body, ['dosen_ids', 'snapshot'])) return null;
+    const { dosen_ids, snapshot } = request.body;
+    const dosenIds = Array.isArray(dosen_ids) && !dosen_ids.length ? [] : ids(dosen_ids, 50);
+    return dosenIds && validSnapshot(snapshot)
+      ? [applicationId, { dosenIds, snapshot }, request.auth.user.id, stage] : null;
+  });
+}
+
+export function publishReviewerDraftsController(prisma) {
+  return handler(prisma, publishReviewerDrafts, (request) => {
+    const stage = routeStage(request, true);
+    if (!stage || !body(request.body, ['items', 'alasan'])) return null;
+    const { items, alasan } = request.body;
+    if (!Array.isArray(items) || !items.length || items.length > 100 ||
+        items.some((item) => !body(item, ['id', 'snapshot']) || !validSnapshot(item.snapshot)) ||
+        !ids(items.map((item) => item.id), 100) || alasan !== null && !reason(alasan)) return null;
+    return [items, alasan === null ? null : reason(alasan), request.auth.user.id, stage];
+  });
 }
 
 export function listKpForReviewerController(prisma) {

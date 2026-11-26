@@ -14,7 +14,7 @@ export default function useReviewerKpList() {
   if (!params.status_review) delete params.status_review;
   const result = useQuery({ queryKey: [stage === 'ISCP' ? 'reviewer-iscp-list' : 'reviewer-kp-list', params],
     queryFn: ({ signal }) => fetchReviewerTasks(params, { signal, stage }),
-    refetchInterval: stage === 'ISCP' ? false : 120000, refetchIntervalInBackground: false });
+    refetchInterval: 30000, refetchIntervalInBackground: false });
   useEffect(() => {
     const timer = setTimeout(() => setQuery((old) => ({ ...old, page: 1, q: search.trim() })), 350);
     return () => clearTimeout(timer);

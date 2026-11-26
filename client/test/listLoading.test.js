@@ -41,7 +41,9 @@ test('shared list loading preserves table columns and exposes accessible busy st
   assert.match(busy, /disabled=""/);
   assert.match(busy, /aria-busy="true"/);
   assert.match(busy, /motion-safe:animate-spin/);
-  assert.match(busy, /Segarkan Data/);
+  assert.match(busy, /aria-label="Segarkan data"/);
+  assert.match(busy, /<svg /);
+  assert.doesNotMatch(busy, />\s*Segarkan data\s*</i);
   const ready = renderToStaticMarkup(createElement(RefreshButton));
   assert.doesNotMatch(ready, /disabled=""/);
   assert.match(ready, /aria-busy="false"/);

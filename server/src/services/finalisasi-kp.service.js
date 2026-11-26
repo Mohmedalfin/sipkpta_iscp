@@ -1,3 +1,4 @@
+import { requireSupervisorDisposition } from './konfigurasi-akademik.service.js';
 import { lockKpApplication } from './kp-application-lock.service.js';
 import { afterKpChange } from './realtime.service.js';
 import { createNotifikasi, studentRecipient } from './notifikasi.service.js';
@@ -51,7 +52,8 @@ const assignmentSelect = { id: true, dosen_id: true, status_penugasan: true,
 const detailSelect = {
   id: true, nomor_pengajuan: true, periode_akademik_id: true, status_pengajuan: true,
   status_pemeriksaan_berkas: true, status_pemeriksaan_akademik: true,
-  diajukan_at: true, usulan_pembimbing_id: true,
+  diajukan_at: true, usulan_pembimbing_id: true, status_pengerjaan: true,
+  penyelesaian_tahap: { select: { id: true } },
   mahasiswa: { select: { id: true, nim: true, nama_lengkap: true, program_studi_id: true,
     verifikasi_data_diri: { select: { status_verifikasi: true } } } },
   periode_akademik: { select: { id: true, tahun_ajaran: true, semester: true } },
@@ -60,6 +62,7 @@ const detailSelect = {
   bimbingan: { select: { id: true }, take: 1 },
   dokumen_pengajuan: { where: { is_terkini: true,
     persyaratan_pengajuan: { jenis_dokumen: { kode_jenis: 'PROPOSAL_KP' } } },
+  orderBy: { id: 'asc' },
   select: { id: true, nomor_versi: true, created_at: true } },
   penugasan_dosen: { where: { OR: [activeReviewer, activeSupervisor] },
     select: { ...assignmentSelect, jenis_penugasan: true,
@@ -69,7 +72,7 @@ const detailSelect = {
         reviewed_at: true } } } } } },
 };
 
-async function scopedApplication(prisma, id, prodiId) {
+export async function scopedKpFinalization(prisma, id, prodiId) {
   const item = await prisma.pengajuan.findFirst({ where: { id, ...whereApplication(prodiId) },
     select: detailSelect });
   if (!item) throw new FinalisasiKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
@@ -140,7 +143,7 @@ export async function listFinalisasiKp(prisma, actorUserId, query) {
 
 export async function getFinalisasiKp(prisma, actorUserId, id) {
   const prodiId = await prodiScope(prisma, actorUserId);
-  return publicDetail(await scopedApplication(prisma, id, prodiId));
+  return publicDetail(await scopedKpFinalization(prisma, id, prodiId));
 }
 
 function candidateWhere(prodiId) {
@@ -159,7 +162,7 @@ async function candidate(prisma, id, prodiId) {
 export async function listKandidatPembimbingKp(prisma, actorUserId, query) {
   const prodiId = await prodiScope(prisma, actorUserId);
   let application = null;
-  if (query.pengajuan_id) application = await scopedApplication(prisma, query.pengajuan_id, prodiId);
+  if (query.pengajuan_id) application = await scopedKpFinalization(prisma, query.pengajuan_id, prodiId);
   const where = { ...candidateWhere(prodiId), ...(query.q ? { OR: [
     { nama_lengkap: { contains: query.q, mode: 'insensitive' } },
     { kode_dosen: { contains: query.q, mode: 'insensitive' } },
@@ -191,41 +194,57 @@ async function assignPembimbingBulk(prisma, actorUserId, assignments) {
     for (const mapping of [...assignments].sort((a, b) => a.pengajuan_id - b.pengajuan_id)) {
       const { pengajuan_id: id, dosen_id: dosenId, expected_dokumen_pengajuan_id: expected } = mapping;
       await lockKpApplication(tx, id);
-      const item = await scopedApplication(tx, id, prodiId);
-      const readiness = getKelayakanPenetapan(item);
-      if (readiness.pembimbing) {
-        if (readiness.pembimbing.dosen_id !== dosenId) throw new FinalisasiKpError(409,
-          'SUPERVISOR_ALREADY_ASSIGNED', 'Pembimbing berbeda sudah aktif; gunakan penggantian.',
-          [{ pengajuan_id: id, code: 'SUPERVISOR_ALREADY_ASSIGNED' }]);
-        results.push({ pengajuan_id: id, dosen_id: dosenId,
-          penugasan_id: readiness.pembimbing.id, result: 'already_assigned' });
-        continue;
-      }
-      if (readiness.proposal_terkini?.id !== expected) throw new FinalisasiKpError(409,
-        'STALE_PROPOSAL', 'Versi proposal berubah; muat ulang.',
-        [{ pengajuan_id: id, code: 'STALE_PROPOSAL' }]);
-      if (!readiness.is_eligible) throw new FinalisasiKpError(409,
-        'APPLICATION_NOT_READY', 'Pengajuan belum siap ditetapkan.',
-        [{ pengajuan_id: id, code: 'APPLICATION_NOT_READY', alasan: readiness.alasan }]);
-      await candidate(tx, dosenId, prodiId);
-      const created = await tx.penugasanDosen.create({ data: {
-        pengajuan_id: id, dosen_id: dosenId, jenis_penugasan: 'PEMBIMBING',
-        sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
-        ditetapkan_oleh_user_id: actorUserId, mulai_at: new Date(),
-      }, select: { id: true } });
-      await createNotifikasi(tx, { kategori: 'KEPUTUSAN_KP',
-        judul: 'Pembimbing KP ditetapkan',
-        pesan: 'Kaprodi telah menetapkan Dosen Pembimbing KP Anda.',
-        route: '/mahasiswa/pengajuan/kp', actorUserId,
-        recipientIds: [await studentRecipient(tx, id)],
-      });
-      results.push({ pengajuan_id: id, dosen_id: dosenId,
-        penugasan_id: created.id, result: 'created' });
+      const item = await scopedKpFinalization(tx, id, prodiId);
+      results.push(await assignKpSupervisorInTransaction(tx, actorUserId, prodiId, item, dosenId, expected));
     }
     return { created: results.filter((row) => row.result === 'created').length,
       already_assigned: results.filter((row) => row.result === 'already_assigned').length,
       items: results };
   });
+}
+
+async function requireKpDisposition(tx, item) {
+  if (item.penyelesaian_tahap || ['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan)) {
+    throw new FinalisasiKpError(409, 'APPLICATION_CLOSED', 'Pengajuan KP sudah selesai atau ditutup.');
+  }
+  await requireSupervisorDisposition(tx, 'KP', item.periode_akademik_id);
+}
+
+function clearKpSupervisorDraft(tx, id) {
+  return tx.drafPenugasanDosen.deleteMany({ where: { pengajuan_id: id, jenis_penugasan: 'PEMBIMBING' } });
+}
+
+export async function assignKpSupervisorInTransaction(tx, actorUserId, prodiId, item, dosenId, expected) {
+  const id = item.id;
+  const readiness = getKelayakanPenetapan(item);
+  if (readiness.pembimbing) {
+    if (readiness.pembimbing.dosen_id !== dosenId) throw new FinalisasiKpError(409,
+      'SUPERVISOR_ALREADY_ASSIGNED', 'Pembimbing berbeda sudah aktif; gunakan penggantian.',
+      [{ pengajuan_id: id, code: 'SUPERVISOR_ALREADY_ASSIGNED' }]);
+    return { pengajuan_id: id, dosen_id: dosenId,
+      penugasan_id: readiness.pembimbing.id, result: 'already_assigned' };
+  }
+  if (readiness.proposal_terkini?.id !== expected) throw new FinalisasiKpError(409,
+    'STALE_PROPOSAL', 'Versi proposal berubah; muat ulang.',
+    [{ pengajuan_id: id, code: 'STALE_PROPOSAL' }]);
+  if (!readiness.is_eligible) throw new FinalisasiKpError(409,
+    'APPLICATION_NOT_READY', 'Pengajuan belum siap ditetapkan.',
+    [{ pengajuan_id: id, code: 'APPLICATION_NOT_READY', alasan: readiness.alasan }]);
+  await requireKpDisposition(tx, item);
+  await candidate(tx, dosenId, prodiId);
+  const created = await tx.penugasanDosen.create({ data: {
+    pengajuan_id: id, dosen_id: dosenId, jenis_penugasan: 'PEMBIMBING',
+    sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
+    ditetapkan_oleh_user_id: actorUserId, mulai_at: new Date(),
+  }, select: { id: true } });
+  await createNotifikasi(tx, { kategori: 'KEPUTUSAN_KP',
+    judul: 'Pembimbing KP ditetapkan',
+    pesan: 'Kaprodi telah menetapkan Dosen Pembimbing KP Anda.',
+    route: '/mahasiswa/pengajuan/kp', actorUserId,
+    recipientIds: [await studentRecipient(tx, id)],
+  });
+  await clearKpSupervisorDraft(tx, id);
+  return { pengajuan_id: id, dosen_id: dosenId, penugasan_id: created.id, result: 'created' };
 }
 
 export async function assignPembimbingKp(prisma, actorUserId, id, input) {
@@ -274,31 +293,38 @@ async function replacePembimbing(prisma, actorUserId, id, newDosenId, reason) {
   return serializable(prisma, async (tx) => {
     const prodiId = await prodiScope(tx, actorUserId);
     await lockKpApplication(tx, id);
-    const item = await scopedApplication(tx, id, prodiId);
-    const old = getKelayakanPenetapan(item).pembimbing;
-    if (!old) throw new FinalisasiKpError(409, 'SUPERVISOR_NOT_ASSIGNED', 'Pembimbing aktif tidak ditemukan.');
-    if (old.dosen_id === newDosenId) throw new FinalisasiKpError(409, 'SAME_SUPERVISOR', 'Pembimbing pengganti harus berbeda.');
-    await assertNoSupervisorGuidance(tx, id);
-    await candidate(tx, newDosenId, prodiId);
-    const now = new Date();
-    await tx.penugasanDosen.update({ where: { id: old.id }, data: {
-      status_penugasan: 'NONAKTIF', berakhir_at: now, alasan_perubahan: reason } });
-    const created = await tx.penugasanDosen.create({ data: {
-      pengajuan_id: id, dosen_id: newDosenId, jenis_penugasan: 'PEMBIMBING',
-      sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
-      asal_penugasan_id: old.id, ditetapkan_oleh_user_id: actorUserId, mulai_at: now,
-    }, select: { id: true } });
-    await tx.auditLog.create({ data: { aktor_user_id: actorUserId,
-      aksi: 'KP_PEMBIMBING_GANTI', entitas: 'PenugasanDosen', entitas_id: BigInt(created.id),
-      data_sebelum: { penugasan_id: old.id, dosen_id: old.dosen_id },
-      data_sesudah: { penugasan_id: created.id, dosen_id: newDosenId }, keterangan: reason } });
-    await createNotifikasi(tx, { kategori: 'KEPUTUSAN_KP',
-      judul: 'Pembimbing KP diperbarui',
-      pesan: 'Kaprodi telah mengganti Dosen Pembimbing KP Anda.',
-      route: '/mahasiswa/pengajuan/kp', actorUserId,
-      recipientIds: [await studentRecipient(tx, id)],
-    });
-    return { pengajuan_id: id, penugasan_lama_id: old.id,
-      penugasan_baru_id: created.id, dosen_id_baru: newDosenId };
+    const item = await scopedKpFinalization(tx, id, prodiId);
+    return replaceKpSupervisorInTransaction(tx, actorUserId, prodiId, item, newDosenId, reason);
   });
+}
+
+export async function replaceKpSupervisorInTransaction(tx, actorUserId, prodiId, item, newDosenId, reason) {
+  const id = item.id;
+  const old = getKelayakanPenetapan(item).pembimbing;
+  if (!old) throw new FinalisasiKpError(409, 'SUPERVISOR_NOT_ASSIGNED', 'Pembimbing aktif tidak ditemukan.');
+  if (old.dosen_id === newDosenId) throw new FinalisasiKpError(409, 'SAME_SUPERVISOR', 'Pembimbing pengganti harus berbeda.');
+  await requireKpDisposition(tx, item);
+  await assertNoSupervisorGuidance(tx, id);
+  await candidate(tx, newDosenId, prodiId);
+  const now = new Date();
+  await tx.penugasanDosen.update({ where: { id: old.id }, data: {
+    status_penugasan: 'NONAKTIF', berakhir_at: now, alasan_perubahan: reason } });
+  const created = await tx.penugasanDosen.create({ data: {
+    pengajuan_id: id, dosen_id: newDosenId, jenis_penugasan: 'PEMBIMBING',
+    sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
+    asal_penugasan_id: old.id, ditetapkan_oleh_user_id: actorUserId, mulai_at: now,
+  }, select: { id: true } });
+  await tx.auditLog.create({ data: { aktor_user_id: actorUserId,
+    aksi: 'KP_PEMBIMBING_GANTI', entitas: 'PenugasanDosen', entitas_id: BigInt(created.id),
+    data_sebelum: { penugasan_id: old.id, dosen_id: old.dosen_id },
+    data_sesudah: { penugasan_id: created.id, dosen_id: newDosenId }, keterangan: reason } });
+  await createNotifikasi(tx, { kategori: 'KEPUTUSAN_KP',
+    judul: 'Pembimbing KP diperbarui',
+    pesan: 'Kaprodi telah mengganti Dosen Pembimbing KP Anda.',
+    route: '/mahasiswa/pengajuan/kp', actorUserId,
+    recipientIds: [await studentRecipient(tx, id)],
+  });
+  await clearKpSupervisorDraft(tx, id);
+  return { pengajuan_id: id, penugasan_lama_id: old.id,
+    penugasan_baru_id: created.id, dosen_id_baru: newDosenId };
 }

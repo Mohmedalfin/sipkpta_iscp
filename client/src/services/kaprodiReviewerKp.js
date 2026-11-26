@@ -1,6 +1,31 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 
+const reviewerWorkspacePath = '/api/kaprodi/akademik/penugasan-reviewer';
+const reviewSchedulePath = reviewerWorkspacePath + '/jadwal';
+
+export const canPublishReviewerDraft = (item) =>
+  canAssignReviewer(item) && Boolean(item.proposal_terkini_id && item.draf_reviewer?.pilihan.length);
+
+export async function saveReviewerDraft(stage, id, dosenIds, snapshot) {
+  return (await api.put(`${reviewerWorkspacePath}/${id}/draf`, { dosen_ids: dosenIds, snapshot },
+    { params: { tahap: stage } })).data.data;
+}
+
+export async function publishReviewerDrafts(stage, rows, alasan) {
+  const items = rows.map(({ id, draf_reviewer }) => ({ id, snapshot: draf_reviewer.snapshot }));
+  return (await api.post(reviewerWorkspacePath + '/tetapkan', { items, alasan },
+    { params: { tahap: stage } })).data.data;
+}
+
+export async function fetchReviewSchedules(stage, signal) {
+  return (await api.get(reviewSchedulePath, { params: { tahap: stage }, signal })).data.data;
+}
+
+export async function saveReviewSchedule(stage, periodId, values) {
+  return (await api.put(`${reviewSchedulePath}/${periodId}`, values, { params: { tahap: stage } })).data.data;
+}
+
 export const canAssignReviewer = (application) => application.can_assign_reviewer ?? true;
 
 /**
@@ -113,12 +138,13 @@ export async function fetchKaprodiKpApplications(params = {}, { signal } = {}) {
   const cleanParams = buildApplicationQueryParams(params);
   const tahap = cleanParams.tahap || params.tahap;
   const url = tahap
-    ? '/api/kaprodi/akademik/penugasan-reviewer'
+    ? reviewerWorkspacePath
     : '/api/kaprodi/pengajuan';
 
   let query = { ...cleanParams };
   if (tahap) {
     query.tahap = tahap;
+    if (params.draf_siap) query.draf_siap = '1';
     if (Number.isInteger(params.pengajuan_id) && params.pengajuan_id > 0) query.pengajuan_id = params.pengajuan_id;
     delete query.status_penugasan_reviewer;
     if (!query.status && cleanParams.status_penugasan_reviewer === 'BELUM_ADA') {

@@ -41,11 +41,11 @@ function translatedStorageError(error) {
   return error;
 }
 
-export async function serializable(prisma, operation) {
+export async function serializable(prisma, operation, transactionOptions = {}) {
   for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
     try {
       return await withNotificationPublication(() =>
-        prisma.$transaction(operation, { isolationLevel: 'Serializable' }));
+        prisma.$transaction(operation, { ...transactionOptions, isolationLevel: 'Serializable' }));
     } catch (error) {
       if (error?.code !== 'P2034') throw error;
       if (attempt === MAX_TRANSACTION_ATTEMPTS) {

@@ -3,7 +3,7 @@ import {
   listPeriods, listSchedules, setPeriodActive, setScheduleActive, updatePeriod, updateSchedule,
   listStages, getStage, listDocumentTypes, createDocumentType, updateDocumentType,
   listRequirements, createRequirement, updateRequirement,
-  getAvailability,
+  getAvailability, publicSupervisorDispositionSchedules,
 } from '../services/konfigurasi-akademik.service.js';
 import { createKurikulum, getKurikulum, listKurikulum, updateKurikulum } from '../services/kurikulum.service.js';
 
@@ -137,6 +137,8 @@ export const requirementUpdate = (prisma) => send(withId(checkedBody([
   'petunjuk', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya', 'urutan_tampil', 'is_aktif',
 ], (request) =>
   updateRequirement(prisma, id(request.params.id), request.body))));
+
+export const dispositionScheduleNotice = (prisma) => send(() => publicSupervisorDispositionSchedules(prisma));
 
 export const availability = (prisma) => (request, response, next) => {
   if (Object.keys(request.query).some((key) => !['tahap', 'jenis_proses'].includes(key)) ||

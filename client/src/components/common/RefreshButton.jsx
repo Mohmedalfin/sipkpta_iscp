@@ -15,8 +15,7 @@ export default function RefreshButton({ onRefresh, refreshing = false, disabled 
   }
   return <button type="button" onClick={refresh} disabled={disabled || busy}
     aria-busy={busy} aria-label={title} title={title}
-    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-900/[0.12] bg-white px-3 text-xs font-semibold text-secondary shadow-none transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50">
-    <IconRefresh className={`size-3.5 ${busy ? 'motion-safe:animate-spin text-brand' : ''}`} />
-    <span className="hidden sm:inline">Segarkan Data</span>
+    className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-900/[0.12] bg-white text-secondary shadow-none transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50">
+    <IconRefresh className={`size-4 ${busy ? 'motion-safe:animate-spin text-brand' : ''}`} />
   </button>;
 }

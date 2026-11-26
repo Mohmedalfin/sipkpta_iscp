@@ -7,7 +7,7 @@ import {
   IconUsers,
 } from '../../common/Icons.jsx';
 import AdminPagination from '../../admin-prodi/shared/AdminPagination.jsx';
-import { canAssignReviewer } from '../../../services/kaprodiReviewerKp.js';
+import { canAssignReviewer, canPublishReviewerDraft } from '../../../services/kaprodiReviewerKp.js';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -55,25 +55,27 @@ function AdminStatusBadge({ berkasStatus, pengajuanStatus }) {
   );
 }
 
-/**
- * Badge status penugasan reviewer oleh Kaprodi (Sederhana & Rapi)
- */
-function ReviewerStatusBadge({ count }) {
-  if (!count || count === 0) {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-amber-200/80 bg-amber-50/80 text-amber-800 text-[11px] font-semibold whitespace-nowrap">
-        <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
-        <span>Belum Ada</span>
-      </span>
-    );
-  }
+const reviewStatuses = {
+  BELUM_DITUGASKAN: { label: 'Belum ditugaskan', style: 'border-line bg-subtle text-secondary' },
+  DALAM_REVIEW: { label: 'Dalam review', style: 'border-amber-200 bg-amber-50 text-amber-800' },
+  REVIEW_SELESAI: { label: 'Layak', style: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+};
+
+function ReviewerStatusBadge({ status, count, approved }) {
+  const { label, style } = reviewStatuses[status] ?? reviewStatuses.BELUM_DITUGASKAN;
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-brand/20 bg-brand/10 text-brand text-[11px] font-semibold whitespace-nowrap">
-      <span className="size-1.5 rounded-full bg-brand shrink-0" />
-      <span>{count} Reviewer</span>
-    </span>
+    <>
+      <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${style}`}>
+        {label}
+      </span>
+      {status === 'DALAM_REVIEW' && (
+        <p className="mt-1 text-[11px] text-secondary">{approved} dari {count} menyatakan layak</p>
+      )}
+    </>
   );
 }
+
+const columnCount = 7;
 
 /**
  * Ekstraksi inisial nama
@@ -117,7 +119,7 @@ export default function ReviewerTable({
   stage = 'KP',
 }) {
   const isIscp = stage === 'ISCP';
-  const selectableItems = items.filter(canAssignReviewer);
+  const selectableItems = items.filter(canPublishReviewerDraft);
   const allCurrentPageSelected =
     selectableItems.length > 0 && selectableItems.every((item) => selectedIds.includes(item.id));
   const someCurrentPageSelected =
@@ -133,7 +135,7 @@ export default function ReviewerTable({
               <th scope="col" className="w-10 px-4 py-3.5 text-center">
                 <input
                   type="checkbox"
-                  aria-label="Pilih semua pengajuan di halaman ini"
+                  aria-label="Pilih semua draf siap di halaman ini"
                   checked={allCurrentPageSelected}
                   ref={(el) => {
                     if (el) el.indeterminate = someCurrentPageSelected;
@@ -155,6 +157,9 @@ export default function ReviewerTable({
               <th scope="col" className="px-4 py-3.5 min-w-[120px] whitespace-nowrap">
                 Status Reviewer
               </th>
+              <th scope="col" className="px-4 py-3.5 min-w-[120px] whitespace-nowrap">
+                Jumlah Reviewer
+              </th>
               <th scope="col" className="px-4 py-3.5 min-w-[110px] text-right">
                 Aksi
               </th>
@@ -162,17 +167,17 @@ export default function ReviewerTable({
           </thead>
           <tbody className="divide-y divide-slate-900/[0.05] text-ink">
             {loading ? (
-              <TableSkeletonRows columns={6} />
+              <TableSkeletonRows columns={columnCount} />
             ) : error ? (
               <TableErrorState
-                colSpan={6}
+                colSpan={columnCount}
                 title="Gagal Memuat Antrean Penugasan"
                 error={error}
                 onRetry={onRetry}
               />
             ) : items.length === 0 ? (
               <TableEmptyState
-                colSpan={6}
+                colSpan={columnCount}
                 hasActiveFilter={hasActiveFilter}
                 onResetFilter={onResetFilter}
                 icon={isIscp ? <IconCube className="size-6 text-muted" /> : <IconBriefcase className="size-6 text-muted" />}
@@ -208,7 +213,7 @@ export default function ReviewerTable({
                         type="checkbox"
                         aria-label={`Pilih pengajuan ${nama}`}
                         checked={isSelected}
-                        disabled={!canAssign}
+                        disabled={!canPublishReviewerDraft(item)}
                         onChange={() => onToggleSelect && onToggleSelect(item.id)}
                         className="rounded border-slate-900/20 text-brand focus:ring-brand/30 size-3.5 cursor-pointer"
                       />
@@ -253,7 +258,17 @@ export default function ReviewerTable({
 
                     {/* Status Reviewer */}
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      <ReviewerStatusBadge count={reviewerCount} />
+                      <ReviewerStatusBadge status={item.status_review} count={reviewerCount}
+                        approved={item.jumlah_reviewer_layak_terkini ?? 0} />
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="font-semibold text-ink">{reviewerCount} Reviewer</span>
+                      {item.draf_reviewer?.pilihan.length > 0 && (
+                        <p className="mt-1 text-xs text-brand">
+                          {canPublishReviewerDraft(item) ? 'Draf siap ditetapkan' : 'Draf terkunci'}
+                        </p>
+                      )}
                     </td>
 
                     {/* Tombol Aksi */}
@@ -275,7 +290,7 @@ export default function ReviewerTable({
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                         >
                           <IconDocumentSearch className="size-3" />
-                          <span>Tugaskan</span>
+                          <span>Susun draf</span>
                         </button>
                       ) : (
                         <button
@@ -284,7 +299,7 @@ export default function ReviewerTable({
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/90 hover:bg-white text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                         >
                           <IconUsers className="size-3" />
-                          <span>Kelola</span>
+                          <span>Kelola draf</span>
                         </button>
                       )}
                     </td>

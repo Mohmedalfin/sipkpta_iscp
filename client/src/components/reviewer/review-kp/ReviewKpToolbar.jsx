@@ -45,6 +45,7 @@ export default function ReviewKpToolbar({
   busy = false,
   selectedCount = 0,
   canBulk = false,
+  canDownloadAll = false,
   onDownloadSelected,
   onDownloadAll,
   onOpenBulkReview,
@@ -127,7 +128,7 @@ export default function ReviewKpToolbar({
           <button
             type="button"
             onClick={onDownloadAll}
-            disabled={busy}
+            disabled={busy || !canDownloadAll}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 hover:bg-white px-3 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
             title="Unduh seluruh proposal penugasan aktif Anda dalam satu file ZIP"
           >

@@ -11,23 +11,18 @@ import {
   IconClose,
   IconDocumentSearch,
   IconDocumentText,
-  IconEdit,
   IconExclamationCircle,
   IconExclamationTriangle,
   IconMapPin,
   IconSpinner,
-  IconTrash,
   IconUser,
   IconUsers,
 } from '../../common/Icons.jsx';
-import CustomSelect from '../../common/CustomSelect.jsx';
+import ReviewerDraftEditor from './ReviewerDraftEditor.jsx';
 import {
-  assignApplicationReviewers,
-  deactivateApplicationReviewer,
   downloadProposalDocument,
   fetchKaprodiKpDetail,
   kaprodiReviewerKpErrorMessage,
-  replaceApplicationReviewer,
 } from '../../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 
@@ -79,7 +74,7 @@ function getInitials(name) {
  * @param {boolean} props.open - State modal terbuka
  * @param {Function} props.onClose - Handler saat modal ditutup
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
- * @param {Function} [props.onSuccess] - Callback saat penugasan/pergantian berhasil
+ * @param {Function} [props.onDraftSaved] - Callback dengan draf yang tersimpan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
  * @param {Function} [props.onPrevStudent] - Navigasi ke pengajuan sebelumnya
@@ -89,7 +84,7 @@ export default function AssignReviewerModal({
   open = false,
   onClose,
   pengajuanId,
-  onSuccess,
+  onDraftSaved,
   queueIndex = 1,
   queueTotal = 1,
   onPrevStudent,
@@ -99,8 +94,6 @@ export default function AssignReviewerModal({
   const toast = useToast();
   const isIscp = stage === 'ISCP';
   const mutationInFlight = useRef(false);
-  const currentContext = useRef(null);
-  currentContext.current = open ? pengajuanId : null;
   const queryClient = useQueryClient();
 
   const [loading, setLoading] = useState(true);
@@ -112,29 +105,7 @@ export default function AssignReviewerModal({
   const detailRequestIdRef = useRef(0);
   const requestController = useRef(null);
 
-  // Form State Penugasan Baru
-  const [selectedDosenId, setSelectedDosenId] = useState('');
-  const [submittingAssign, setSubmittingAssign] = useState(false);
-
-  // Sub-dialog Pergantian Reviewer
-  const [replaceState, setReplaceState] = useState({
-    open: false,
-    penugasanId: null,
-    currentDosenName: '',
-    currentDosenId: null,
-  });
-  const [replacementDosenId, setReplacementDosenId] = useState('');
-  const [replaceReason, setReplaceReason] = useState('');
-  const [submittingReplace, setSubmittingReplace] = useState(false);
-
-  // Sub-dialog Penonaktifan Reviewer
-  const [deactivateState, setDeactivateState] = useState({
-    open: false,
-    penugasanId: null,
-    currentDosenName: '',
-  });
-  const [deactivateReason, setDeactivateReason] = useState('');
-  const [submittingDeactivate, setSubmittingDeactivate] = useState(false);
+  const [mutating, setMutating] = useState(false);
 
   // Unduh dokumen
   const [downloading, setDownloading] = useState(false);
@@ -185,11 +156,6 @@ export default function AssignReviewerModal({
   useEffect(() => {
     if (open && pengajuanId) {
       loadDetailAndCandidates();
-      setSelectedDosenId('');
-      setReplaceState({ open: false, penugasanId: null, currentDosenName: '', currentDosenId: null });
-      setDeactivateState({ open: false, penugasanId: null, currentDosenName: '' });
-      setReplaceReason('');
-      setDeactivateReason('');
     } else {
       detailRequestIdRef.current += 1;
       setLoading(true);
@@ -199,14 +165,13 @@ export default function AssignReviewerModal({
     return () => { detailRequestIdRef.current += 1; requestController.current?.abort(); };
   }, [open, pengajuanId, loadDetailAndCandidates]);
 
-  const mutating = submittingAssign || submittingReplace || submittingDeactivate;
-
   if (!open) return null;
 
   // Reviewer Aktif & Riwayat
   const visibleDetail = detail?.id != null && String(detail.id) === String(pengajuanId) ? detail : null;
   const showDetailLoading = loading || (!error && !visibleDetail);
-  const isLocked = Boolean(visibleDetail?.pembimbing) || visibleDetail?.can_assign_reviewer === false;
+  const isLocked = Boolean(visibleDetail?.pembimbing) || !visibleDetail?.can_assign_reviewer ||
+    !visibleDetail?.proposal_terkini_id;
   const activeAssignments =
     visibleDetail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'AKTIF') || [];
   const inactiveAssignments =
@@ -237,133 +202,11 @@ export default function AssignReviewerModal({
     }
   };
 
-  // Handler Submit Penugasan Baru
-  const handleAssignReviewer = async (e) => {
-    e.preventDefault();
-    if (candidatesUnavailable) return;
-    if (!selectedDosenId) {
-      toast.warning('Pilih salah satu dosen reviewer terlebih dahulu.');
-      return;
-    }
-
-    if (mutationInFlight.current || !detail || String(detail.id) !== String(pengajuanId)) return;
-    mutationInFlight.current = true;
-    setSubmittingAssign(true);
-    setError('');
-
-    try {
-      await assignApplicationReviewers(pengajuanId, [Number(selectedDosenId)], { stage });
-      toast.success('Dosen Reviewer berhasil ditugaskan.');
-      setSelectedDosenId('');
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      void candidateQuery.refetch({ cancelRefetch: false });
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      const message = kaprodiReviewerKpErrorMessage(err, 'Gagal menugaskan reviewer.');
-      setError(message);
-      toast.error(message);
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingAssign(false);
-    }
-  };
-
-  // Handler Submit Pergantian Reviewer
-  const handleReplaceReviewer = async (e) => {
-    e.preventDefault();
-    if (candidatesUnavailable) return;
-    if (!replacementDosenId) {
-      toast.warning('Pilih dosen pengganti terlebih dahulu.');
-      return;
-    }
-    if (!replaceReason.trim()) {
-      toast.warning('Alasan pergantian reviewer wajib diisi.');
-      return;
-    }
-
-    if (mutationInFlight.current || !detail || String(detail.id) !== String(pengajuanId)) return;
-    mutationInFlight.current = true;
-    setSubmittingReplace(true);
-    setError('');
-
-    try {
-      await replaceApplicationReviewer(replaceState.penugasanId, {
-        dosen_id_baru: Number(replacementDosenId),
-        alasan: replaceReason.trim(),
-      }, { stage });
-      toast.success('Reviewer berhasil diganti.');
-      setReplaceState({ open: false, penugasanId: null, currentDosenName: '', currentDosenId: null });
-      setReplacementDosenId('');
-      setReplaceReason('');
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      void candidateQuery.refetch({ cancelRefetch: false });
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      const message = kaprodiReviewerKpErrorMessage(err, 'Gagal mengganti reviewer.');
-      setError(message);
-      toast.error(message);
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingReplace(false);
-    }
-  };
-
-  // Handler Submit Penonaktifan Reviewer
-  const handleDeactivateReviewer = async (e) => {
-    e.preventDefault();
-    if (!deactivateReason.trim()) {
-      toast.warning('Alasan penonaktifan reviewer wajib diisi.');
-      return;
-    }
-
-    if (mutationInFlight.current || !detail || String(detail.id) !== String(pengajuanId)) return;
-    mutationInFlight.current = true;
-    setSubmittingDeactivate(true);
-    setError('');
-
-    try {
-      await deactivateApplicationReviewer(deactivateState.penugasanId, deactivateReason.trim(), { stage });
-      toast.success('Penugasan reviewer dinonaktifkan.');
-      setDeactivateState({ open: false, penugasanId: null, currentDosenName: '' });
-      setDeactivateReason('');
-      if (currentContext.current === pengajuanId) await loadDetailAndCandidates();
-      void candidateQuery.refetch({ cancelRefetch: false });
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      const message = kaprodiReviewerKpErrorMessage(err, 'Gagal menonaktifkan reviewer.');
-      setError(message);
-      toast.error(message);
-    } finally {
-      mutationInFlight.current = false;
-      setSubmittingDeactivate(false);
-    }
-  };
-
   const mahasiswaNama = visibleDetail?.mahasiswa?.nama_lengkap || 'Memuat...';
   const mahasiswaNim = visibleDetail?.mahasiswa?.nim || '-';
   const periode = visibleDetail?.periode_akademik
     ? `${visibleDetail.periode_akademik.tahun_ajaran} (${visibleDetail.periode_akademik.semester})`
     : '';
-
-  // Opsi Dropdown Kandidat untuk Penugasan Baru
-  const candidateOptions = candidates.map((c) => ({
-    value: String(c.id),
-    label: `${c.nama_lengkap} (Beban aktif: ${c.jumlah_penugasan_reviewer_aktif ?? 0})${
-      c.sudah_ditugaskan ? ' — Sudah Ditugaskan' : ''
-    }`,
-    disabled: Boolean(c.sudah_ditugaskan),
-  }));
-
-  // Opsi Dropdown Dosen Pengganti (tidak boleh sama dengan dosen yang sedang diganti)
-  const replacementOptions = candidates
-    .filter((c) => c.id !== replaceState.currentDosenId)
-    .map((c) => ({
-      value: String(c.id),
-      label: `${c.nama_lengkap} (Beban aktif: ${c.jumlah_penugasan_reviewer_aktif ?? 0})${
-        c.sudah_ditugaskan ? ' — Sudah Ditugaskan' : ''
-      }`,
-      disabled: Boolean(c.sudah_ditugaskan),
-    }));
 
   return (
     <div
@@ -630,181 +473,12 @@ export default function AssignReviewerModal({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
-                              {!isLocked ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setReplaceState({
-                                        open: true,
-                                        penugasanId: assignment.id,
-                                        currentDosenName: dosen?.nama_lengkap || 'Reviewer',
-                                        currentDosenId: dosen?.id,
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-900/10 px-2 py-1 text-xs font-medium text-secondary hover:text-ink hover:bg-slate-50 transition-colors cursor-pointer"
-                                    title="Ganti reviewer dengan dosen lain"
-                                  >
-                                    <IconEdit className="size-3" />
-                                    <span>Ganti</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDeactivateState({
-                                        open: true,
-                                        penugasanId: assignment.id,
-                                        currentDosenName: dosen?.nama_lengkap || 'Reviewer',
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-100/60 px-2 py-1 text-xs font-medium text-rose-700 transition-colors cursor-pointer"
-                                    title="Nonaktifkan penugasan reviewer"
-                                  >
-                                    <IconTrash className="size-3" />
-                                    <span>Nonaktifkan</span>
-                                  </button>
-                                </>
-                              ) : (
-                                <span className="text-[10px] text-muted italic">Terkunci (Pembimbing aktif)</span>
-                              )}
-                            </div>
                           </div>
                         );
                       })}
                     </div>
                   )}
                 </div>
-
-                {/* Sub-form Pergantian Reviewer (Inline Drawer) */}
-                {replaceState.open && (
-                  <form
-                    onSubmit={handleReplaceReviewer}
-                    className="rounded-[18px] border-2 border-brand/30 bg-blue-50/40 p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between border-b border-brand/20 pb-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-brand">
-                        <IconEdit className="size-3.5" />
-                        <span>Ganti Reviewer: {replaceState.currentDosenName}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReplaceState({ open: false, penugasanId: null, currentDosenName: '', currentDosenId: null })
-                        }
-                        className="text-muted hover:text-ink cursor-pointer"
-                      >
-                        <IconClose className="size-3.5" />
-                      </button>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-secondary mb-1">
-                        Pilih Dosen Reviewer Pengganti
-                      </label>
-                      <CustomSelect
-                        value={replacementDosenId}
-                        options={replacementOptions}
-                        onChange={setReplacementDosenId}
-                        placeholder="Pilih dosen pengganti..."
-                        searchable={true}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-secondary mb-1">
-                        Alasan Pergantian <span className="text-danger">*</span>
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={replaceReason}
-                        onChange={(e) => setReplaceReason(e.target.value)}
-                        placeholder="Contoh: Dosen reviewer berhalangan atau sedang cuti akademik…"
-                        className="w-full rounded-xl border border-slate-900/[0.12] bg-white p-2.5 text-xs text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReplaceState({ open: false, penugasanId: null, currentDosenName: '', currentDosenId: null })
-                        }
-                        disabled={submittingReplace || candidatesUnavailable}
-                        className="rounded-lg border border-slate-900/10 bg-white px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-slate-50 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={submittingReplace || candidatesUnavailable}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand hover:bg-brand-hover text-white px-3 py-1.5 text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                      >
-                        {submittingReplace && <IconSpinner className="size-3 animate-spin text-white" />}
-                        <span>Simpan Penggantian</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {/* Sub-form Penonaktifan Reviewer */}
-                {deactivateState.open && (
-                  <form
-                    onSubmit={handleDeactivateReviewer}
-                    className="rounded-[18px] border-2 border-rose-300 bg-rose-50/40 p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between border-b border-rose-200 pb-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-danger">
-                        <IconTrash className="size-3.5" />
-                        <span>Nonaktifkan Reviewer: {deactivateState.currentDosenName}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeactivateState({ open: false, penugasanId: null, currentDosenName: '' })
-                        }
-                        className="text-muted hover:text-ink cursor-pointer"
-                      >
-                        <IconClose className="size-3.5" />
-                      </button>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-secondary mb-1">
-                        Alasan Penonaktifan <span className="text-danger">*</span>
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={deactivateReason}
-                        onChange={(e) => setDeactivateReason(e.target.value)}
-                        placeholder="Contoh: Terjadi perubahan topik atau pembatalan penugasan oleh Kaprodi…"
-                        className="w-full rounded-xl border border-slate-900/[0.12] bg-white p-2.5 text-xs text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeactivateState({ open: false, penugasanId: null, currentDosenName: '' })
-                        }
-                        disabled={submittingDeactivate}
-                        className="rounded-lg border border-slate-900/10 bg-white px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-slate-50 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={submittingDeactivate}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                      >
-                        {submittingDeactivate && <IconSpinner className="size-3 animate-spin text-white" />}
-                        <span>Nonaktifkan Reviewer</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
 
                 {/* 2. Form Tambah / Tetapkan Reviewer Baru atau Notice Terkunci */}
                 {isLocked ? (
@@ -820,52 +494,22 @@ export default function AssignReviewerModal({
                     </p>
                   </div>
                 ) : (
-                  <form
-                    onSubmit={handleAssignReviewer}
-                    className="rounded-[18px] border border-slate-900/[0.08] bg-white p-4 space-y-3.5 shadow-none"
-                  >
-                    <div className="border-b border-slate-900/[0.06] pb-2">
-                      <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
-                        {activeAssignments.length === 0
-                          ? 'Tetapkan Reviewer Baru'
-                          : 'Tambah Dosen Reviewer Lain'}
-                      </span>
-                      <p className="text-[11px] text-muted mt-0.5">
-                        Pilih dari daftar dosen aktif Program Studi. Beban aktif menunjukkan jumlah proposal yang sedang ditelaah.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-secondary mb-1">
-                        Kandidat Dosen Reviewer
-                      </label>
-                      <CustomSelect
-                        value={selectedDosenId}
-                        options={candidateOptions}
-                        onChange={setSelectedDosenId}
-                        placeholder="Pilih dosen reviewer..."
-                        searchable={true}
-                      />
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                      <span className="text-[11px] text-muted leading-relaxed">
-                        *Satu pengajuan dapat memiliki lebih dari satu reviewer aktif.
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={!selectedDosenId || submittingAssign || candidatesUnavailable}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 self-end sm:self-auto"
-                      >
-                        {submittingAssign ? (
-                          <IconSpinner className="size-3.5 animate-spin text-white shrink-0" />
-                        ) : (
-                          <IconDocumentSearch className="size-3.5 shrink-0" />
-                        )}
-                        <span>Tugaskan Reviewer</span>
-                      </button>
-                    </div>
-                  </form>
+                  <ReviewerDraftEditor
+                    key={visibleDetail.id}
+                    detail={visibleDetail}
+                    candidates={candidates}
+                    unavailable={candidatesUnavailable}
+                    stage={stage}
+                    onBusyChange={(busy) => {
+                      mutationInFlight.current = busy;
+                      setMutating(busy);
+                    }}
+                    onSaved={(draf_reviewer) => {
+                      const updated = { ...visibleDetail, draf_reviewer };
+                      setDetail(updated);
+                      onDraftSaved(updated);
+                    }}
+                  />
                 )}
 
                 {/* 3. Riwayat Penugasan (Histori Nonaktif) */}

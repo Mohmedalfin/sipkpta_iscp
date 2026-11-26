@@ -1,3 +1,4 @@
+import { requireSupervisorDisposition, supervisorDispositionOpen } from './konfigurasi-akademik.service.js';
 import {
   PENUGASAN_PEMBIMBING_KP, assertNoSupervisorGuidance, requireSupervisorCandidate,
   resolveFinalisasiKpProdi, supervisorCandidateWhere,
@@ -42,12 +43,16 @@ async function createSupervisor(tx, { id, dosenId, source, fromId = null, actorU
   } });
   // Make a waiting transaction under Serializable re-read assignment and readiness.
   await tx.pengajuan.update({ where: { id }, data: { updated_at: now } });
+  await tx.drafPenugasanDosen.deleteMany({ where: { pengajuan_id: id, jenis_penugasan: JENIS } });
   return assignment.id;
 }
 
 async function inheritIfReady(tx, row, actorUserId) {
   if (row.status_finalisasi !== 'SIAP_DIWARISKAN') {
     return { result: row.pembimbing ? 'already_assigned' : 'not_inherited', ...presentIscpFinalization(row) };
+  }
+  if (!(await supervisorDispositionOpen(tx, 'ISCP', row.periode_akademik_id))) {
+    return { result: 'not_inherited', reason_code: 'SUPERVISOR_DISPOSITION_CLOSED', ...presentIscpFinalization(row) };
   }
   await createSupervisor(tx, { id: row.id, dosenId: row.dosen_warisan_id, source: WARISAN,
     fromId: row.asal_penugasan_kp_id, actorUserId });
@@ -58,6 +63,11 @@ async function inheritIfReady(tx, row, actorUserId) {
 export async function reconcileIscpSupervisor(tx, id, actorUserId) {
   const row = await readIscpFinalization(tx, id);
   assertSubmitted(row);
+  if (row.status_finalisasi === 'SIAP_DIWARISKAN' && await tx.drafPenugasanDosen.findFirst({
+    where: { pengajuan_id: id, jenis_penugasan: JENIS }, select: { id: true },
+  })) {
+    return { result: 'not_inherited', reason_code: 'SUPERVISOR_DRAFT_PENDING', ...presentIscpFinalization(row) };
+  }
   return inheritIfReady(tx, row, actorUserId);
 }
 
@@ -72,48 +82,71 @@ function withLockedApplication(db, actorUserId, id, action) {
 }
 
 export function retryIscpInheritance(db, actorUserId, id) {
-  return withLockedApplication(db, actorUserId, id, (tx, row) => inheritIfReady(tx, row, actorUserId));
+  return withLockedApplication(db, actorUserId, id, async (tx, row) => {
+    if (row.status_finalisasi === 'SIAP_DIWARISKAN') await requireSupervisorDisposition(tx, 'ISCP', row.periode_akademik_id);
+    return inheritIfReady(tx, row, actorUserId);
+  });
 }
 
 export function assignIscpSupervisorManually(db, actorUserId, id, input) {
-  return withLockedApplication(db, actorUserId, id, async (tx, row, prodi) => {
-    if (input.proposalId !== row.proposal_terkini_id || input.topicId !== row.versi_topik_id) {
-      conflict('STALE_PROPOSAL', 'Versi proposal atau topik berubah.');
-    }
-    if (row.pembimbing?.sumber_penugasan === KAPRODI && !row.pembimbing.asal_penugasan_id &&
-        row.pembimbing.dosen_id === input.dosenId) {
-      return { result: 'already_assigned', ...presentIscpFinalization(row) };
-    }
-    if (row.pembimbing) conflict('SUPERVISOR_ALREADY_ASSIGNED', 'Pembimbing ISCP sudah aktif. Gunakan penggantian.');
-    if (!row.is_ready) conflict('APPLICATION_NOT_READY', 'Pengajuan ISCP belum siap.', { reasons: row.reasons });
-    if (row.status_finalisasi !== 'PERLU_PENETAPAN_MANUAL') {
-      conflict('INHERITANCE_AVAILABLE', 'Pembimbing KP memenuhi syarat untuk diwariskan.');
-    }
-    await requireSupervisorCandidate(tx, input.dosenId, prodi);
-    await createSupervisor(tx, { id, dosenId: input.dosenId, source: KAPRODI, actorUserId, reason: input.reason });
-    return { result: 'created', ...presentIscpFinalization(await readIscpFinalization(tx, id, prodi)) };
-  });
+  return withLockedApplication(db, actorUserId, id, (tx, row, prodi) =>
+    assignIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input));
+}
+
+export async function assignIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input) {
+  const id = row.id;
+  if (input.proposalId !== row.proposal_terkini_id || input.topicId !== row.versi_topik_id) {
+    conflict('STALE_PROPOSAL', 'Versi proposal atau topik berubah.');
+  }
+  if (row.pembimbing?.sumber_penugasan === KAPRODI && !row.pembimbing.asal_penugasan_id &&
+      row.pembimbing.dosen_id === input.dosenId) {
+    return { result: 'already_assigned', ...presentIscpFinalization(row) };
+  }
+  if (row.pembimbing) conflict('SUPERVISOR_ALREADY_ASSIGNED', 'Pembimbing ISCP sudah aktif. Gunakan penggantian.');
+  if (!row.is_ready) conflict('APPLICATION_NOT_READY', 'Pengajuan ISCP belum siap.', { reasons: row.reasons });
+  if (row.status_finalisasi !== 'PERLU_PENETAPAN_MANUAL') {
+    conflict('INHERITANCE_AVAILABLE', 'Pembimbing KP memenuhi syarat untuk diwariskan.');
+  }
+  await requireSupervisorDisposition(tx, 'ISCP', row.periode_akademik_id);
+  await requireSupervisorCandidate(tx, input.dosenId, prodi);
+  await createSupervisor(tx, { id, dosenId: input.dosenId, source: KAPRODI, actorUserId, reason: input.reason });
+  return { result: 'created', ...presentIscpFinalization(await readIscpFinalization(tx, id, prodi)) };
 }
 
 export function replaceIscpSupervisor(db, actorUserId, id, input) {
-  return withLockedApplication(db, actorUserId, id, async (tx, row, prodi) => {
-    const before = row.pembimbing;
-    if (!before) conflict('SUPERVISOR_NOT_ASSIGNED', 'Pembimbing aktif tidak ditemukan.');
-    if (before.penugasan_id !== input.expectedAssignmentId) {
-      conflict('STALE_ASSIGNMENT', 'Penugasan Pembimbing telah berubah.');
-    }
-    if (before.dosen_id === input.dosenId) conflict('SAME_SUPERVISOR', 'Pembimbing pengganti harus berbeda.');
-    await assertNoSupervisorGuidance(tx, id);
-    if (!row.is_ready) conflict('APPLICATION_NOT_READY', 'Pengajuan ISCP tidak dapat diubah.', { reasons: row.reasons });
-    await requireSupervisorCandidate(tx, input.dosenId, prodi);
-    const now = new Date();
-    await tx.penugasanDosen.update({ where: { id: before.penugasan_id }, data: {
-      status_penugasan: NONAKTIF, berakhir_at: now, alasan_perubahan: input.reason,
-    } });
-    await createSupervisor(tx, { id, dosenId: input.dosenId, source: KAPRODI, fromId: before.penugasan_id,
-      actorUserId, reason: input.reason, now });
-    return { result: 'replaced', ...presentIscpFinalization(await readIscpFinalization(tx, id, prodi)) };
-  });
+  return withLockedApplication(db, actorUserId, id, (tx, row, prodi) =>
+    replaceIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input));
+}
+
+export async function replaceIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input) {
+  const id = row.id;
+  const before = row.pembimbing;
+  if (!before) conflict('SUPERVISOR_NOT_ASSIGNED', 'Pembimbing aktif tidak ditemukan.');
+  if (before.penugasan_id !== input.expectedAssignmentId) {
+    conflict('STALE_ASSIGNMENT', 'Penugasan Pembimbing telah berubah.');
+  }
+  if (before.dosen_id === input.dosenId) conflict('SAME_SUPERVISOR', 'Pembimbing pengganti harus berbeda.');
+  await assertNoSupervisorGuidance(tx, id);
+  if (!row.is_ready) conflict('APPLICATION_NOT_READY', 'Pengajuan ISCP tidak dapat diubah.', { reasons: row.reasons });
+  await requireSupervisorDisposition(tx, 'ISCP', row.periode_akademik_id);
+  await requireSupervisorCandidate(tx, input.dosenId, prodi);
+  const now = new Date();
+  await tx.penugasanDosen.update({ where: { id: before.penugasan_id }, data: {
+    status_penugasan: NONAKTIF, berakhir_at: now, alasan_perubahan: input.reason,
+  } });
+  await createSupervisor(tx, { id, dosenId: input.dosenId, source: KAPRODI, fromId: before.penugasan_id,
+    actorUserId, reason: input.reason, now });
+  return { result: 'replaced', ...presentIscpFinalization(await readIscpFinalization(tx, id, prodi)) };
+}
+
+export async function publishIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input) {
+  assertSubmitted(row);
+  if (row.pembimbing) return replaceIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input);
+  if (row.status_finalisasi === 'SIAP_DIWARISKAN' && row.dosen_warisan_id === input.dosenId) {
+    await requireSupervisorDisposition(tx, 'ISCP', row.periode_akademik_id);
+    return inheritIfReady(tx, row, actorUserId);
+  }
+  return assignIscpSupervisorInTransaction(tx, row, prodi, actorUserId, input);
 }
 
 export async function listIscpSupervisorCandidates(db, actorUserId, id, { q, page, limit }) {

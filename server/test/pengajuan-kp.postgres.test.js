@@ -188,8 +188,8 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
         ORDER BY migration_name
       `;
-      assert.equal(migrations.length, 6);
-      assert.equal(migrations.at(-1).migration_name, '20261106000000_kurikulum_master');
+      assert.equal(migrations.length, 7);
+      assert.equal(migrations.at(-1).migration_name, '20261126000000_kuota_bimbingan_dan_draf_penugasan');
 
       const [studentRole, adminRole, kaprodiRole, reviewerRole, pembimbingRole, prodi] = await Promise.all([
         ensureRole(prisma, 'MAHASISWA'),
@@ -318,6 +318,18 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         ids.createdSchedule = schedule.id;
       }
       assert.equal(schedule.is_aktif, true);
+      ids.createdProcessSchedules = [];
+      for (const jenis_proses of ['REVIEW_PROPOSAL', 'DISPOSISI_PEMBIMBING']) {
+        const criteria = { periode_akademik_id: period.id, tahap_akademik_id: stage.id, jenis_proses };
+        if (!await prisma.jadwalProses.findFirst({ where: criteria })) {
+          const now = Date.now();
+          const created = await prisma.jadwalProses.create({ data: {
+            ...criteria, tanggal_buka: new Date(now - 3600000), tanggal_tutup: new Date(now + 3600000),
+            dibuat_oleh_user_id: adminUser.id,
+          } });
+          ids.createdProcessSchedules.push(created.id);
+        }
+      }
 
       for (const [index, [code, name, max, required]] of KP_DOCUMENTS.entries()) {
         let type = await prisma.jenisDokumen.findUnique({ where: { kode_jenis: code } });
@@ -1257,6 +1269,19 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       const centralDetail = await kaprodiRead(supervisorWorkspace + '/' + applicationA + '?tahap=KP');
       assert.equal(centralDetail.body.data.item.status_finalisasi, readyA.body.data.status_finalisasi);
       assert.deepEqual(centralDetail.body.data.item.alasan, readyA.body.data.alasan);
+      const draftPath = supervisorWorkspace + '/' + applicationA + '/draf?tahap=KP';
+      const supervisorDraft = await kaprodiRequest(base, kaprodiToken, draftPath, { method: 'PUT', body: {
+        dosen_id: lecturer.id, snapshot: centralDetail.body.data.item.draf_pembimbing.snapshot,
+      } });
+      assert.equal(supervisorDraft.status, 200, JSON.stringify(supervisorDraft.body));
+      assert.equal(supervisorDraft.body.data.siap_ditetapkan, true);
+      const readyDrafts = await kaprodiRead(supervisorWorkspace + '?tahap=KP&draf_siap=1&periode=' + period.id);
+      assert.ok(readyDrafts.body.data.items.some((row) => row.id === applicationA));
+      const cancelledDraft = await kaprodiRequest(base, kaprodiToken, draftPath, { method: 'PUT', body: {
+        dosen_id: null, snapshot: supervisorDraft.body.data.snapshot,
+      } });
+      assert.equal(cancelledDraft.status, 200, JSON.stringify(cancelledDraft.body));
+      assert.equal(cancelledDraft.body.data.pilihan, null);
 
       const readyReview = await kaprodiRead(reviewerWorkspace + '/' + applicationA + '?tahap=KP');
       assert.equal(readyReview.body.data.item.reviewer[0].hasil_versi_terkini, 'LAYAK');
@@ -1527,6 +1552,7 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
                 in: supervisorAssignments.map((row) => BigInt(row.id)),
               },
             } });
+            await prisma.drafPenugasanDosen.deleteMany({ where: { pengajuan_id: { in: applicationIds } } });
             await prisma.penugasanDosen.deleteMany({ where: {
               asal_penugasan_id: { not: null }, pengajuan_id: { in: applicationIds },
             } });
@@ -1573,6 +1599,9 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
           await prisma.persyaratanPengajuan.deleteMany({ where: { id: { in: ids.createdRequirements } } });
         }
         if (ids.createdSchedule) await prisma.jadwalProses.delete({ where: { id: ids.createdSchedule } });
+        if (ids.createdProcessSchedules?.length) {
+          await prisma.jadwalProses.deleteMany({ where: { id: { in: ids.createdProcessSchedules } } });
+        }
         if (ids.theme) await prisma.temaPenelitian.deleteMany({ where: { id: ids.theme } });
         if (ids.dosen) await prisma.dosen.deleteMany({ where: { id: ids.dosen } });
         if (ids.extraDosen.length) await prisma.dosen.deleteMany({ where: {

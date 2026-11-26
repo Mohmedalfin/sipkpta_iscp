@@ -108,6 +108,9 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       await db.jadwalProses.createMany({ data: [iscp, kp].map((stage) => ({ periode_akademik_id: id,
         tahap_akademik_id: stage, jenis_proses: 'PENGAJUAN_REGULER', tanggal_buka: new Date(now - 7200000),
         tanggal_tutup: new Date(now + (stage === iscp && closed ? -3600000 : 3600000)), dibuat_oleh_user_id: admin.id })) });
+      await db.jadwalProses.create({ data: { periode_akademik_id: id, tahap_akademik_id: iscp,
+        jenis_proses: 'DISPOSISI_PEMBIMBING', tanggal_buka: new Date(now - 3600000),
+        tanggal_tutup: new Date(now + 3600000), dibuat_oleh_user_id: admin.id } });
       return id;
     }
     const current = await makePeriod('I', 'GANJIL');
@@ -398,6 +401,39 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.deepEqual(pdfResult.body, bytes);
       expect(await ws('/' + id + '/dokumen/' + sourceLink.id + '/file'), 404);
 
+      const reviewSchedulePath = '/jadwal/' + current;
+      const currentTasks = ['GET', undefined, '&periode=' + current];
+      const reviewPath = '/pengajuan/' + id;
+      expect(await ws(reviewSchedulePath, reviewer, 'PUT', scheduleInput(-1, 1)), 403);
+      expect(await ws(reviewSchedulePath, kaprodi, 'PUT', scheduleInput(1, -1)), 400, 'VALIDATION_ERROR');
+      expect(await rv(reviewPath), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await ws(reviewSchedulePath, kaprodi, 'PUT', scheduleInput(1, 2)), 200);
+      const future = expect(await rv('/pengajuan', reviewer, ...currentTasks), 200);
+      assert.equal(future.jadwal_review.status_jadwal, 'BELUM_DIBUKA');
+      assert.deepEqual(future.items, []);
+      expect(await ws(reviewSchedulePath, kaprodi, 'PUT', scheduleInput(-2, -1)), 200);
+      expect(await rv(reviewPath + '/proposal/file'), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await rv(reviewPath + '/riwayat'), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await rv(reviewPath + '/review', reviewer, 'POST', {
+        ...reviewInput(proposal.id, draft.versi_topik.id), hasil_review: 'LAYAK',
+      }), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await rv('/review/bulk-layak', secondReviewer, 'POST', { konfirmasi: true, items: [
+        { pengajuan_id: id, ...reviewInput(proposal.id, draft.versi_topik.id) },
+      ] }), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await rv('/proposal/download-bulk', reviewer, 'POST', { scope: 'ALL_ASSIGNED' }), 409, 'REVIEW_SCHEDULE_CLOSED');
+      const inactive = expect(await ws(reviewSchedulePath, kaprodi, 'PUT', {
+        ...scheduleInput(-1, 1), is_aktif: false,
+      }), 200);
+      assert.equal(inactive.status_jadwal, 'NONAKTIF');
+      expect(await rv(reviewPath), 409, 'REVIEW_SCHEDULE_CLOSED');
+      expect(await req('/api/admin-prodi/konfigurasi/jadwal-proses/' + inactive.id, admin), 404);
+      for (const period of new Set([current, continued.periode_akademik_id])) {
+        const saved = expect(await ws('/jadwal/' + period, kaprodi, 'PUT', scheduleInput(-1, 1)), 200);
+        assert.equal(saved.status_jadwal, 'DIBUKA');
+      }
+      const configured = expect(await ws('/jadwal'), 200);
+      assert.equal(configured.find((period) => period.id === current).jadwal.status_jadwal, 'DIBUKA');
+
       const list = expect(await rv('/pengajuan', secondReviewer, 'GET', undefined, '&limit=1'), 200);
       assert.equal(list.pagination.total, 2);
       assert.equal(list.jumlah_eligible_bulk, 2);
@@ -590,8 +626,15 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.ok(history.riwayat_status.some((event) => event.status_sesudah === 'TIDAK_ACC' && event.catatan === 'Syarat tidak terpenuhi.'));
     });
 
+    function scheduleInput(from, to) {
+      const now = Date.now();
+      return { tanggal_buka: new Date(now + from * 3600000).toISOString(),
+        tanggal_tutup: new Date(now + to * 3600000).toISOString(), is_aktif: true };
+    }
+
     async function preparedIscp(year, path = 'LANJUT') {
       const period = await makePeriod(year, 'GANJIL');
+      expect(await ws('/jadwal/' + period, kaprodi, 'PUT', scheduleInput(-1, 1)), 200);
       expect(await req(RULES, admin, 'POST', rule(period, path)), 201);
       const payload = path === 'LANJUT' ? { periode_akademik_id: period, pilihan_topik: path }
         : { ...form, periode_akademik_id: period };
@@ -615,6 +658,155 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       return { id: application.id, period, url, review, approve,
         input: assignmentInput(document.id, application.versi_topik.id) };
     }
+
+    await t.test('Kaprodi mengatur kuota pembimbing per cakupan dengan validasi dan audit', async () => {
+      const root = '/api/kaprodi/manajemen-pembimbing/kuota';
+      const path = root + '/' + current;
+      const lecturer = completionMentor.profileId;
+      const put = (batas_kuota, cakupan = 'KP', actor = kaprodi, dosenId = lecturer) =>
+        req(path + '/' + dosenId, actor, 'PUT', { batas_kuota, cakupan });
+      const periods = expect(await req(root, kaprodi), 200);
+      assert.ok(periods.some((row) => row.id === current));
+      expect(await req(root, admin), 403);
+      expect(await req(path + '?cakupan=SALAHTAHAP', kaprodi), 400, 'VALIDATION_ERROR');
+      expect(await put(5, 'KP', reviewer), 403);
+      expect(await put(-1), 400, 'VALIDATION_ERROR');
+      expect(await put(5, 'KP', kaprodi, reviewer.profileId), 422, 'INVALID_SUPERVISOR');
+      const query = path + '?cakupan=KP&q=' + tag;
+      const before = expect(await req(query, kaprodi), 200).items.find((row) => row.id === lecturer);
+      assert.equal(before.kuota, null);
+      assert.equal(expect(await put(5), 200).batas_kuota, 5);
+      assert.equal(expect(await put(0), 200).batas_kuota, 0);
+      assert.equal(expect(await put(0), 200).batas_kuota, 0);
+      expect(await put(2, 'GABUNGAN'), 409, 'QUOTA_SCOPE_CONFLICT');
+      const after = expect(await req(query, kaprodi), 200).items.find((row) => row.id === lecturer);
+      assert.equal(after.kuota.batas_kuota, 0);
+      const [merged, conflicting] = await Promise.all([
+        put(4, 'GABUNGAN', kaprodi, previousMentor.profileId),
+        put(2, 'ISCP', kaprodi, previousMentor.profileId),
+      ]);
+      assert.deepEqual([merged.status, conflicting.status].sort(), [200, 409]);
+      assert.equal(await db.kuotaBimbingan.count({ where: {
+        periode_akademik_id: current, dosen_id: previousMentor.profileId,
+      } }), 1);
+      assert.equal(await db.auditLog.count({ where: { aktor_user_id: kaprodi.id, aksi: 'KUOTA_BIMBINGAN_SIMPAN' } }), 3);
+    });
+
+    await t.test('draf reviewer tersimpan lintas permintaan dan penetapan satuan maupun massal atomik', async () => {
+      const first = await preparedIscp('Y');
+      const second = await preparedIscp('Z');
+      const detail = async (target) => expect(await ws('/' + target.id), 200).item;
+      const save = (target, snapshot, dosenIds, actor = kaprodi) => ws('/' + target.id + '/draf', actor, 'PUT',
+        { snapshot, dosen_ids: dosenIds });
+      const finalize = (items, alasan = null, actor = kaprodi) => ws('/tetapkan', actor, 'POST', { items, alasan });
+
+      await db.pengajuan.update({ where: { id: first.id }, data: { usulan_pembimbing_id: replacementReviewer.profileId } });
+      const firstDetail = await detail(first);
+      assert.equal(firstDetail.reviewer_rekomendasi.id, replacementReviewer.profileId);
+      const firstSnapshot = firstDetail.draf_reviewer.snapshot;
+      const secondSnapshot = (await detail(second)).draf_reviewer.snapshot;
+      const replacement = [replacementReviewer.profileId];
+      const additional = [reviewer.profileId, secondReviewer.profileId];
+      expect(await save(first, firstSnapshot, replacement, reviewer), 403);
+      expect(await save(first, firstSnapshot, [...replacement, ...replacement]), 400);
+      expect(await save(first, firstSnapshot, [completionMentor.profileId]), 422, 'INVALID_REVIEWER');
+      const draftA = expect(await save(first, firstSnapshot, replacement), 200);
+      const draftB = expect(await save(second, secondSnapshot, additional), 200);
+      expect(await save(first, firstSnapshot, replacement), 409, 'STALE_REVIEWER_DRAFT');
+      expect(await rv('/pengajuan/' + first.id, replacementReviewer), 403, 'ASSIGNMENT_REQUIRED');
+      assert.equal((await detail(first)).draf_reviewer.snapshot, draftA.snapshot);
+      assert.deepEqual((await detail(first)).draf_reviewer.aktif.map((row) => row.dosen_id), [reviewer.profileId]);
+      const ready = expect(await ws('', kaprodi, 'GET', undefined, '&draf_siap=1&limit=1'), 200);
+      assert.equal(ready.pagination.total, 2);
+      assert.equal(ready.items.length, 1);
+      const byPeriod = expect(await ws('', kaprodi, 'GET', undefined, '&draf_siap=1&periode=' + second.period), 200);
+      assert.deepEqual(byPeriod.items.map((row) => row.id), [second.id]);
+
+      const itemA = { id: first.id, snapshot: draftA.snapshot };
+      const staleItemB = { id: second.id, snapshot: draftB.snapshot };
+      expect(await finalize([itemA], null, reviewer), 403);
+      expect(await finalize([itemA]), 400, 'REPLACEMENT_REASON_REQUIRED');
+      const freshDraftB = expect(await save(second, draftB.snapshot, additional), 200);
+      expect(await finalize([itemA, staleItemB], 'Perubahan distribusi reviewer'), 409, 'STALE_REVIEWER_DRAFT');
+      assert.equal((await detail(first)).draf_reviewer.snapshot, draftA.snapshot);
+      assert.equal((await detail(first)).draf_reviewer.aktif[0].dosen_id, reviewer.profileId);
+
+      const result = expect(await finalize([itemA, { id: second.id, snapshot: freshDraftB.snapshot }],
+        'Perubahan distribusi reviewer'), 200);
+      assert.deepEqual(result.pengajuan_ids, [first.id, second.id]);
+      const official = await detail(first);
+      assert.equal(official.draf_reviewer.pilihan.length, 0);
+      assert.equal(official.draf_reviewer.aktif[0].dosen_id, replacementReviewer.profileId);
+      assert.equal(official.penugasan_dosen.find((row) => row.status_penugasan === 'AKTIF').asal_penugasan_id,
+        draftA.aktif[0].id);
+      expect(await rv('/pengajuan/' + first.id, replacementReviewer), 200);
+      const secondOfficial = await detail(second);
+      assert.deepEqual(secondOfficial.draf_reviewer.aktif.map((row) => row.dosen_id), additional);
+      const pending = expect(await save(second, secondOfficial.draf_reviewer.snapshot, [secondReviewer.profileId]), 200);
+      const single = expect(await finalize([{ id: second.id, snapshot: pending.snapshot }], 'Penyesuaian reviewer'), 200);
+      assert.equal(single.total, 1);
+      assert.deepEqual((await detail(second)).draf_reviewer.aktif.map((row) => row.dosen_id), [secondReviewer.profileId]);
+    });
+
+    await t.test('disposisi menunggu jadwal, menampilkan pengumuman, dan menetapkan draf secara atomik', async () => {
+      const first = await preparedIscp('D');
+      const second = await preparedIscp('E');
+      const noticePath = '/api/konfigurasi/akademik/jadwal-disposisi-pembimbing';
+      const schedulePath = (period) => SUPERVISORS + '/jadwal/' + period + '?tahap=ISCP';
+      const schedule = (target, from, to) =>
+        req(schedulePath(target.period), kaprodi, 'PUT', scheduleInput(from, to));
+      const read = async (target) => expect(await su(target.id), 200).item;
+      const save = (target, dosenId, snapshot, actor = kaprodi) =>
+        req(SUPERVISORS + '/' + target.id + '/draf?tahap=ISCP', actor, 'PUT',
+          { dosen_id: dosenId, snapshot });
+      const finalize = (items, alasan = null) =>
+        req(SUPERVISORS + '/tetapkan?tahap=ISCP', kaprodi, 'POST', { items, alasan });
+      const drafts = [];
+      expect(await req(schedulePath(first.period), reviewer, 'PUT', scheduleInput(-1, 1)), 403);
+
+      for (const target of [first, second]) {
+        assert.equal(expect(await schedule(target, 1, 2), 200).status_jadwal, 'BELUM_DIBUKA');
+        expect(await target.review(), 200);
+        expect(await target.approve(), 200);
+        assert.deepEqual(await activeMentors(target.id), []);
+        const row = await read(target);
+        assert.equal(row.status_finalisasi, 'SIAP_DIWARISKAN');
+        const inheritedId = row.pembimbing_warisan.id;
+        expect(await save(target, inheritedId, row.draf_pembimbing.snapshot, reviewer), 403);
+        const draft = expect(await save(target, inheritedId, row.draf_pembimbing.snapshot), 200);
+        assert.equal(draft.siap_ditetapkan, false);
+        drafts.push({ id: target.id, snapshot: draft.snapshot });
+      }
+
+      const notice = (rows) => rows.find((row) => row.tahap === 'ISCP' && row.periode.id === first.period);
+      assert.equal(notice(expect(await req(noticePath, owner), 200)).status_jadwal, 'BELUM_DIBUKA');
+      assert.equal(notice(expect(await req(noticePath, completionMentor), 200)).status_jadwal, 'BELUM_DIBUKA');
+      expect(await finalize(drafts), 409, 'SUPERVISOR_DISPOSITION_CLOSED');
+      expect(await su(first.id, '/wariskan-ulang', kaprodi, {}), 409, 'SUPERVISOR_DISPOSITION_CLOSED');
+
+      expect(await schedule(first, -2, -1), 200);
+      expect(await finalize([drafts[0]]), 409, 'SUPERVISOR_DISPOSITION_CLOSED');
+      for (const target of [first, second]) expect(await schedule(target, -1, 1), 200);
+      assert.equal(notice(expect(await req(noticePath, owner), 200)).status_jadwal, 'DIBUKA');
+      assert.equal((await read(first)).draf_pembimbing.siap_ditetapkan, true);
+      const ready = expect(await su('', '', kaprodi, undefined, '&draf_siap=1&periode=' + first.period), 200);
+      assert.deepEqual(ready.items.map((row) => row.id), [first.id]);
+      assert.equal(ready.items[0].draf_pembimbing.siap_ditetapkan, true);
+
+      expect(await finalize([drafts[0], { ...drafts[1], snapshot: '0'.repeat(64) }]), 409, 'STALE_SUPERVISOR_DRAFT');
+      assert.deepEqual(await activeMentors(first.id), []);
+      assert.equal((await read(first)).draf_pembimbing.snapshot, drafts[0].snapshot);
+      assert.equal(expect(await finalize(drafts), 200).total, 2);
+      const official = await read(first);
+      assert.equal(official.pembimbing.sumber_penugasan, 'WARISAN');
+      assert.equal(official.draf_pembimbing.pilihan, null);
+      const replacement = expect(await save(first, previousMentor.profileId, official.draf_pembimbing.snapshot), 200);
+      expect(await finalize([{ id: first.id, snapshot: replacement.snapshot }]), 400, 'REPLACEMENT_REASON_REQUIRED');
+      assert.equal(expect(await finalize([{ id: first.id, snapshot: replacement.snapshot }], 'Penyesuaian pembimbing'), 200).total, 1);
+      const assigned = (await activeMentors(first.id))[0];
+      assert.equal(assigned.dosen_id, previousMentor.profileId);
+      assert.equal(assigned.asal_penugasan_id, official.pembimbing.penugasan_id);
+    });
 
     await t.test('ACC Admin terakhir mewariskan Pembimbing LANJUT secara atomik dengan audit', async () => {
       const target = await preparedIscp('K');
@@ -841,6 +1033,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         const appScope = { pengajuan: ownerScope };
         await db.riwayatReview.deleteMany({ where: { review_proposal: { penugasan_dosen: appScope } } });
         await db.reviewProposal.deleteMany({ where: { penugasan_dosen: appScope } });
+        await db.drafPenugasanDosen.deleteMany({ where: appScope });
         await db.penugasanDosen.deleteMany({ where: appScope });
         await db.riwayatStatusPengajuan.deleteMany({ where: appScope });
         await db.dokumenPengajuan.deleteMany({ where: { pengajuan: { ...ownerScope, tahap_akademik: { kode_tahap: 'ISCP' } } } });
@@ -857,6 +1050,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         await db.dokumen.deleteMany({ where: { diunggah_oleh_user_id: { in: users } } });
         await db.auditLog.deleteMany({ where: { aktor_user_id: { in: users } } });
         const periodScope = { periode_akademik_id: { in: periods } };
+        await db.kuotaBimbingan.deleteMany({ where: periodScope });
         await db.persyaratanPengajuan.deleteMany({ where: periodScope });
         await db.aturanPenyelesaianTahap.deleteMany({ where: periodScope });
         await db.jadwalProses.deleteMany({ where: periodScope });

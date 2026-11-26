@@ -11,6 +11,10 @@ import {
 export function createReviewProposalKpRoutes({ prisma }) {
   const router = Router();
   router.use(authenticate(prisma), authorizeRoles('REVIEWER'));
+  router.use((_request, response, next) => {
+    response.set('Cache-Control', 'private, no-store');
+    next();
+  });
   router.get('/pengajuan', listReviewerKpTasksController(prisma));
   router.get('/pengajuan/:id', getReviewerKpTaskController(prisma));
   router.get('/pengajuan/:id/proposal/file', downloadReviewerKpProposalController(prisma));

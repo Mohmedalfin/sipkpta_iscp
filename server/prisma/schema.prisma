@@ -47,6 +47,8 @@ model User {
   dokumen_diunggah                    Dokumen[]                 @relation("DokumenPengunggah")
   dokumen_pengajuan_diperiksa         DokumenPengajuan[]        @relation("DokumenPengajuanPemeriksa")
   penugasan_ditetapkan                PenugasanDosen[]          @relation("PenugasanPenetap")
+  draf_penugasan_diubah               DrafPenugasanDosen[]
+  kuota_bimbingan_diubah              KuotaBimbingan[]
   riwayat_review_dilakukan            RiwayatReview[]           @relation("RiwayatReviewReviewer")
   bimbingan_diperiksa                 Bimbingan[]               @relation("BimbinganPemeriksa")
   riwayat_bimbingan_dilakukan         RiwayatBimbingan[]        @relation("RiwayatBimbinganPelaku")
@@ -153,6 +155,8 @@ model Dosen {
   program_studi      ProgramStudi     @relation(fields: [program_studi_id], references: [id], onDelete: Restrict)
   pengajuan_diusulkan Pengajuan[]     @relation("PengajuanUsulanPembimbing")
   penugasan_dosen    PenugasanDosen[]
+  draf_penugasan_dosen DrafPenugasanDosen[]
+  kuota_bimbingan     KuotaBimbingan[]
 
   @@index([program_studi_id])
   @@map("dosen")
@@ -333,6 +337,7 @@ model PeriodeAkademik {
   pengajuan                 Pengajuan[]
   persyaratan_pengajuan     PersyaratanPengajuan[]
   aturan_penyelesaian_tahap AturanPenyelesaianTahap[]
+  kuota_bimbingan           KuotaBimbingan[]
 
   @@unique([tahun_ajaran, semester])
   @@map("periode_akademik")
@@ -352,6 +357,7 @@ model TahapAkademik {
   pengajuan                 Pengajuan[]
   persyaratan_pengajuan     PersyaratanPengajuan[]
   aturan_penyelesaian_tahap AturanPenyelesaianTahap[]
+  kuota_bimbingan           KuotaBimbingan[]
 
   @@map("tahap_akademik")
 }
@@ -360,6 +366,7 @@ model JadwalProses {
   id                   Int      @id @default(autoincrement())
   periode_akademik_id  Int
   tahap_akademik_id    Int
+  /// REVIEW_PROPOSAL dan DISPOSISI_PEMBIMBING memakai rentang terpisah.
   jenis_proses         String   @db.VarChar(40)
   tanggal_buka         DateTime @db.Timestamptz(6)
   tanggal_tutup        DateTime @db.Timestamptz(6)
@@ -377,6 +384,29 @@ model JadwalProses {
   @@index([tahap_akademik_id])
   @@index([dibuat_oleh_user_id])
   @@map("jadwal_proses")
+}
+
+model KuotaBimbingan {
+  id                   Int      @id @default(autoincrement())
+  dosen_id             Int
+  periode_akademik_id  Int
+  /// Kosong jika kuota berlaku gabungan untuk semua tahap pada periode tersebut.
+  tahap_akademik_id    Int?
+  /// Batas penerimaan mahasiswa. Nilai 0 berarti penerimaan ditutup.
+  batas_kuota          Int
+  diubah_oleh_user_id  Int
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime @updatedAt @db.Timestamptz(6)
+
+  dosen           Dosen           @relation(fields: [dosen_id], references: [id], onDelete: Restrict)
+  periode_akademik PeriodeAkademik @relation(fields: [periode_akademik_id], references: [id], onDelete: Restrict)
+  tahap_akademik   TahapAkademik?   @relation(fields: [tahap_akademik_id], references: [id], onDelete: Restrict)
+  pengubah         User            @relation(fields: [diubah_oleh_user_id], references: [id], onDelete: Restrict)
+
+  @@unique([periode_akademik_id, dosen_id, tahap_akademik_id], map: "uq_kuota_bimbingan_per_tahap")
+  @@unique([periode_akademik_id, dosen_id], where: { tahap_akademik_id: null }, map: "uq_kuota_bimbingan_gabungan")
+  @@index([dosen_id])
+  @@map("kuota_bimbingan")
 }
 
 model Pengajuan {
@@ -431,6 +461,7 @@ model Pengajuan {
   riwayat_status            RiwayatStatusPengajuan[]
   dokumen_pengajuan         DokumenPengajuan[]
   penugasan_dosen           PenugasanDosen[]
+  draf_penugasan_dosen      DrafPenugasanDosen[]
   bimbingan                 Bimbingan[]
   perubahan_judul           PerubahanJudul[]
   penyelesaian_tahap        PenyelesaianTahap?
@@ -660,6 +691,29 @@ model PenugasanDosen {
   @@index([asal_penugasan_id])
   @@index([ditetapkan_oleh_user_id])
   @@map("penugasan_dosen")
+}
+
+/// Pilihan Kaprodi yang masih disusun sebelum menjadi penugasan resmi.
+model DrafPenugasanDosen {
+  id                   Int      @id @default(autoincrement())
+  pengajuan_id         Int
+  dosen_id             Int
+  /// REVIEWER atau PEMBIMBING.
+  jenis_penugasan      String   @db.VarChar(20)
+  /// Urutan pilihan dosen dalam jenis penugasan.
+  urutan               Int      @db.SmallInt
+  diubah_oleh_user_id  Int
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime @updatedAt @db.Timestamptz(6)
+
+  pengajuan Pengajuan @relation(fields: [pengajuan_id], references: [id], onDelete: Restrict)
+  dosen     Dosen     @relation(fields: [dosen_id], references: [id], onDelete: Restrict)
+  pengubah  User      @relation(fields: [diubah_oleh_user_id], references: [id], onDelete: Restrict)
+
+  @@unique([pengajuan_id, jenis_penugasan, urutan], map: "uq_draf_penugasan_urutan")
+  @@unique([pengajuan_id, jenis_penugasan, dosen_id], map: "uq_draf_penugasan_dosen")
+  @@unique([pengajuan_id], where: { jenis_penugasan: "PEMBIMBING" }, map: "uq_draf_pembimbing")
+  @@map("draf_penugasan_dosen")
 }
 
 model ReviewProposal {

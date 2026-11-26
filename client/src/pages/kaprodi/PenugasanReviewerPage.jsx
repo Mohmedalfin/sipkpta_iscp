@@ -1,17 +1,21 @@
 import useKpQueue from '../../hooks/useKpQueue.js';
+import useAssignmentDraftSelection from '../../hooks/useAssignmentDraftSelection.js';
+import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentDrafts.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import ProcessSchedulePanel from '../../components/kaprodi/ProcessSchedulePanel.jsx';
 import {
   AssignReviewerModal,
-  BulkAssignReviewerModal,
   ReviewerSummaryCards,
   ReviewerTable,
   ReviewerToolbar,
 } from '../../components/kaprodi/penugasan-reviewer/index.js';
 import {
-  canAssignReviewer,
+  fetchReviewSchedules, saveReviewSchedule,
   kaprodiReviewerKpErrorMessage,
+  canPublishReviewerDraft, fetchKaprodiKpApplications, publishReviewerDrafts,
 } from '../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
@@ -24,6 +28,8 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
   const stage = propStage || (searchParams.get('tahap') === 'ISCP' ? 'ISCP' : 'KP');
+  const scheduleKey = ['kaprodi-review-schedules', stage];
+  const schedule = useQuery({ queryKey: scheduleKey, queryFn: ({ signal }) => fetchReviewSchedules(stage, signal) });
   const toast = useToast();
 
   const [pagination, setPagination] = useState({
@@ -39,22 +45,14 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   const [sort, setSort] = useState('baru');
   const [activeQuickFilter, setActiveQuickFilter] = useState('ALL');
 
-  // Multi-select for bulk assignment
-  const [selectedIds, setSelectedIds] = useState([]);
-
   // Modal Kerja Penugasan Individual (Tahap 2)
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedPengajuanId, setSelectedPengajuanId] = useState(null);
 
-  // Modal Penugasan Massal (Tahap 3)
-  const [bulkModalOpen, setBulkModalOpen] = useState(false);
-
   // Reset state saat tahap berganti
   useEffect(() => {
-    setSelectedIds([]);
     setSelectedPengajuanId(null);
     setAssignModalOpen(false);
-    setBulkModalOpen(false);
     setActiveQuickFilter('ALL');
     setStatusPenugasan('');
     setStatusPengajuan('');
@@ -77,20 +75,25 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   /**
    * Mengambil data antrean pengajuan dari backend
    */
-  const queue = useKpQueue('kaprodi', {
-    page: pagination.page,
-    limit: pagination.limit,
+  const filters = {
     q: activeSearch,
     status_penugasan_reviewer: statusPenugasan,
     status_pengajuan: statusPengajuan,
     sort,
     tahap: stage,
     ...context,
-  });
+  };
+  const queue = useKpQueue('kaprodi', { ...filters, page: pagination.page, limit: pagination.limit });
   const loadData = queue.reload;
   const loading = queue.isPending || queue.isPlaceholderData;
   const error = queue.error ? kaprodiReviewerKpErrorMessage(queue.error) : '';
   const items = queue.data?.items ?? [];
+  const selection = useAssignmentDraftSelection(filters, items, loadData, {
+    isReady: canPublishReviewerDraft, fetchRows: fetchKaprodiKpApplications, publishRows: publishReviewerDrafts,
+    errorMessage: kaprodiReviewerKpErrorMessage, label: 'Reviewer',
+    needsReason: ({ draf_reviewer }) => draf_reviewer.aktif.some((active) =>
+      !draf_reviewer.pilihan.some((draft) => draft.dosen_id === active.dosen_id)),
+  });
   const summary = queue.summary?.summary;
   const counts = {
     belumAda: summary?.BELUM_DITUGASKAN ?? 0,
@@ -109,6 +112,15 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   const handlePageChange = (newPage) => {
     setPagination((prev) => ({ ...prev, page: newPage }));
   };
+
+  function changePeriod(periodId) {
+    const params = new URLSearchParams(searchParams);
+    params.delete('pengajuan_id');
+    if (periodId) params.set('periode', periodId);
+    else params.delete('periode');
+    setPagination((previous) => ({ ...previous, page: 1 }));
+    setSearchParams(params, { replace: true });
+  }
 
   // Handler Filter Cepat dari Summary Cards
   const handleSelectQuickFilter = (cardId) => {
@@ -140,29 +152,8 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
     setStatusPengajuan('');
     setSort('baru');
     setActiveQuickFilter('ALL');
-    setSelectedIds([]);
+    selection.clear();
     setPagination((prev) => ({ ...prev, page: 1 }));
-  };
-
-  // Handler Checkbox Baris
-  const handleToggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  // Handler Checkbox Select All Halaman Aktif
-  const handleToggleSelectAll = () => {
-    const currentPageIds = items.filter(canAssignReviewer).map((item) => item.id);
-    const allSelected =
-      currentPageIds.length > 0 &&
-      currentPageIds.every((id) => selectedIds.includes(id));
-
-    if (allSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !currentPageIds.includes(id)));
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...currentPageIds])));
-    }
   };
 
   // Handler Buka Modal Penugasan Individual
@@ -198,20 +189,6 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
     }
   };
 
-  // Handler Tombol Aksi Penugasan Massal
-  const handleOpenBulkAssign = () => {
-    if (!selectedIds.length) {
-      toast.warning('Pilih minimal satu pengajuan mahasiswa pada tabel terlebih dahulu.');
-      return;
-    }
-    setBulkModalOpen(true);
-  };
-
-  const handleBulkSuccess = () => {
-    setSelectedIds([]);
-    loadData();
-  };
-
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
       {/* 1. Header Halaman */}
@@ -228,6 +205,9 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
             : 'Tetapkan dosen penelaah proposal Kerja Praktik untuk memvalidasi kelayakan akademik mahasiswa Program Studi.'}
         </p>
       </div>
+
+      <ProcessSchedulePanel key={stage} stage={stage} query={schedule} queryKey={scheduleKey}
+        title="Atur jadwal review proposal" processLabel="review" saveSchedule={saveReviewSchedule} />
 
       {/* Alert Error jika ada */}
       <ErrorBanner
@@ -270,8 +250,13 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         onRefresh={loadData}
         onReset={handleResetFilters}
         loading={loading}
-        selectedCount={selectedIds.length}
-        onOpenBulkAssign={handleOpenBulkAssign}
+        selectedCount={selection.selectedIds.length}
+        periods={schedule.data ?? []}
+        period={context.periode ? String(context.periode) : ''}
+        onPeriodChange={changePeriod}
+        onOpenPublish={selection.confirm}
+        onSelectReady={selection.selectAllReady}
+        selectingReady={selection.selectingReady}
       />
 
       {/* 3. Data Table */}
@@ -282,9 +267,9 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         onRetry={loadData}
         pagination={queue.data?.pagination ?? pagination}
         onPageChange={handlePageChange}
-        selectedIds={selectedIds}
-        onToggleSelect={handleToggleSelect}
-        onToggleSelectAll={handleToggleSelectAll}
+        selectedIds={selection.selectedIds}
+        onToggleSelect={selection.toggle}
+        onToggleSelectAll={selection.togglePage}
         onOpenAssign={handleOpenAssign}
         onResetFilter={handleResetFilters}
         hasActiveFilter={Boolean(
@@ -298,7 +283,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         open={assignModalOpen}
         onClose={handleCloseAssignModal}
         pengajuanId={selectedPengajuanId}
-        onSuccess={loadData}
+        onDraftSaved={selection.draftSaved}
         queueIndex={queueIndex}
         queueTotal={queueTotal}
         onPrevStudent={handlePrevStudent}
@@ -306,15 +291,9 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         stage={stage}
       />
 
-      {/* 5. Modal Penugasan Reviewer Massal (Tahap 3) */}
-      <BulkAssignReviewerModal
-        open={bulkModalOpen}
-        onClose={() => setBulkModalOpen(false)}
-        selectedIds={selectedIds}
-        items={items}
-        onSuccess={handleBulkSuccess}
-        stage={stage}
-      />
+      <ConfirmAssignmentDrafts selection={selection} stage={stage} label="Reviewer"
+        currentNames={(row) => row.draf_reviewer.aktif.map(({ dosen }) => dosen.nama_lengkap).join(', ')}
+        draftNames={(row) => row.draf_reviewer.pilihan.map(({ dosen }) => dosen.nama_lengkap).join(', ')} />
     </div>
   );
 }

@@ -58,6 +58,7 @@ export default function SupervisorManagementCard({
   submittingReplace = false,
   onReplace,
   canReplace = true,
+  readOnly = false,
   stage = 'KP',
 }) {
   const [showReplaceForm, setShowReplaceForm] = useState(false);
@@ -161,7 +162,7 @@ export default function SupervisorManagementCard({
       )}
 
       {/* Catatan jika Penggantian Tidak Tersedia */}
-      {!canReplace && !isStarted && (
+      {!readOnly && !canReplace && !isStarted && (
         <div className="flex items-start gap-2 rounded-xl border border-slate-900/[0.06] bg-slate-50 p-3 text-xs text-secondary">
           <IconInformationCircle className="size-4 text-brand shrink-0 mt-0.5" />
           <p className="text-[11px] leading-relaxed">

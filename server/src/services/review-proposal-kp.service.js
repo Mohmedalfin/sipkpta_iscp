@@ -10,6 +10,7 @@ import { reconcileIscpSupervisor } from './finalisasi-iscp.service.js';
 import { lockKpApplication } from './kp-application-lock.service.js';
 import { ensureReviewerPrivateStorage, reviewerApplicationScope, reviewProposalIds } from './reviewer-stage.service.js';
 import { getBucketName, getSupabaseClient, isSupabaseStorageConfigured } from './storage.service.js';
+import { findReviewSchedules, scheduleStatus } from './konfigurasi-akademik.service.js';
 
 export class ReviewKpError extends Error {
   constructor(status, code, message, details) {
@@ -29,6 +30,25 @@ const MAX_ZIP_BYTES = 100 * 1024 * 1024;
 const context = reviewerApplicationScope('KP');
 const activeReviewer = { jenis_penugasan: PENUGASAN_REVIEWER_KP.JENIS,
   status_penugasan: PENUGASAN_REVIEWER_KP.AKTIF };
+
+async function reviewWindows(db, stage, periodId) {
+  const now = new Date();
+  const schedules = (await findReviewSchedules(db, stage, periodId)).map((row) => ({
+    periode_akademik_id: row.periode_akademik_id,
+    tanggal_buka: row.tanggal_buka,
+    tanggal_tutup: row.tanggal_tutup,
+    status_jadwal: scheduleStatus(row, now),
+  }));
+  const open = schedules.filter(({ status_jadwal }) => status_jadwal === 'DIBUKA');
+  return {
+    periodIds: open.map(({ periode_akademik_id }) => periode_akademik_id),
+    jadwal: open[0] ?? schedules.findLast((row) => row.status_jadwal === 'BELUM_DIBUKA') ?? schedules[0] ?? null,
+  };
+}
+
+function reviewWindowClosed() {
+  return new ReviewKpError(409, 'REVIEW_SCHEDULE_CLOSED', 'Jadwal review proposal belum dibuka atau sudah ditutup.');
+}
 
 async function reviewerProfile(prisma, userId) {
   const dosen = await prisma.dosen.findFirst({ where: { user_id: userId,
@@ -52,9 +72,13 @@ async function reviewerAssignment(prisma, userId, applicationId, stage = 'KP') {
   const row = await prisma.penugasanDosen.findFirst({ where: {
     pengajuan_id: applicationId, dosen_id: dosen.id, ...activeReviewer,
     pengajuan: { ...reviewerApplicationScope(stage), mahasiswa: { program_studi_id: dosen.program_studi_id },
-      ...(stage === 'ISCP' ? { status_pengajuan: { not: 'DRAFT' }, diajukan_at: { not: null } } : {}) },
-  }, select: { id: true, pengajuan_id: true, dosen_id: true } });
+      status_pengajuan: { not: 'DRAFT' },
+      ...(stage === 'ISCP' ? { diajukan_at: { not: null } } : {}) },
+  }, select: { id: true, pengajuan_id: true, dosen_id: true,
+    pengajuan: { select: { periode_akademik_id: true } } } });
   if (!row) throw new ReviewKpError(403, 'ASSIGNMENT_REQUIRED', 'Penugasan Reviewer aktif diperlukan.');
+  const { periodIds } = await reviewWindows(prisma, stage, row.pengajuan.periode_akademik_id);
+  if (!periodIds.length) throw reviewWindowClosed();
   return row;
 }
 
@@ -159,12 +183,13 @@ function taskSummary(row, proposal, review, stage) {
 export async function listReviewerKpTasks(prisma, userId, query) {
   const stage = query.tahap ?? 'KP';
   const dosen = await reviewerProfile(prisma, userId);
-  const assignments = await prisma.penugasanDosen.findMany({ where: {
+  const { periodIds, jadwal } = await reviewWindows(prisma, stage, query.periode);
+  const assignments = periodIds.length ? await prisma.penugasanDosen.findMany({ where: {
     dosen_id: dosen.id, ...activeReviewer,
     pengajuan: { ...reviewerApplicationScope(stage), mahasiswa: { program_studi_id: dosen.program_studi_id },
       status_pengajuan: { not: 'DRAFT' },
       ...(stage === 'ISCP' ? { diajukan_at: { not: null } } : {}),
-      ...(query.periode ? { periode_akademik_id: query.periode } : {}) },
+      periode_akademik_id: { in: periodIds } },
   }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], select: {
     id: true, pengajuan_id: true, pengajuan: { select: {
       id: true, status_pengajuan: true, diajukan_at: true, versi_topik_id: true,
@@ -175,7 +200,7 @@ export async function listReviewerKpTasks(prisma, userId, query) {
       periode_akademik: { select: { id: true, tahun_ajaran: true, semester: true } },
       versi_topik: { select: { judul_penelitian: true } },
     } },
-  } });
+  } }) : [];
   const applicationIds = [...new Set(assignments.map((row) => row.pengajuan_id))];
   const proposalIds = stage === 'ISCP' ? await reviewProposalIds(prisma, applicationIds, stage) : null;
   const proposals = applicationIds.length ? await prisma.dokumenPengajuan.findMany({ where: {
@@ -212,7 +237,7 @@ export async function listReviewerKpTasks(prisma, userId, query) {
     item.mahasiswa.nama_lengkap, item.judul].some((value) =>
     value?.toLowerCase().includes(query.q.toLowerCase()))) &&
     (!query.status_review || item.review_saya === query.status_review));
-  return { items: filtered.slice((query.page - 1) * query.limit, query.page * query.limit),
+  return { jadwal_review: jadwal, items: filtered.slice((query.page - 1) * query.limit, query.page * query.limit),
     ...(stage === 'ISCP' ? { summary: tasks.reduce((out, item) => {
       out[item.review_saya] += 1;
       return out;
@@ -507,10 +532,13 @@ export async function reviseOwnKpProposal(prisma, userId, id, expectedProposalId
 
 export async function prepareReviewerKpZip(prisma, userId, scope, selectedIds, stage = 'KP') {
   const dosen = await reviewerProfile(prisma, userId);
+  const { periodIds } = await reviewWindows(prisma, stage);
+  if (!periodIds.length) throw reviewWindowClosed();
   const ids = scope === 'ALL_ASSIGNED'
     ? (await prisma.penugasanDosen.findMany({ where: { dosen_id: dosen.id,
       ...activeReviewer, pengajuan: { ...reviewerApplicationScope(stage),
-        ...(stage === 'ISCP' ? { status_pengajuan: { not: 'DRAFT' }, diajukan_at: { not: null } } : {}),
+        periode_akademik_id: { in: periodIds }, status_pengajuan: { not: 'DRAFT' },
+        ...(stage === 'ISCP' ? { diajukan_at: { not: null } } : {}),
         mahasiswa: { program_studi_id: dosen.program_studi_id } } },
     select: { pengajuan_id: true }, orderBy: { pengajuan_id: 'asc' },
     take: MAX_ZIP_FILES + 1 })).map((row) => row.pengajuan_id)

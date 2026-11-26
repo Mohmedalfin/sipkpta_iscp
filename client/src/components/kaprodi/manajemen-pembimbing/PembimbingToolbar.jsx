@@ -3,9 +3,9 @@ import {
   IconClose,
   IconSearch,
   IconSpinner,
-  IconUsers,
 } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
+import AssignmentDraftActions from '../AssignmentDraftActions.jsx';
 
 const STATUS_FINALISASI_OPTIONS_KP = [
   { value: '', label: 'Semua Status Finalisasi' },
@@ -41,7 +41,7 @@ const SORT_OPTIONS = [
  * @param {Function} props.onReset - Handler reset seluruh filter
  * @param {boolean} [props.loading] - State pemuatan data
  * @param {number} [props.selectedCount=0] - Jumlah baris terpilih
- * @param {Function} [props.onOpenBulkAssign] - Handler klik tombol aksi massal
+ * @param {Function} [props.onOpenPublish] - Handler konfirmasi penetapan
  * @param {'KP'|'ISCP'} [props.stage='KP'] - Tahap akademik aktif
  */
 export default function PembimbingToolbar({
@@ -56,14 +56,19 @@ export default function PembimbingToolbar({
   onReset,
   loading = false,
   selectedCount = 0,
-  onOpenBulkAssign,
+  onOpenPublish,
+  onSelectReady,
+  selectingReady,
+  periods = [],
+  period = '',
+  onPeriodChange,
   stage = 'KP',
 }) {
   const isIscp = stage === 'ISCP';
   const statusOptions = isIscp ? STATUS_FINALISASI_OPTIONS_ISCP : STATUS_FINALISASI_OPTIONS_KP;
 
   const hasActiveFilter = Boolean(
-    search.trim() || statusFinalisasi || sort !== 'baru'
+    search.trim() || statusFinalisasi || sort !== 'baru' || period
   );
 
   return (
@@ -102,16 +107,8 @@ export default function PembimbingToolbar({
 
         {/* Kolom Kanan: Aksi Massal, Reset Filter & Refresh */}
         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 min-h-[36px]">
-          {!isIscp && selectedCount > 0 && onOpenBulkAssign && (
-            <button
-              type="button"
-              onClick={onOpenBulkAssign}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white px-3 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-            >
-              <IconUsers className="size-3.5" />
-              <span>Tetapkan Massal ({selectedCount})</span>
-            </button>
-          )}
+          <AssignmentDraftActions label="Pembimbing" selectedCount={selectedCount} selectingReady={selectingReady}
+            loading={loading} onSelectReady={onSelectReady} onOpenPublish={onOpenPublish} />
 
           {hasActiveFilter && (
             <button
@@ -141,6 +138,13 @@ export default function PembimbingToolbar({
           />
         </div>
 
+        <div className="w-full sm:w-48">
+          <label htmlFor="supervisor-period-filter" className="sr-only">Periode akademik</label>
+          <CustomSelect id="supervisor-period-filter" value={period} onChange={onPeriodChange}
+            options={[{ value: '', label: 'Semua periode' }, ...periods.map((row) => ({
+              value: String(row.id), label: row.tahun_ajaran + ' · ' + row.semester,
+            }))]} placeholder="Semua periode" />
+        </div>
         <div className="w-full sm:w-48">
           <CustomSelect
             value={sort}

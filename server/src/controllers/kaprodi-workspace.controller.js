@@ -3,6 +3,11 @@ import {
   listKaprodiWorkspace, readKaprodiWorkspace,
 } from '../services/kaprodi-workspace.service.js';
 import { ISCP_FINALIZATION_STATUSES } from '../services/finalisasi-iscp-readiness.service.js';
+import { publishSupervisorDrafts, saveSupervisorDraft } from '../services/disposisi-pembimbing.service.js';
+import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
+import {
+  KUOTA_SCOPES, QUOTA_PAGE_SIZE, listQuotaPeriods, listSupervisorQuotas, saveSupervisorQuota,
+} from '../services/kuota-bimbingan.service.js';
 import {
   assignIscpSupervisorManually, listIscpSupervisorCandidates, replaceIscpSupervisor, retryIscpInheritance,
 } from '../services/finalisasi-iscp.service.js';
@@ -16,7 +21,7 @@ function id(value) {
 
 function listInput(input, workspace) {
   const reviewer = workspace === 'reviewer';
-  const allowed = ['tahap', 'periode', 'q', 'page', 'limit', 'sort', 'pengajuan_id', 'status', 'dosen_id',
+  const allowed = ['tahap', 'periode', 'q', 'page', 'limit', 'sort', 'pengajuan_id', 'status', 'dosen_id', 'draf_siap',
     ...(reviewer ? ['status_pengajuan'] : ['status_finalisasi', 'pembimbing_id'])];
   if (Object.keys(input).some((key) => !allowed.includes(key)) || !WORKSPACE_STAGES.includes(input.tahap)) return null;
   const page = input.page === undefined ? 1 : id(input.page);
@@ -31,8 +36,10 @@ function listInput(input, workspace) {
       typeof q !== 'string' || q.trim().length > 100 ||
       !['baru', 'lama', 'nama_asc'].includes(sort) ||
       status !== undefined && !statuses.includes(status) ||
+      input.draf_siap !== undefined && input.draf_siap !== '1' ||
       input.status_pengajuan !== undefined && !['DIAJUKAN', 'ACC', 'TIDAK_ACC'].includes(input.status_pengajuan)) return null;
-  const query = { tahap: input.tahap, page, limit, sort, q: q.trim(), status, status_pengajuan: input.status_pengajuan };
+  const query = { tahap: input.tahap, page, limit, sort, q: q.trim(), status, status_pengajuan: input.status_pengajuan,
+    draf_siap: input.draf_siap === '1' };
   if (input.dosen_id !== undefined && input.pembimbing_id !== undefined) return null;
   for (const key of ['periode', 'pengajuan_id', 'dosen_id', 'pembimbing_id']) {
     if (input[key] === undefined) continue;
@@ -87,11 +94,60 @@ function objectWithKeys(body, keys) {
 
 const integerId = (value) => Number.isInteger(value) ? id(String(value)) : null;
 
+export const quotaPeriods = handler(({ query }) => Object.keys(query).length === 0, listQuotaPeriods);
+
+export const supervisorQuotas = handler(({ params, query }) => {
+  const periodId = id(params.periodeId);
+  const page = query.page === undefined ? 1 : id(query.page);
+  const scope = query.cakupan;
+  const q = query.q ?? '';
+  if (Object.keys(query).some((key) => !['cakupan', 'page', 'q'].includes(key)) ||
+    !periodId || !page || (page - 1) * QUOTA_PAGE_SIZE > MAX_ID ||
+    !KUOTA_SCOPES.includes(scope) || typeof q !== 'string' || q.trim().length > 100) return null;
+  return { periodId, page, scope, q: q.trim() };
+}, listSupervisorQuotas);
+
+export const supervisorQuotaSave = handler(({ params, body, query }) => {
+  const periodId = id(params.periodeId);
+  const lecturerId = id(params.dosenId);
+  if (Object.keys(query).length || !periodId || !lecturerId ||
+    !objectWithKeys(body, ['cakupan', 'batas_kuota'])) return null;
+  const { cakupan, batas_kuota } = body;
+  if (!KUOTA_SCOPES.includes(cakupan) || !Number.isInteger(batas_kuota) ||
+    batas_kuota < 0 || batas_kuota > MAX_ID) return null;
+  return { periodId, lecturerId, scope: cakupan, limit: batas_kuota };
+}, saveSupervisorQuota);
+
 function supervisorReason(text) {
   if (typeof text !== 'string') return null;
   const note = text.trim();
   return note.length && note.length <= 2000 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(note) ? note : null;
 }
+
+const draftSnapshot = (input) => typeof input === 'string' && /^[a-f0-9]{64}$/.test(input);
+const supervisorStage = (query) => Object.keys(query).length === 1 && REVIEW_STAGES.includes(query.tahap)
+  ? query.tahap : null;
+
+export const supervisorDraftSave = handler(({ params, query, body }) => {
+  const applicationId = id(params.pengajuanId);
+  const stage = supervisorStage(query);
+  if (!applicationId || !stage || !objectWithKeys(body, ['dosen_id', 'snapshot']) ||
+      !draftSnapshot(body.snapshot)) return null;
+  const dosenId = body.dosen_id === null ? null : integerId(body.dosen_id);
+  if (!dosenId && body.dosen_id !== null) return null;
+  return { id: applicationId, stage, dosenId, snapshot: body.snapshot };
+}, saveSupervisorDraft);
+
+export const supervisorDraftPublish = handler(({ query, body }) => {
+  const stage = supervisorStage(query);
+  if (!stage || !objectWithKeys(body, ['items', 'alasan']) || !Array.isArray(body.items) ||
+      !body.items.length || body.items.length > 100) return null;
+  const reason = body.alasan === undefined || body.alasan === null ? null : supervisorReason(body.alasan);
+  if (reason === false || (body.alasan != null && !reason) || body.items.some((item) =>
+    !objectWithKeys(item, ['id', 'snapshot']) || !integerId(item.id) || !draftSnapshot(item.snapshot))) return null;
+  if (new Set(body.items.map((item) => item.id)).size !== body.items.length) return null;
+  return { stage, items: body.items, reason };
+}, publishSupervisorDrafts);
 
 export const iscpSupervisorCandidates = handler((request) => {
   const applicationId = iscpApplication(request, ['page', 'limit', 'q']);

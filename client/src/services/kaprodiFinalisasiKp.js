@@ -1,6 +1,42 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 
+const supervisorWorkspace = '/api/kaprodi/manajemen-pembimbing';
+const quotaPath = supervisorWorkspace + '/kuota';
+const schedulePath = supervisorWorkspace + '/jadwal';
+
+export const canPublishSupervisorDraft = (row) => Boolean(row.draf_pembimbing?.siap_ditetapkan);
+
+export async function fetchDispositionSchedules(stage, signal) {
+  return (await api.get(schedulePath, { params: { tahap: stage }, signal })).data.data;
+}
+
+export async function saveDispositionSchedule(stage, periodId, values) {
+  return (await api.put(schedulePath + '/' + periodId, values, { params: { tahap: stage } })).data.data;
+}
+
+export async function saveSupervisorDraft(stage, id, dosenId, snapshot) {
+  return (await api.put(`${supervisorWorkspace}/${id}/draf`, { dosen_id: dosenId, snapshot },
+    { params: { tahap: stage } })).data.data;
+}
+
+export async function publishSupervisorDrafts(stage, rows, alasan) {
+  const items = rows.map(({ id, draf_pembimbing }) => ({ id, snapshot: draf_pembimbing.snapshot }));
+  return (await api.post(supervisorWorkspace + '/tetapkan', { items, alasan }, { params: { tahap: stage } })).data.data;
+}
+
+export async function fetchQuotaPeriods(signal) {
+  return (await api.get(quotaPath, { signal })).data.data;
+}
+
+export async function fetchSupervisorQuotas(periodId, params, signal) {
+  return (await api.get(quotaPath + '/' + periodId, { params, signal })).data.data;
+}
+
+export async function saveSupervisorQuota(periodId, lecturerId, body) {
+  return (await api.put(`${quotaPath}/${periodId}/${lecturerId}`, body)).data.data;
+}
+
 function positiveId(value) {
   if (!['string', 'number'].includes(typeof value) || !/^[1-9]\d*$/.test(String(value))) return null;
   const number = Number(value);
@@ -150,10 +186,11 @@ export async function fetchKaprodiFinalisasiKpList(params = {}, { signal } = {})
   const cleanParams = buildFinalisasiQueryParams(params);
   const tahap = cleanParams.tahap || params.tahap;
   const url = tahap
-    ? '/api/kaprodi/manajemen-pembimbing'
+    ? supervisorWorkspace
     : '/api/kaprodi/pengajuan-kp/finalisasi';
 
   const query = tahap ? { ...cleanParams, tahap } : cleanParams;
+  if (tahap && params.draf_siap) query.draf_siap = '1';
   if (tahap && Number.isInteger(params.pengajuan_id) && params.pengajuan_id > 0) {
     query.pengajuan_id = params.pengajuan_id;
   }

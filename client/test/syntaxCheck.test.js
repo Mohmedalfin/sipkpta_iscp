@@ -30,7 +30,7 @@ const filesToCheck = [
   'client/src/components/kaprodi/penugasan-reviewer/ReviewerToolbar.jsx',
   'client/src/components/kaprodi/penugasan-reviewer/ReviewerTable.jsx',
   'client/src/components/kaprodi/penugasan-reviewer/AssignReviewerModal.jsx',
-  'client/src/components/kaprodi/penugasan-reviewer/BulkAssignReviewerModal.jsx',
+  'client/src/components/kaprodi/penugasan-reviewer/ReviewerDraftEditor.jsx',
   'client/src/components/kaprodi/penugasan-reviewer/index.js',
   'client/src/pages/reviewer/ReviewKpPage.jsx',
   'client/src/components/reviewer/review-kp/ReviewTaskTable.jsx',

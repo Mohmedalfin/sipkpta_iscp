@@ -2,6 +2,8 @@ import { iscpRequirementAllowed, lockIscpRequirements } from './pengajuan-iscp-r
 import { authorizedProdiId } from './mahasiswa.service.js';
 
 export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', 'PENGAJUAN_PERPANJANGAN']);
+export const REVIEW_PROCESS = 'REVIEW_PROPOSAL';
+export const SUPERVISOR_DISPOSITION = 'DISPOSISI_PEMBIMBING';
 export const STATUS_PERIODE = Object.freeze(['DRAFT', 'AKTIF', 'NONAKTIF']);
 
 export class KonfigurasiError extends Error {
@@ -223,7 +225,7 @@ export async function listSchedules(prisma, query) {
   await scoped(prisma);
   const where = { ...(query.periode ? { periode_akademik_id: query.periode } : {}),
     ...(query.tahap ? { tahap_akademik_id: query.tahap } : {}),
-    ...(query.jenis_proses ? { jenis_proses: query.jenis_proses } : {}) };
+    jenis_proses: query.jenis_proses ?? { in: JENIS_PROSES } };
   const rows = await prisma.jadwalProses.findMany({ where, include: scheduleInclude, orderBy: { tanggal_buka: 'desc' } });
   const filtered = rows.map(presentSchedule).filter((row) => !query.status || row.status_jadwal === query.status);
   return { data: filtered.slice((query.page - 1) * query.limit, query.page * query.limit),
@@ -234,14 +236,14 @@ export async function listSchedules(prisma, query) {
 export async function getSchedule(prisma, id) {
   await scoped(prisma);
   const row = await prisma.jadwalProses.findUnique({ where: { id }, include: scheduleInclude });
-  if (!row) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
+  if (!row || !JENIS_PROSES.includes(row.jenis_proses)) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
   return presentSchedule(row);
 }
 
-async function normalizeSchedule(tx, input) {
+async function normalizeSchedule(tx, input, allowed = JENIS_PROSES) {
   const buka = timestamp(input.tanggal_buka);
   const tutup = timestamp(input.tanggal_tutup);
-  if (!JENIS_PROSES.includes(input.jenis_proses) || !buka || !tutup || buka >= tutup ||
+  if (!allowed.includes(input.jenis_proses) || !buka || !tutup || buka >= tutup ||
       !Number.isSafeInteger(input.periode_akademik_id) || !Number.isSafeInteger(input.tahap_akademik_id) ||
       typeof input.is_aktif !== 'boolean' || input.keterangan != null &&
       (typeof input.keterangan !== 'string' || input.keterangan.length > 2000)) {
@@ -273,7 +275,7 @@ export async function updateSchedule(prisma, id, input) {
   try { const row = await prisma.$transaction(async (tx) => {
     await lockPeriods(tx);
     const current = await tx.jadwalProses.findUnique({ where: { id } });
-    if (!current) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
+    if (!current || !JENIS_PROSES.includes(current.jenis_proses)) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
     const data = await normalizeSchedule(tx, { ...current,
       tanggal_buka: current.tanggal_buka.toISOString(), tanggal_tutup: current.tanggal_tutup.toISOString(), ...input });
     await assertKpRegularUnambiguous(tx, data.periode_akademik_id, data.tahap_akademik_id,
@@ -287,12 +289,83 @@ export async function setScheduleActive(prisma, id, active) {
   const updated = await prisma.$transaction(async (tx) => {
     await lockPeriods(tx);
     const current = await tx.jadwalProses.findUnique({ where: { id } });
-    if (!current) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
+    if (!current || !JENIS_PROSES.includes(current.jenis_proses)) fail(404, 'SCHEDULE_NOT_FOUND', 'Jadwal tidak ditemukan.');
     await assertKpRegularUnambiguous(tx, current.periode_akademik_id, current.tahap_akademik_id,
       current.jenis_proses, active, id);
     return tx.jadwalProses.update({ where: { id }, data: { is_aktif: active } });
   });
   return getSchedule(prisma, updated.id);
+}
+
+export function findReviewSchedules(db, stage, periodId) {
+  return findProcessSchedules(db, REVIEW_PROCESS, stage, periodId);
+}
+
+export async function findProcessSchedules(db, process, stage, periodId) {
+  return db.jadwalProses.findMany({
+    where: { jenis_proses: process, tahap_akademik: { kode_tahap: stage },
+      ...(periodId ? { periode_akademik_id: periodId } : {}) },
+    include: scheduleInclude,
+    orderBy: { tanggal_buka: 'desc' },
+  });
+}
+
+export async function listKaprodiReviewSchedules(db, stage, process = REVIEW_PROCESS) {
+  await scoped(db);
+  const [periods, schedules] = await Promise.all([
+    db.periodeAkademik.findMany({ orderBy: [{ tanggal_mulai: 'desc' }, { id: 'desc' }],
+      select: { id: true, tahun_ajaran: true, semester: true, status_periode: true } }),
+    findProcessSchedules(db, process, stage),
+  ]);
+  const byPeriod = new Map(schedules.map((row) => [row.periode_akademik_id, presentSchedule(row)]));
+  return periods.map((period) => ({ ...period, jadwal: byPeriod.get(period.id) ?? null }));
+}
+
+export async function saveKaprodiReviewSchedule(db, stage, periodId, input, actorId, process = REVIEW_PROCESS) {
+  await scoped(db);
+  return db.$transaction(async (tx) => {
+    await lockPeriods(tx);
+    const tahap = await tx.tahapAkademik.findUnique({ where: { kode_tahap: stage } });
+    if (!tahap?.is_aktif) fail(409, 'STAGE_UNAVAILABLE', 'Tahap akademik belum aktif.');
+    const data = await normalizeSchedule(tx, {
+      ...input, periode_akademik_id: periodId, tahap_akademik_id: tahap.id, jenis_proses: process,
+    }, [process]);
+    const { tanggal_buka, tanggal_tutup, is_aktif } = data;
+    const row = await tx.jadwalProses.upsert({
+      where: { periode_akademik_id_tahap_akademik_id_jenis_proses: {
+        periode_akademik_id: periodId, tahap_akademik_id: tahap.id, jenis_proses: process,
+      } },
+      create: { ...data, dibuat_oleh_user_id: actorId },
+      update: { tanggal_buka, tanggal_tutup, is_aktif },
+      include: scheduleInclude,
+    });
+    return presentSchedule(row);
+  });
+}
+
+export async function supervisorDispositionOpen(db, stage, periodId) {
+  const [schedule] = await findProcessSchedules(db, SUPERVISOR_DISPOSITION, stage, periodId);
+  return scheduleStatus(schedule) === 'DIBUKA';
+}
+
+export async function requireSupervisorDisposition(db, stage, periodId) {
+  if (!(await supervisorDispositionOpen(db, stage, periodId))) {
+    fail(409, 'SUPERVISOR_DISPOSITION_CLOSED', 'Jadwal disposisi pembimbing belum dibuka atau sudah ditutup.');
+  }
+}
+
+export async function publicSupervisorDispositionSchedules(db) {
+  const rows = await db.jadwalProses.findMany({
+    where: { jenis_proses: SUPERVISOR_DISPOSITION, is_aktif: true,
+      periode_akademik: { status_periode: 'AKTIF' }, tahap_akademik: { is_aktif: true } },
+    include: scheduleInclude, orderBy: [{ tanggal_buka: 'asc' }, { id: 'asc' }],
+  });
+  const now = new Date();
+  return rows.filter((row) => row.tanggal_tutup >= now).map((row) => ({
+    tahap: row.tahap_akademik.kode_tahap, periode: row.periode_akademik,
+    tanggal_buka: wibTime(row.tanggal_buka), tanggal_tutup: wibTime(row.tanggal_tutup),
+    status_jadwal: scheduleStatus(row, now),
+  }));
 }
 
 export async function listStages(prisma) {

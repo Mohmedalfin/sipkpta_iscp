@@ -3,9 +3,9 @@ import {
   IconClose,
   IconSearch,
   IconSpinner,
-  IconUsers,
 } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
+import AssignmentDraftActions from '../AssignmentDraftActions.jsx';
 
 const STATUS_PENUGASAN_OPTIONS = [
   { value: '', label: 'Semua Status Penugasan' },
@@ -41,7 +41,7 @@ const SORT_OPTIONS = [
  * @param {Function} props.onReset - Handler reset filter
  * @param {boolean} [props.loading] - State loading
  * @param {number} [props.selectedCount=0] - Jumlah baris terpilih
- * @param {Function} [props.onOpenBulkAssign] - Handler modal penugasan massal
+ * @param {Function} [props.onOpenPublish] - Handler konfirmasi penetapan
  */
 export default function ReviewerToolbar({
   search = '',
@@ -57,10 +57,15 @@ export default function ReviewerToolbar({
   onReset,
   loading = false,
   selectedCount = 0,
-  onOpenBulkAssign,
+  onOpenPublish,
+  onSelectReady,
+  selectingReady,
+  periods = [],
+  period = '',
+  onPeriodChange,
 }) {
   const hasActiveFilter = Boolean(
-    search.trim() || statusPenugasan || statusPengajuan || sort !== 'baru'
+    search.trim() || statusPenugasan || statusPengajuan || sort !== 'baru' || period
   );
 
   return (
@@ -99,16 +104,8 @@ export default function ReviewerToolbar({
 
         {/* Kolom Kanan: Aksi Massal, Reset Filter & Refresh */}
         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 min-h-[36px]">
-          {selectedCount > 0 && onOpenBulkAssign && (
-            <button
-              type="button"
-              onClick={onOpenBulkAssign}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white px-3 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-            >
-              <IconUsers className="size-3.5" />
-              <span>Tugaskan Massal ({selectedCount})</span>
-            </button>
-          )}
+          <AssignmentDraftActions label="Reviewer" selectedCount={selectedCount} selectingReady={selectingReady}
+            loading={loading} onSelectReady={onSelectReady} onOpenPublish={onOpenPublish} />
 
           {hasActiveFilter && (
             <button
@@ -127,7 +124,16 @@ export default function ReviewerToolbar({
       </div>
 
       {/* Baris Filter Dropdown */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1 border-t border-slate-900/[0.05]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3 pt-1 border-t border-slate-900/[0.05]">
+        <div>
+          <label htmlFor="reviewer-workspace-period" className="mb-1 block text-[11px] font-bold text-muted uppercase tracking-wider">
+            Periode akademik
+          </label>
+          <CustomSelect id="reviewer-workspace-period" value={period} onChange={onPeriodChange}
+            options={[{ value: '', label: 'Semua periode' }, ...periods.map((row) => ({
+              value: String(row.id), label: row.tahun_ajaran + ' · ' + row.semester,
+            }))]} placeholder="Semua periode" />
+        </div>
         <div>
           <label className="mb-1 block text-[11px] font-bold text-muted uppercase tracking-wider">
             Status Penugasan Reviewer
