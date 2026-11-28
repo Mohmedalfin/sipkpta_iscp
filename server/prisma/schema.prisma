@@ -49,6 +49,7 @@ model User {
   penugasan_ditetapkan                PenugasanDosen[]          @relation("PenugasanPenetap")
   draf_penugasan_diubah               DrafPenugasanDosen[]
   kuota_bimbingan_diubah              KuotaBimbingan[]
+  kuota_reviewer_diubah               KuotaReviewer[]
   riwayat_review_dilakukan            RiwayatReview[]           @relation("RiwayatReviewReviewer")
   bimbingan_diperiksa                 Bimbingan[]               @relation("BimbinganPemeriksa")
   riwayat_bimbingan_dilakukan         RiwayatBimbingan[]        @relation("RiwayatBimbinganPelaku")
@@ -157,6 +158,7 @@ model Dosen {
   penugasan_dosen    PenugasanDosen[]
   draf_penugasan_dosen DrafPenugasanDosen[]
   kuota_bimbingan     KuotaBimbingan[]
+  kuota_reviewer     KuotaReviewer[]
 
   @@index([program_studi_id])
   @@map("dosen")
@@ -338,6 +340,7 @@ model PeriodeAkademik {
   persyaratan_pengajuan     PersyaratanPengajuan[]
   aturan_penyelesaian_tahap AturanPenyelesaianTahap[]
   kuota_bimbingan           KuotaBimbingan[]
+  kuota_reviewer            KuotaReviewer[]
 
   @@unique([tahun_ajaran, semester])
   @@map("periode_akademik")
@@ -407,6 +410,25 @@ model KuotaBimbingan {
   @@unique([periode_akademik_id, dosen_id], where: { tahap_akademik_id: null }, map: "uq_kuota_bimbingan_gabungan")
   @@index([dosen_id])
   @@map("kuota_bimbingan")
+}
+
+model KuotaReviewer {
+  id                  Int      @id @default(autoincrement())
+  periode_akademik_id Int
+  dosen_id            Int
+  cakupan             String   @default("KP") @db.VarChar(10)
+  batas_kuota         Int
+  diubah_oleh_user_id Int
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @updatedAt @db.Timestamptz(6)
+
+  periode_akademik PeriodeAkademik @relation(fields: [periode_akademik_id], references: [id], onDelete: Restrict)
+  dosen            Dosen           @relation(fields: [dosen_id], references: [id], onDelete: Restrict)
+  pengubah         User            @relation(fields: [diubah_oleh_user_id], references: [id], onDelete: Restrict)
+
+  @@unique([periode_akademik_id, dosen_id, cakupan], map: "uq_kuota_reviewer_cakupan")
+  @@index([dosen_id])
+  @@map("kuota_reviewer_kp")
 }
 
 model Pengajuan {
