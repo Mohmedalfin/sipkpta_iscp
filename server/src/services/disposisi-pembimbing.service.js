@@ -3,14 +3,15 @@ import {
   FinalisasiKpError, assignKpSupervisorInTransaction, getKelayakanPenetapan,
   replaceKpSupervisorInTransaction, requireSupervisorCandidate, resolveFinalisasiKpProdi, scopedKpFinalization,
 } from './finalisasi-kp.service.js';
-import { publishIscpSupervisorInTransaction } from './finalisasi-iscp.service.js';
-import { readIscpFinalization } from './finalisasi-iscp-readiness.service.js';
+import { publishRegularSupervisorInTransaction as publishIscpSupervisorInTransaction } from './finalisasi-dispatch.service.js';
+import { readRegularFinalization as readIscpFinalization } from './finalisasi-dispatch.service.js';
 import {
   SUPERVISOR_DISPOSITION, findProcessSchedules, requireSupervisorDisposition, scheduleStatus,
 } from './konfigurasi-akademik.service.js';
-import { lockKpApplication } from './kp-application-lock.service.js';
-import { serializable } from './pengajuan-kp.service.js';
-import { afterKpChange } from './realtime.service.js';
+import { lockApplication } from './pengajuan-lock.service.js';
+import { serializable, transactionWithRetry } from './pengajuan-kp.service.js';
+import { afterApplicationChange } from './realtime.service.js';
+import { assignmentPeriodOpen } from './semester-quota.service.js';
 
 const kind = 'PEMBIMBING';
 const supervisorSelect = { id: true, dosen_id: true, pengajuan_id: true,
@@ -44,8 +45,12 @@ function stateFor(row, draft) {
 export function presentSupervisorDraft(row, draft, windows) {
   const state = stateFor(row, draft);
   const open = windows.get(row.periode_akademik_id) === 'DIBUKA';
+  const inheritance = row.status_finalisasi === 'SIAP_DIWARISKAN';
+  const periodOpen = !inheritance || assignmentPeriodOpen(row);
   return { ...state, jadwal_disposisi: windows.get(row.periode_akademik_id) ?? 'BELUM_DIKONFIGURASI',
-    siap_ditetapkan: Boolean(draft && open && canDraft(row) &&
+    ...(inheritance && { alasan_warisan_tertunda: !open ? 'SUPERVISOR_DISPOSITION_CLOSED'
+      : !periodOpen ? 'QUOTA_PERIOD_CLOSED' : draft ? 'SUPERVISOR_DRAFT_PENDING' : null }),
+    siap_ditetapkan: Boolean(draft && open && periodOpen && canDraft(row) &&
       (!row.pembimbing || row.pembimbing.dosen_id !== draft.dosen_id)),
     dosen_warisan_id: row.status_finalisasi === 'SIAP_DIWARISKAN' ? row.dosen_warisan_id : null,
   };
@@ -55,15 +60,15 @@ function canDraft(row) {
   const closed = row.sudah_selesai || row.penyelesaian_tahap || ['SELESAI', 'DITUTUP'].includes(row.status_pengerjaan);
   const ready = row.pembimbing
     ? row.status_pengajuan === 'ACC' && !(row.sudah_ada_bimbingan || row.bimbingan?.length) &&
-      (row.kode_tahap !== 'ISCP' || row.is_ready)
+      (row.kode_tahap === 'KP' || row.is_ready)
     : ['SIAP_DITETAPKAN', 'PERLU_PENETAPAN_MANUAL', 'SIAP_DIWARISKAN'].includes(row.status_finalisasi);
   return ready && !closed;
 }
 
 async function lockedState(tx, id, stage, prodiId, snapshot) {
-  await lockKpApplication(tx, id);
-  const isIscp = stage === 'ISCP';
-  const item = isIscp ? await readIscpFinalization(tx, id, prodiId)
+  await lockApplication(tx, id);
+  const isIscp = stage !== 'KP';
+  const item = isIscp ? await readIscpFinalization(tx, id, prodiId, stage)
     : await scopedKpFinalization(tx, id, prodiId);
   if (!item?.diajukan_at) fail(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
   const readiness = isIscp ? item : getKelayakanPenetapan(item);
@@ -109,7 +114,7 @@ export function saveSupervisorDraft(db, actorId, { id, stage, dosenId, snapshot 
 }
 
 export function publishSupervisorDrafts(db, actorId, { stage, items, reason }) {
-  return afterKpChange(db, 'pengajuan.assignment.updated', () => serializable(db, async (tx) => {
+  return afterApplicationChange(db, 'pengajuan.assignment.updated', () => transactionWithRetry(db, async (tx) => {
     const prodi = await resolveFinalisasiKpProdi(tx, actorId);
     const ids = [];
     for (const { id, snapshot } of [...items].sort((a, b) => a.id - b.id)) {
@@ -119,13 +124,13 @@ export function publishSupervisorDrafts(db, actorId, { stage, items, reason }) {
         assertDraftable(row);
         await requireSupervisorDisposition(tx, stage, row.periode_akademik_id);
         if (row.pembimbing && !reason) fail(400, 'REPLACEMENT_REASON_REQUIRED', 'Isi alasan pergantian pembimbing.');
-        if (stage === 'ISCP') {
+        if (stage !== 'KP') {
           const result = await publishIscpSupervisorInTransaction(tx, item, prodi, actorId, {
             dosenId: pilihan.dosen_id, reason, expectedAssignmentId: row.pembimbing?.penugasan_id,
             proposalId: row.proposal_terkini_id, topicId: row.versi_topik_id,
-          });
+          }, stage);
           if (!['created', 'replaced'].includes(result.result)) {
-            fail(409, 'DRAFT_NOT_READY', 'Draf pembimbing tidak dapat ditetapkan.');
+            fail(409, result.reason_code ?? 'DRAFT_NOT_READY', 'Draf pembimbing tidak dapat ditetapkan.');
           }
         } else if (row.pembimbing) {
           await replaceKpSupervisorInTransaction(tx, actorId, prodi, item, pilihan.dosen_id, reason);
@@ -139,5 +144,5 @@ export function publishSupervisorDrafts(db, actorId, { stage, items, reason }) {
       }
     }
     return { pengajuan_ids: ids, total: ids.length };
-  }, { timeout: 60000 }), (result) => result.pengajuan_ids);
+  }, { timeout: 60000, isolationLevel: 'ReadCommitted' }), (result) => result.pengajuan_ids);
 }

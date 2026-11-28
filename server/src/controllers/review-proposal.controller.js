@@ -2,11 +2,11 @@ import archiver from 'archiver';
 import multer from 'multer';
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
 import {
-  HASIL_REVIEW_KP, bulkLayakReviewerKp, downloadReviewerKpProposal,
-  getOwnKpReviews, getReviewerKpHistory, getReviewerKpTask,
-  listReviewerKpTasks, prepareReviewerKpZip, reviseOwnKpProposal,
-  submitReviewerKpReview,
-} from '../services/review-proposal-kp.service.js';
+  HASIL_REVIEW, markReviewerProposalsLayakBulk, downloadReviewerProposal,
+  getOwnKpReviews, getReviewerHistory, getReviewerTask,
+  listReviewerTasks, prepareReviewerProposalZip, reviseOwnKpProposal,
+  submitReviewerReview,
+} from '../services/review-proposal.service.js';
 
 const upload = multer({ storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2, parts: 3 },
@@ -61,7 +61,7 @@ function query(request) {
   const q = input.q === undefined ? '' : input.q;
   if (!page || !limit || limit > 100 || typeof q !== 'string' || q.length > 100 ||
     input.periode !== undefined && !id(input.periode) ||
-    input.status_review !== undefined && !Object.values(HASIL_REVIEW_KP).includes(input.status_review)) return null;
+    input.status_review !== undefined && !Object.values(HASIL_REVIEW).includes(input.status_review)) return null;
   return { page, limit, tahap, q: q.trim(), status_review: input.status_review || null,
     periode: input.periode ? id(input.periode) : null };
 }
@@ -75,36 +75,36 @@ function handler(prisma, service, parser) {
   };
 }
 
-export function listReviewerKpTasksController(prisma) {
-  return handler(prisma, listReviewerKpTasks, (request) => {
+export function listReviewerTasksController(prisma) {
+  return handler(prisma, listReviewerTasks, (request) => {
     const parsed = query(request);
     return parsed ? [request.auth.user.id, parsed] : null;
   });
 }
 
-export function getReviewerKpTaskController(prisma) {
-  return handler(prisma, getReviewerKpTask, (request) => {
+export function getReviewerTaskController(prisma) {
+  return handler(prisma, getReviewerTask, (request) => {
     const applicationId = id(request.params.id);
     const stage = reviewStage(request);
     return applicationId && stage ? [request.auth.user.id, applicationId, stage] : null;
   });
 }
 
-export function getReviewerKpHistoryController(prisma) {
-  return handler(prisma, getReviewerKpHistory, (request) => {
+export function getReviewerHistoryController(prisma) {
+  return handler(prisma, getReviewerHistory, (request) => {
     const applicationId = id(request.params.id);
     const stage = reviewStage(request);
     return applicationId && stage ? [request.auth.user.id, applicationId, stage] : null;
   });
 }
 
-export function downloadReviewerKpProposalController(prisma) {
+export function downloadReviewerProposalController(prisma) {
   return async (request, response, next) => {
     const applicationId = id(request.params.id);
     const stage = reviewStage(request);
     if (!applicationId || !stage) return invalid(response);
     try {
-      const file = await downloadReviewerKpProposal(prisma, request.auth.user.id, applicationId, stage);
+      const file = await downloadReviewerProposal(prisma, request.auth.user.id, applicationId, stage);
       response.set({ 'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${file.filename.replace(/["\\\r\n]/g, '_')}"`,
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
@@ -113,8 +113,8 @@ export function downloadReviewerKpProposalController(prisma) {
   };
 }
 
-export function submitReviewerKpReviewController(prisma) {
-  return handler(prisma, submitReviewerKpReview, (request) => {
+export function submitReviewerReviewController(prisma) {
+  return handler(prisma, submitReviewerReview, (request) => {
     const applicationId = id(request.params.id);
     const body = request.body;
     const stage = reviewStage(request);
@@ -123,9 +123,9 @@ export function submitReviewerKpReviewController(prisma) {
         'expected_dokumen_pengajuan_id', 'expected_versi_topik_id'].includes(key))) return null;
     const parsedNote = note(body.catatan_reviewer);
     if (!Object.hasOwn(body, 'hasil_review') ||
-      ![HASIL_REVIEW_KP.LAYAK, HASIL_REVIEW_KP.TIDAK_LAYAK].includes(body.hasil_review) ||
+      ![HASIL_REVIEW.LAYAK, HASIL_REVIEW.TIDAK_LAYAK].includes(body.hasil_review) ||
       !id(body.expected_dokumen_pengajuan_id) || !id(body.expected_versi_topik_id) ||
-      parsedNote === undefined || body.hasil_review === HASIL_REVIEW_KP.TIDAK_LAYAK && !parsedNote) return null;
+      parsedNote === undefined || body.hasil_review === HASIL_REVIEW.TIDAK_LAYAK && !parsedNote) return null;
     return [request.auth.user.id, applicationId, {
       hasil_review: body.hasil_review, catatan_reviewer: parsedNote,
       expected_dokumen_pengajuan_id: id(body.expected_dokumen_pengajuan_id),
@@ -134,27 +134,27 @@ export function submitReviewerKpReviewController(prisma) {
   });
 }
 
-export function bulkLayakReviewerKpController(prisma) {
-  return handler(prisma, bulkLayakReviewerKp, (request) => {
+export function markReviewerProposalsLayakBulkController(prisma) {
+  return handler(prisma, markReviewerProposalsLayakBulk, (request) => {
     const body = request.body;
     const stage = reviewStage(request);
     const itemKeys = ['pengajuan_id', 'expected_dokumen_pengajuan_id'];
-    if (stage === 'ISCP') itemKeys.push('expected_versi_topik_id');
+    if (stage !== 'KP') itemKeys.push('expected_versi_topik_id');
     if (!stage || !exact(body, ['items', 'konfirmasi']) || body.konfirmasi !== true ||
       !Array.isArray(body.items) || !body.items.length || body.items.length > 50 ||
       body.items.some((item) => !exact(item, itemKeys) ||
         !id(item.pengajuan_id) || !id(item.expected_dokumen_pengajuan_id) ||
-        stage === 'ISCP' && !id(item.expected_versi_topik_id)) ||
+        stage !== 'KP' && !id(item.expected_versi_topik_id)) ||
       new Set(body.items.map((item) => id(item.pengajuan_id))).size !== body.items.length) return null;
     return [request.auth.user.id, body.items.map((item) => ({
       pengajuan_id: id(item.pengajuan_id),
       expected_dokumen_pengajuan_id: id(item.expected_dokumen_pengajuan_id),
-      ...(stage === 'ISCP' ? { expected_versi_topik_id: id(item.expected_versi_topik_id) } : {}),
+      ...(stage !== 'KP' ? { expected_versi_topik_id: id(item.expected_versi_topik_id) } : {}),
     })), stage];
   });
 }
 
-export function downloadReviewerKpZipController(prisma) {
+export function downloadReviewerProposalZipController(prisma) {
   return async (request, response, next) => {
     const body = request.body;
     const selected = exact(body, ['scope', 'pengajuan_ids']) && body.scope === 'SELECTED' &&
@@ -165,7 +165,7 @@ export function downloadReviewerKpZipController(prisma) {
     const stage = reviewStage(request);
     if (!stage || !selected && !all) return invalid(response);
     try {
-      const entries = await prepareReviewerKpZip(prisma, request.auth.user.id,
+      const entries = await prepareReviewerProposalZip(prisma, request.auth.user.id,
         body.scope, selected ? body.pengajuan_ids.map(id) : [], stage);
       response.set({ 'Content-Type': 'application/zip',
         'Content-Disposition': 'attachment; filename="Proposal_' + stage + '_Reviewer.zip"',

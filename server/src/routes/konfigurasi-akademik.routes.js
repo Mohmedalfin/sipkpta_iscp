@@ -1,48 +1,48 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
-  periodCreate, periodDetail, periodsIndex, periodToggle, periodUpdate,
-  scheduleCreate, scheduleDetail, schedulesIndex, scheduleToggle, scheduleUpdate,
-  stagesIndex, stageDetail, documentTypesIndex, documentTypeCreate, documentTypeUpdate,
-  requirementsIndex, requirementCreate, requirementUpdate,
-  kurikulumIndex, kurikulumDetail, kurikulumCreate, kurikulumUpdate,
+  createPeriodController, getPeriodController, listPeriodsController, setPeriodActiveController, updatePeriodController,
+  createScheduleController, getScheduleController, listSchedulesController, setScheduleActiveController, updateScheduleController,
+  listStagesController, getStageController, listDocumentTypesController, createDocumentTypeController, updateDocumentTypeController,
+  listRequirementsController, createRequirementController, updateRequirementController,
+  listKurikulumController, getKurikulumController, createKurikulumController, updateKurikulumController,
 } from '../controllers/konfigurasi-akademik.controller.js';
 
 import {
-  completionRuleCreate, completionRuleDetail, completionRulesList, completionRuleUpdate,
+  createCompletionRuleController, getCompletionRuleController, listCompletionRulesController, updateCompletionRuleController,
 } from '../controllers/penyelesaian-kp.controller.js';
 
 export function createKonfigurasiAkademikRoutes({ prisma }) {
   const router = Router();
   router.use(authenticate(prisma), authorizeRoles('ADMIN_PRODI'));
-  router.get('/periode-akademik', periodsIndex(prisma));
-  router.post('/periode-akademik', periodCreate(prisma));
-  router.get('/periode-akademik/:id', periodDetail(prisma));
-  router.patch('/periode-akademik/:id', periodUpdate(prisma));
-  router.post('/periode-akademik/:id/aktivasi', periodToggle(prisma, true));
-  router.post('/periode-akademik/:id/nonaktivasi', periodToggle(prisma, false));
-  router.get('/jadwal-proses', schedulesIndex(prisma));
-  router.post('/jadwal-proses', scheduleCreate(prisma));
-  router.get('/jadwal-proses/:id', scheduleDetail(prisma));
-  router.patch('/jadwal-proses/:id', scheduleUpdate(prisma));
-  router.post('/jadwal-proses/:id/aktivasi', scheduleToggle(prisma, true));
-  router.post('/jadwal-proses/:id/nonaktivasi', scheduleToggle(prisma, false));
-  router.get('/tahap-akademik', stagesIndex(prisma));
-  router.get('/tahap-akademik/:id', stageDetail(prisma));
-  router.get('/jenis-dokumen', documentTypesIndex(prisma));
-  router.post('/jenis-dokumen', documentTypeCreate(prisma));
-  router.patch('/jenis-dokumen/:id', documentTypeUpdate(prisma));
-  router.get('/persyaratan-pengajuan', requirementsIndex(prisma));
-  router.post('/persyaratan-pengajuan', requirementCreate(prisma));
-  router.patch('/persyaratan-pengajuan/:id', requirementUpdate(prisma));
-  router.get('/kurikulum', kurikulumIndex(prisma));
-  router.post('/kurikulum', kurikulumCreate(prisma));
-  router.get('/kurikulum/:id', kurikulumDetail(prisma));
-  router.patch('/kurikulum/:id', kurikulumUpdate(prisma));
-  router.get('/aturan-penyelesaian', completionRulesList);
-  router.post('/aturan-penyelesaian', completionRuleCreate);
-  router.get('/aturan-penyelesaian/:id', completionRuleDetail);
-  router.patch('/aturan-penyelesaian/:id', completionRuleUpdate);
+  router.get('/periode-akademik', listPeriodsController(prisma));
+  router.post('/periode-akademik', createPeriodController(prisma));
+  router.get('/periode-akademik/:id', getPeriodController(prisma));
+  router.patch('/periode-akademik/:id', updatePeriodController(prisma));
+  router.post('/periode-akademik/:id/aktivasi', setPeriodActiveController(prisma, true));
+  router.post('/periode-akademik/:id/nonaktivasi', setPeriodActiveController(prisma, false));
+  router.get('/jadwal-proses', listSchedulesController(prisma));
+  router.post('/jadwal-proses', createScheduleController(prisma));
+  router.get('/jadwal-proses/:id', getScheduleController(prisma));
+  router.patch('/jadwal-proses/:id', updateScheduleController(prisma));
+  router.post('/jadwal-proses/:id/aktivasi', setScheduleActiveController(prisma, true));
+  router.post('/jadwal-proses/:id/nonaktivasi', setScheduleActiveController(prisma, false));
+  router.get('/tahap-akademik', listStagesController(prisma));
+  router.get('/tahap-akademik/:id', getStageController(prisma));
+  router.get('/jenis-dokumen', listDocumentTypesController(prisma));
+  router.post('/jenis-dokumen', createDocumentTypeController(prisma));
+  router.patch('/jenis-dokumen/:id', updateDocumentTypeController(prisma));
+  router.get('/persyaratan-pengajuan', listRequirementsController(prisma));
+  router.post('/persyaratan-pengajuan', createRequirementController(prisma));
+  router.patch('/persyaratan-pengajuan/:id', updateRequirementController(prisma));
+  router.get('/kurikulum', listKurikulumController(prisma));
+  router.post('/kurikulum', createKurikulumController(prisma));
+  router.get('/kurikulum/:id', getKurikulumController(prisma));
+  router.patch('/kurikulum/:id', updateKurikulumController(prisma));
+  router.get('/aturan-penyelesaian', listCompletionRulesController);
+  router.post('/aturan-penyelesaian', createCompletionRuleController);
+  router.get('/aturan-penyelesaian/:id', getCompletionRuleController);
+  router.patch('/aturan-penyelesaian/:id', updateCompletionRuleController);
   return router;
 }

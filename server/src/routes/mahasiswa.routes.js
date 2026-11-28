@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
-import { confirmImportController, importErrorsController, importRateLimit, previewImportController } from '../controllers/master-import.controller.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
+import { confirmImportController, downloadImportErrorsController, masterImportRateLimit, previewImportController } from '../controllers/master-import.controller.js';
 import {
   createMahasiswaController,
   getMahasiswaController,
@@ -75,7 +75,7 @@ export function createMahasiswaRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.post('/import/preview', importRateLimit, previewImportController(prisma, 'mahasiswa'));
+  router.post('/import/preview', masterImportRateLimit, previewImportController(prisma, 'mahasiswa'));
 
   /**
    * @openapi
@@ -138,7 +138,7 @@ export function createMahasiswaRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.post('/import', importRateLimit, confirmImportController(prisma, 'mahasiswa'));
+  router.post('/import', masterImportRateLimit, confirmImportController(prisma, 'mahasiswa'));
 
   /**
    * @openapi
@@ -179,7 +179,7 @@ export function createMahasiswaRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.get('/import/:previewId/errors.xlsx', importErrorsController(prisma, 'mahasiswa'));
+  router.get('/import/:previewId/errors.xlsx', downloadImportErrorsController(prisma, 'mahasiswa'));
 
   /**
    * @openapi

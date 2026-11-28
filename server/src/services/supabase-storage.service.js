@@ -15,7 +15,7 @@ class DummyWebSocket {}
 
 let cachedClient = null;
 
-export function getBucketName() {
+export function getStorageBucketName() {
   return process.env.SUPABASE_BUCKET || DEFAULT_BUCKET_NAME;
 }
 
@@ -56,7 +56,7 @@ export async function ensureBucketExists() {
   if (!isSupabaseStorageConfigured()) return;
 
   const supabase = getSupabaseClient();
-  const bucketName = getBucketName();
+  const bucketName = getStorageBucketName();
 
   const { data: bucket, error: getError } = await supabase.storage.getBucket(bucketName);
   if (bucket && !getError) {
@@ -82,7 +82,7 @@ export async function ensureBucketExists() {
 
 export async function uploadDocument(storageKey, buffer, mimeType = 'application/pdf') {
   const supabase = getSupabaseClient();
-  const bucketName = getBucketName();
+  const bucketName = getStorageBucketName();
 
   const { data, error } = await supabase.storage
     .from(bucketName)
@@ -103,7 +103,7 @@ export async function uploadDocument(storageKey, buffer, mimeType = 'application
 
 export async function downloadDocument(storageKey) {
   const supabase = getSupabaseClient();
-  const bucketName = getBucketName();
+  const bucketName = getStorageBucketName();
 
   const { data, error } = await supabase.storage.from(bucketName).download(storageKey);
 
@@ -121,7 +121,7 @@ export async function downloadDocument(storageKey) {
 
 export async function createSignedUrl(storageKey, expiresIn = 300) {
   const supabase = getSupabaseClient();
-  const bucketName = getBucketName();
+  const bucketName = getStorageBucketName();
 
   const { data, error } = await supabase.storage.from(bucketName).createSignedUrl(storageKey, expiresIn);
 
@@ -134,7 +134,7 @@ export async function createSignedUrl(storageKey, expiresIn = 300) {
 
 export async function deleteDocument(storageKey) {
   const supabase = getSupabaseClient();
-  const bucketName = getBucketName();
+  const bucketName = getStorageBucketName();
 
   const { data, error } = await supabase.storage.from(bucketName).remove([storageKey]);
 

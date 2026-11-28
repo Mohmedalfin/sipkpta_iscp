@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hashPassword, verifyPassword } from '../security/password.js';
 import { signAccessToken } from '../security/jwt.js';
-import { createRefreshToken, hashRefreshToken, REFRESH_TOKEN_LIFETIME_MS } from '../security/refreshToken.js';
+import { createRefreshToken, hashRefreshToken, REFRESH_TOKEN_LIFETIME_MS } from '../security/refresh-token.js';
+import { reviewerRoleAvailability } from './konfigurasi-akademik.service.js';
 
 const ACTIVE_STATUS = 'AKTIF';
 const DUMMY_HASH = hashPassword(randomBytes(32).toString('base64url'));
@@ -15,13 +16,23 @@ const userSelect = {
   },
 };
 
-function toPublicUser(user, activeRole = null) {
+async function toPublicUser(prisma, user, activeRole = null) {
+  const roles = [...new Set(user.user_roles_diperoleh.map((item) => item.role.kode_peran))].sort();
   return {
     id: user.id,
     login_id: user.login_id,
-    roles: [...new Set(user.user_roles_diperoleh.map((item) => item.role.kode_peran))].sort(),
+    roles,
     activeRole,
+    roleAvailability: roles.includes('REVIEWER')
+      ? { REVIEWER: await reviewerRoleAvailability(prisma) } : {},
   };
+}
+
+export class RoleUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.code = 'ROLE_UNAVAILABLE';
+  }
 }
 
 export async function findActiveUser(prisma, id, activeRole = null) {
@@ -34,7 +45,7 @@ export async function findActiveUser(prisma, id, activeRole = null) {
     return null;
   }
 
-  const publicUser = toPublicUser(user, activeRole);
+  const publicUser = await toPublicUser(prisma, user, activeRole);
   if (publicUser.roles.length === 0 || (activeRole !== null && !publicUser.roles.includes(activeRole))) {
     return null;
   }
@@ -58,9 +69,12 @@ export async function login(prisma, loginId, password) {
   }
 
   const roleMemberships = user.user_roles_diperoleh;
-  const activeMembership = roleMemberships.length === 1 ? roleMemberships[0] : null;
+  const publicUser = await toPublicUser(prisma, user);
+  const activeMembership = roleMemberships.length === 1 &&
+    publicUser.roleAvailability[roleMemberships[0].role.kode_peran]?.enabled !== false
+    ? roleMemberships[0] : null;
   const activeRole = activeMembership?.role.kode_peran ?? null;
-  const publicUser = toPublicUser(user, activeRole);
+  publicUser.activeRole = activeRole;
   if (publicUser.roles.length === 0) {
     return null;
   }
@@ -178,6 +192,13 @@ export async function selectActiveRole(prisma, userId, sessionId, roleCode) {
     return null;
   }
 
+  const user = await findActiveUser(prisma, userId, membership.role.kode_peran);
+  if (!user) return null;
+  const availability = user.roleAvailability[roleCode];
+  if (availability?.enabled === false) {
+    throw new RoleUnavailableError(availability.message);
+  }
+
   const [updatedSession] = await prisma.authSession.updateManyAndReturn({
     where: {
       id: sessionId,
@@ -195,10 +216,6 @@ export async function selectActiveRole(prisma, userId, sessionId, roleCode) {
     return null;
   }
 
-  const user = await findActiveUser(prisma, userId, membership.role.kode_peran);
-  if (!user) {
-    return null;
-  }
   const { token, expiresIn } = await signAccessToken(
     userId,
     sessionId,

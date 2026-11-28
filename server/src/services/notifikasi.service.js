@@ -13,7 +13,7 @@ export class NotifikasiError extends Error {
   }
 }
 
-function serialize(row) {
+function serializeNotificationRecipient(row) {
   return {
     id: row.id.toString(), notifikasi_id: row.notifikasi_id.toString(),
     kategori_notifikasi: row.notifikasi.kategori_notifikasi,
@@ -34,7 +34,7 @@ export async function listNotifikasi(prisma, userId, { page, limit, dibaca }) {
       include: { notifikasi: true } }),
     prisma.notifikasiPenerima.count({ where }),
   ]);
-  return { items: rows.map(serialize), pagination: { page, limit, total,
+  return { items: rows.map(serializeNotificationRecipient), pagination: { page, limit, total,
     total_pages: Math.ceil(total / limit) } };
 }
 

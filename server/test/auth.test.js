@@ -5,10 +5,11 @@ import test from 'node:test';
 import { decodeJwt, SignJWT } from 'jose';
 
 import { createApp } from '../src/app.js';
-import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../src/middlewares/authorize-roles.js';
 import { getJwtConfig, signAccessToken } from '../src/security/jwt.js';
 import { hashPassword } from '../src/security/password.js';
-import { hashRefreshToken } from '../src/security/refreshToken.js';
+import { hashRefreshToken } from '../src/security/refresh-token.js';
+import { reviewerRoleAvailability } from '../src/services/konfigurasi-akademik.service.js';
 
 process.env.JWT_ACCESS_SECRET_BASE64 ||= randomBytes(32).toString('base64url');
 
@@ -32,7 +33,19 @@ async function request(baseUrl, path, options = {}) {
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
 }
 
-function createFakePrisma(users, sessions = []) {
+function reviewSchedule(overrides = {}) {
+  return {
+    jenis_proses: 'REVIEW_PROPOSAL',
+    is_aktif: true,
+    tanggal_buka: new Date(Date.now() - 60000),
+    tanggal_tutup: new Date(Date.now() + 60000),
+    periode_akademik: { status_periode: 'AKTIF' },
+    tahap_akademik: { kode_tahap: 'KP', is_aktif: true },
+    ...overrides,
+  };
+}
+
+function createFakePrisma(users, sessions = [], schedules = []) {
   const refreshTokens = [];
   const roleIds = new Map();
   for (const user of users) {
@@ -49,6 +62,12 @@ function createFakePrisma(users, sessions = []) {
     },
   } : null;
   const prisma = {
+    jadwalProses: {
+      async findMany({ where }) {
+        return schedules.filter((row) => row.jenis_proses === where.jenis_proses &&
+          where.tahap_akademik.kode_tahap.in.includes(row.tahap_akademik.kode_tahap));
+      },
+    },
     user: {
       async findUnique({ where }) {
         return users.find((user) =>
@@ -311,7 +330,7 @@ test('role aktif dapat dipilih, diganti, dipertahankan saat refresh, dan dibatas
       { role: { kode_peran: 'PEMBIMBING' } },
     ],
   };
-  await withServer(createFakePrisma([user]), async (baseUrl) => {
+  await withServer(createFakePrisma([user], [], [reviewSchedule()]), async (baseUrl) => {
     const login = await loginRequest(baseUrl, user.login_id, password);
     assert.equal(login.status, 200);
     assert.equal(login.body.data.user.activeRole, null);
@@ -458,6 +477,94 @@ test('authorizeRoles hanya memakai role aktif', () => {
   const anonymous = response();
   middleware({}, anonymous, () => assert.fail('must deny'));
   assert.equal(anonymous.code, 401);
+});
+
+test('ketersediaan role reviewer mengikuti jadwal KP/ISCP dan batas waktunya', async (t) => {
+  const now = new Date();
+  const cases = [
+    ['belum diatur', [], false],
+    ['jadwal nonaktif', [reviewSchedule({ is_aktif: false })], false],
+    ['belum mulai', [reviewSchedule({ tanggal_buka: new Date(now.valueOf() + 1000) })], false],
+    ['sudah berakhir', [reviewSchedule({ tanggal_tutup: new Date(now.valueOf() - 1000) })], false],
+    ['periode nonaktif', [reviewSchedule({ periode_akademik: { status_periode: 'NONAKTIF' } })], false],
+    ['tahap nonaktif', [reviewSchedule({ tahap_akademik: { kode_tahap: 'KP', is_aktif: false } })], false],
+    ['proses berbeda', [reviewSchedule({ jenis_proses: 'DISPOSISI_PEMBIMBING' })], false],
+    ['KP dibuka', [reviewSchedule()], true],
+    ['ISCP dibuka', [reviewSchedule({ tahap_akademik: { kode_tahap: 'ISCP', is_aktif: true } })], true],
+    ['tepat waktu buka', [reviewSchedule({ tanggal_buka: now })], true],
+    ['tepat waktu tutup', [reviewSchedule({ tanggal_tutup: now })], true],
+  ];
+  for (const [name, schedules, enabled] of cases) {
+    await t.test(name, async () => {
+      const result = await reviewerRoleAvailability(createFakePrisma([], [], schedules), now);
+      assert.equal(result.enabled, enabled);
+      assert.equal(result.message, enabled ? null : 'Masa review proposal sedang tidak aktif.');
+    });
+  }
+});
+
+test('role reviewer ditolak sebelum jadwal dibuka dan sesi lama dibatasi setelah jadwal ditutup', async () => {
+  const user = {
+    id: 71, login_id: 'reviewer71', password_hash: await hashPassword(password), status_akun: 'AKTIF',
+    user_roles_diperoleh: [{ role: { kode_peran: 'REVIEWER' } }, { role: { kode_peran: 'PEMBIMBING' } }],
+  };
+  const sessions = [];
+  const schedules = [];
+  await withServer(createFakePrisma([user], sessions, schedules), async (baseUrl) => {
+    const login = await loginRequest(baseUrl, user.login_id, password);
+    assert.equal(login.status, 200);
+    assert.equal(login.body.data.user.roleAvailability.REVIEWER.enabled, false);
+    const token = login.body.data.accessToken;
+    const denied = await activeRoleRequest(baseUrl, token, 'REVIEWER');
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.error.code, 'ROLE_UNAVAILABLE');
+    assert.equal(sessions[0].role_version, 0);
+    assert.equal(sessions[0].active_role_id, null);
+
+    const supervisor = await activeRoleRequest(baseUrl, token, 'PEMBIMBING');
+    assert.equal(supervisor.status, 200);
+    schedules.push(reviewSchedule());
+    const supervisorToken = supervisor.body.data.accessToken;
+    assert.equal((await meRequest(baseUrl, supervisorToken)).body.data.user.roleAvailability.REVIEWER.enabled, true);
+    const reviewer = await activeRoleRequest(baseUrl, supervisorToken, 'REVIEWER');
+    assert.equal(reviewer.status, 200);
+
+    schedules[0].is_aktif = false;
+    const reviewerToken = reviewer.body.data.accessToken;
+    const restored = await meRequest(baseUrl, reviewerToken);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.body.data.user.roleAvailability.REVIEWER.enabled, false);
+    const closed = await request(baseUrl, '/api/reviewer/pengajuan', {
+      headers: { Authorization: `Bearer ${reviewerToken}` },
+    });
+    assert.equal(closed.status, 403);
+    assert.equal(closed.body.error.code, 'ROLE_UNAVAILABLE');
+    const refreshed = await refreshRequest(baseUrl, login.body.data.refreshToken);
+    assert.equal(refreshed.status, 200);
+    assert.equal(refreshed.body.data.user.roleAvailability.REVIEWER.enabled, false);
+    const switched = await activeRoleRequest(baseUrl, refreshed.body.data.accessToken, 'PEMBIMBING');
+    assert.equal(switched.status, 200);
+  });
+});
+
+test('login satu role reviewer menunggu jadwal dan otomatis aktif saat jadwal dibuka', async () => {
+  const user = {
+    id: 72, login_id: 'reviewer72', password_hash: await hashPassword(password), status_akun: 'AKTIF',
+    user_roles_diperoleh: [{ role: { kode_peran: 'REVIEWER' } }],
+  };
+  const schedules = [];
+  await withServer(createFakePrisma([user], [], schedules), async (baseUrl) => {
+    const closed = await loginRequest(baseUrl, user.login_id, password);
+    assert.equal(closed.status, 200);
+    assert.equal(closed.body.data.user.activeRole, null);
+    assert.equal(decodeJwt(closed.body.data.accessToken).role, null);
+    assert.equal(closed.body.data.user.roleAvailability.REVIEWER.enabled, false);
+    schedules.push(reviewSchedule());
+    const open = await loginRequest(baseUrl, user.login_id, password);
+    assert.equal(open.status, 200);
+    assert.equal(open.body.data.user.activeRole, 'REVIEWER');
+    assert.equal(open.body.data.user.roleAvailability.REVIEWER.enabled, true);
+  });
 });
 
 test('error internal auth tidak membocorkan nilai sensitif ke respons atau log', async () => {

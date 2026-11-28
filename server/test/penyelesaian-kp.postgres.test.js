@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -34,9 +35,11 @@ test('Fase J HTTP dan transaksi PostgreSQL TEST', {
     const [identity] = await db.$queryRaw`SELECT current_database() AS name`;
     assert.equal(identity.name, TEST_DATABASE);
     guarded = true;
-    const migrations = await db.$queryRaw`SELECT count(*)::int AS total FROM "_prisma_migrations"
-      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
-    assert.equal(migrations[0].total, 6);
+    const migrations = await db.$queryRaw`SELECT migration_name FROM "_prisma_migrations"
+        WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name`;
+      const expected = (await readdir(new URL('../prisma/migrations/', import.meta.url), { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+      assert.deepEqual(migrations.map((entry) => entry.migration_name), expected);
 
     const prodis = await db.programStudi.findMany();
     assert.equal(prodis.length, 1);

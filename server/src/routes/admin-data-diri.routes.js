@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
   decideAdminDataDiriDocumentController,
   downloadAdminDataDiriDocumentController,

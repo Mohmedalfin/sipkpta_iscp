@@ -22,6 +22,15 @@ export function authorizeRoles(...allowedRoles) {
       return;
     }
 
+    const availability = request.auth.user.roleAvailability?.[request.auth.activeRole];
+    if (availability?.enabled === false) {
+      response.status(403).json({
+        success: false,
+        error: { code: 'ROLE_UNAVAILABLE', message: availability.message },
+      });
+      return;
+    }
+
     next();
   };
 }

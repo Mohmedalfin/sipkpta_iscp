@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
-import { confirmImportController, importErrorsController, importRateLimit, previewImportController } from '../controllers/master-import.controller.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
+import { confirmImportController, downloadImportErrorsController, masterImportRateLimit, previewImportController } from '../controllers/master-import.controller.js';
 import {
   createDosenController,
   getDosenController,
@@ -75,7 +75,7 @@ export function createDosenRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.post('/import/preview', importRateLimit, previewImportController(prisma, 'dosen'));
+  router.post('/import/preview', masterImportRateLimit, previewImportController(prisma, 'dosen'));
 
   /**
    * @openapi
@@ -136,7 +136,7 @@ export function createDosenRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.post('/import', importRateLimit, confirmImportController(prisma, 'dosen'));
+  router.post('/import', masterImportRateLimit, confirmImportController(prisma, 'dosen'));
 
   /**
    * @openapi
@@ -177,7 +177,7 @@ export function createDosenRoutes({ prisma }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.get('/import/:previewId/errors.xlsx', importErrorsController(prisma, 'dosen'));
+  router.get('/import/:previewId/errors.xlsx', downloadImportErrorsController(prisma, 'dosen'));
 
   /**
    * @openapi

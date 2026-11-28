@@ -1,4 +1,4 @@
-import { isPasswordResetToken } from '../security/resetToken.js';
+import { isPasswordResetToken } from '../security/password-reset-token.js';
 import { requestPasswordReset, resetPassword } from '../services/password-reset.service.js';
 
 const GENERIC_FORGOT_MESSAGE = 'Jika email terdaftar, instruksi reset password akan dikirim.';

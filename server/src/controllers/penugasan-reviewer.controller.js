@@ -1,12 +1,12 @@
 import { disabledReviewerWorkspace, WORKSPACE_STAGES } from '../services/kaprodi-workspace.service.js';
 import {
-  assignKpReviewerBulk, assignKpReviewers, deactivateKpReviewer,
-  downloadKpForReviewer, getKpForReviewer, listKpForReviewer,
-  listKpReviewers, listReviewerAssignments, listReviewerCandidates,
-  replaceKpReviewer,
+  assignReviewerBulk, assignApplicationReviewers, deactivateReviewerAssignment,
+  downloadApplicationProposalForReviewer, getApplicationForReviewer, listApplicationsForReviewer,
+  listApplicationReviewers, listReviewerAssignments, listReviewerCandidates,
+  replaceReviewerAssignment,
   publishReviewerDrafts, saveReviewerDraft,
   PENUGASAN_REVIEWER_KP,
-} from '../services/penugasan-reviewer-kp.service.js';
+} from '../services/penugasan-reviewer.service.js';
 
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
 import { listKaprodiReviewSchedules, saveKaprodiReviewSchedule } from '../services/konfigurasi-akademik.service.js';
@@ -143,28 +143,28 @@ export function publishReviewerDraftsController(prisma) {
   });
 }
 
-export function listKpForReviewerController(prisma) {
-  return handler(prisma, stageAwareKpList(listKpForReviewer), (request) => {
+export function listApplicationsForReviewerController(prisma) {
+  return handler(prisma, stageAwareKpList(listApplicationsForReviewer), (request) => {
     const parsed = query(request, 'applications');
     return parsed ? [parsed] : null;
   });
 }
 
-export function getKpForReviewerController(prisma) {
-  return handler(prisma, getKpForReviewer, (request) => {
+export function getApplicationForReviewerController(prisma) {
+  return handler(prisma, getApplicationForReviewer, (request) => {
     const parsed = id(request.params.id);
     return parsed ? [parsed] : null;
   });
 }
 
-export function downloadKpForReviewerController(prisma, workspace = false) {
+export function downloadApplicationProposalForReviewerController(prisma, workspace = false) {
   return async (request, response, next) => {
     const applicationId = id(request.params.id);
     const documentId = id(request.params.dokumenId);
     const stage = routeStage(request, workspace);
     if (!applicationId || !documentId || !stage) return invalid(response);
     try {
-      const file = await downloadKpForReviewer(prisma, applicationId, documentId, stage);
+      const file = await downloadApplicationProposalForReviewer(prisma, applicationId, documentId, stage);
       response.set({ 'Content-Type': file.mimeType,
         'Content-Disposition': `attachment; filename="${file.filename.replace(/["\\\r\n]/g, '_')}"`,
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
@@ -180,8 +180,8 @@ export function listReviewerCandidatesController(prisma, workspace = false) {
   });
 }
 
-export function listKpReviewersController(prisma) {
-  return handler(prisma, listKpReviewers, (request) => {
+export function listApplicationReviewersController(prisma) {
+  return handler(prisma, listApplicationReviewers, (request) => {
     const parsed = id(request.params.id);
     return parsed ? [parsed] : null;
   });
@@ -194,8 +194,8 @@ export function listReviewerAssignmentsController(prisma) {
   });
 }
 
-export function assignKpReviewersController(prisma, workspace = false) {
-  return handler(prisma, assignKpReviewers, (request) => {
+export function assignApplicationReviewersController(prisma, workspace = false) {
+  return handler(prisma, assignApplicationReviewers, (request) => {
     const applicationId = id(request.params.id);
     const dosenIds = body(request.body, ['dosen_ids']) && ids(request.body.dosen_ids, 20);
     const stage = routeStage(request, workspace);
@@ -203,8 +203,8 @@ export function assignKpReviewersController(prisma, workspace = false) {
   });
 }
 
-export function assignKpReviewerBulkController(prisma, workspace = false) {
-  return handler(prisma, assignKpReviewerBulk, (request) => {
+export function assignReviewerBulkController(prisma, workspace = false) {
+  return handler(prisma, assignReviewerBulk, (request) => {
     const applicationIds = body(request.body, ['pengajuan_ids', 'dosen_id']) &&
       ids(request.body.pengajuan_ids, 100);
     const dosenId = request.body?.dosen_id;
@@ -214,8 +214,8 @@ export function assignKpReviewerBulkController(prisma, workspace = false) {
   });
 }
 
-export function deactivateKpReviewerController(prisma, workspace = false) {
-  return handler(prisma, deactivateKpReviewer, (request) => {
+export function deactivateReviewerAssignmentController(prisma, workspace = false) {
+  return handler(prisma, deactivateReviewerAssignment, (request) => {
     const assignmentId = id(request.params.id);
     const why = body(request.body, ['alasan']) && reason(request.body.alasan);
     const stage = routeStage(request, workspace);
@@ -223,8 +223,8 @@ export function deactivateKpReviewerController(prisma, workspace = false) {
   });
 }
 
-export function replaceKpReviewerController(prisma, workspace = false) {
-  return handler(prisma, replaceKpReviewer, (request) => {
+export function replaceReviewerAssignmentController(prisma, workspace = false) {
+  return handler(prisma, replaceReviewerAssignment, (request) => {
     const assignmentId = id(request.params.id);
     const why = body(request.body, ['dosen_id_baru', 'alasan']) && reason(request.body.alasan);
     const dosenId = request.body?.dosen_id_baru;

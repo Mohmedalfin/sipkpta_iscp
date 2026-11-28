@@ -1,3 +1,4 @@
+import { SemesterQuotaError } from '../services/semester-quota.service.js';
 import multer from 'multer';
 import { rateLimit } from 'express-rate-limit';
 import {
@@ -45,7 +46,7 @@ export const pengajuanUploadRateLimit = rateLimit({
 });
 
 function failure(error, response, next) {
-  if (!(error instanceof PengajuanKpError)) return next(error);
+  if (!(error instanceof PengajuanKpError) && !(error instanceof SemesterQuotaError)) return next(error);
   response.status(error.status).json({
     success: false,
     error: {

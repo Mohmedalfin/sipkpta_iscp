@@ -1,5 +1,5 @@
-import { login, logout, refresh, selectActiveRole } from '../services/auth.service.js';
-import { isRefreshToken } from '../security/refreshToken.js';
+import { login, logout, refresh, selectActiveRole, RoleUnavailableError } from '../services/auth.service.js';
+import { isRefreshToken } from '../security/refresh-token.js';
 
 function isValidLoginBody(body) {
   return body !== null &&
@@ -48,11 +48,11 @@ export function loginController(prisma, failedLoginLimiter) {
   };
 }
 
-export function meController(request, response) {
+export function getCurrentUserController(request, response) {
   response.status(200).json({ success: true, data: { user: request.auth.user } });
 }
 
-export function activeRoleController(prisma) {
+export function selectActiveRoleController(prisma) {
   return async (request, response, next) => {
     const body = request.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -81,6 +81,10 @@ export function activeRoleController(prisma) {
       }
       response.status(200).json({ success: true, data: result });
     } catch (error) {
+      if (error instanceof RoleUnavailableError) {
+        response.status(403).json({ success: false, error: { code: error.code, message: error.message } });
+        return;
+      }
       next(error);
     }
   };

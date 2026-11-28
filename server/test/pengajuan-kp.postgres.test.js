@@ -188,8 +188,8 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
         ORDER BY migration_name
       `;
-      assert.equal(migrations.length, 7);
-      assert.equal(migrations.at(-1).migration_name, '20261126000000_kuota_bimbingan_dan_draf_penugasan');
+      assert.equal(migrations.length, 10);
+      assert.equal(migrations.at(-1).migration_name, '20261128000000_kuota_reviewer_ta');
 
       const [studentRole, adminRole, kaprodiRole, reviewerRole, pembimbingRole, prodi] = await Promise.all([
         ensureRole(prisma, 'MAHASISWA'),
@@ -318,6 +318,13 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         ids.createdSchedule = schedule.id;
       }
       assert.equal(schedule.is_aktif, true);
+      const fixtureLecturers = [ids.dosen, ...ids.extraDosen];
+      await prisma.kuotaBimbingan.createMany({ data: fixtureLecturers.map((id) => ({
+        periode_akademik_id: period.id, dosen_id: id, batas_kuota: 100, diubah_oleh_user_id: kaprodiUser.id,
+      })) });
+      await prisma.kuotaReviewer.createMany({ data: fixtureLecturers.map((id) => ({
+        periode_akademik_id: period.id, dosen_id: id, cakupan: 'KP', batas_kuota: 100, diubah_oleh_user_id: kaprodiUser.id,
+      })) });
       ids.createdProcessSchedules = [];
       for (const jenis_proses of ['REVIEW_PROPOSAL', 'DISPOSISI_PEMBIMBING']) {
         const criteria = { periode_akademik_id: period.id, tahap_akademik_id: stage.id, jenis_proses };
@@ -427,6 +434,15 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         daftar_mk_nilai_de: null,
         sudah_bayar_spp_variabel: true,
       };
+      await prisma.kuotaBimbingan.updateMany({ where: { dosen_id: lecturer.id, periode_akademik_id: period.id },
+        data: { batas_kuota: 0 } });
+      const blockedQuota = await request(base, tokenA, '/', { method: 'POST', body: formA });
+      assert.equal(blockedQuota.status, 409);
+      assert.equal(blockedQuota.body.error.code, 'SUPERVISOR_QUOTA_EXCEEDED');
+      const closedOptions = await request(base, tokenA, '/opsi-form?tahap=KP');
+      assert.equal(closedOptions.body.data.kandidat_pembimbing.find((row) => row.id === lecturer.id).sisa_kuota, 0);
+      await prisma.kuotaBimbingan.updateMany({ where: { dosen_id: lecturer.id, periode_akademik_id: period.id },
+        data: { batas_kuota: 100 } });
       const createdA = await request(base, tokenA, '/', { method: 'POST', body: formA });
       assert.equal(createdA.status, 201);
       const applicationA = createdA.body.data.id;
@@ -1603,6 +1619,9 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
           await prisma.jadwalProses.deleteMany({ where: { id: { in: ids.createdProcessSchedules } } });
         }
         if (ids.theme) await prisma.temaPenelitian.deleteMany({ where: { id: ids.theme } });
+        const fixtureLecturers = [ids.dosen, ...ids.extraDosen].filter(Boolean);
+        await prisma.kuotaBimbingan.deleteMany({ where: { dosen_id: { in: fixtureLecturers } } });
+        await prisma.kuotaReviewer.deleteMany({ where: { dosen_id: { in: fixtureLecturers } } });
         if (ids.dosen) await prisma.dosen.deleteMany({ where: { id: ids.dosen } });
         if (ids.extraDosen.length) await prisma.dosen.deleteMany({ where: {
           id: { in: ids.extraDosen },

@@ -34,7 +34,7 @@ function invalid(response) {
   });
 }
 
-export function parseOwnProfile(body) {
+export function parseOwnProfileUpdate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const keys = Object.keys(body);
   if (!keys.length || keys.some((key) => !['no_telepon', 'alamat'].includes(key))) return null;
@@ -66,7 +66,7 @@ export function getDataDiriController(prisma) {
 
 export function updateOwnProfileController(prisma) {
   return async (request, response, next) => {
-    const input = parseOwnProfile(request.body);
+    const input = parseOwnProfileUpdate(request.body);
     if (!input) return invalid(response);
     try {
       response.status(200).json({ success: true, data: await updateOwnProfile(prisma, request.auth.user.id, input) });

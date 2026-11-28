@@ -38,16 +38,19 @@ async function request(base, path, { method = 'GET', token, body } = {}) {
 }
 
 test('Master Mahasiswa: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRun }, async () => {
-  const sourceUrl = new URL(process.env.DATABASE_URL);
-  assert.equal(sourceUrl.pathname, '/sipkita_dev');
-  sourceUrl.pathname = `/${TEST_DATABASE}`;
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: sourceUrl.toString() }) });
+  const testUrl = new URL(process.env.DATABASE_URL);
+  const expectedDatabase = TEST_DATABASE;
+  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname));
+  assert.equal(testUrl.pathname, '/' + expectedDatabase);
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl.toString() }) });
   const created = { prodi: [], roles: [], users: [] };
   let server;
   let testError;
   let baseline;
 
   try {
+    const [{ name }] = await prisma.$queryRaw`SELECT current_database() AS name`;
+    assert.equal(name, expectedDatabase);
     baseline = await counts(prisma);
     assert.deepEqual(baseline, {
       programStudi: 0, role: 0, user: 0, userRole: 0,

@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { iscpFinalizationRows } from './finalisasi-iscp-readiness.service.js';
+import { regularFinalizationRows as stageFinalizationRows } from './finalisasi-dispatch.service.js';
 import { reviewProposalPredicate } from './reviewer-stage.service.js';
 
 const sorting = {
@@ -13,7 +13,7 @@ function candidateFilters(prodiId, query, workspace) {
     Prisma.sql`m.program_studi_id = ${prodiId}`,
     Prisma.sql`t.kode_tahap = ${query.tahap}`,
     Prisma.sql`p.jenis_pengajuan = 'REGULER' AND p.status_pengajuan <> 'DRAFT'`,
-    query.tahap === 'ISCP'
+    query.tahap !== 'KP'
       ? Prisma.sql`p.pilihan_topik IN ('BARU', 'LANJUT') AND p.diajukan_at IS NOT NULL`
       : Prisma.sql`p.pilihan_topik = 'BARU'`,
   ];
@@ -122,7 +122,7 @@ export async function queryKaprodiWorkspace(db, prodiId, query, workspace, windo
     AND (
       (pembimbing IS NULL AND status_finalisasi IN ('SIAP_DITETAPKAN', 'PERLU_PENETAPAN_MANUAL', 'SIAP_DIWARISKAN'))
       OR (pembimbing IS NOT NULL AND status_pengajuan = 'ACC' AND NOT sudah_ada_bimbingan
-        ${query.tahap === 'ISCP' ? Prisma.sql`AND is_ready` : Prisma.empty})
+        ${query.tahap !== 'KP' ? Prisma.sql`AND is_ready` : Prisma.empty})
     )
     AND EXISTS (SELECT 1 FROM draf_penugasan_dosen d
       WHERE d.pengajuan_id = classified.id AND d.jenis_penugasan = 'PEMBIMBING'
@@ -135,8 +135,8 @@ export async function queryKaprodiWorkspace(db, prodiId, query, workspace, windo
     : Prisma.empty;
   const orderBy = sorting[query.sort];
   const offset = (query.page - 1) * query.limit;
-  const source = query.tahap === 'ISCP'
-    ? iscpFinalizationRows(candidateFilters(prodiId, query, workspace)) : workspaceRows(prodiId, query, workspace);
+  const source = query.tahap !== 'KP'
+    ? stageFinalizationRows(candidateFilters(prodiId, query, workspace), query.tahap) : workspaceRows(prodiId, query, workspace);
   const [result] = await db.$queryRaw(Prisma.sql`
     ${source},
     matching AS (SELECT * FROM classified ${matchingFilters}),

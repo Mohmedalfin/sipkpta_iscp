@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
-import { getOwnKpReviewsController, reviseOwnKpProposalController } from '../controllers/review-proposal-kp.controller.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
+import { getOwnKpReviewsController, reviseOwnKpProposalController } from '../controllers/review-proposal.controller.js';
 import {
   createKpDraftController,
   downloadKpDocumentController,

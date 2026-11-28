@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { errorHandler } from '../src/middlewares/errorHandler.js';
+import { errorHandler } from '../src/middlewares/error-handler.js';
 
 test('diagnostik 500 mencatat kode teknis tanpa message, body, token, atau URL aktual', () => {
   const original = console.error;

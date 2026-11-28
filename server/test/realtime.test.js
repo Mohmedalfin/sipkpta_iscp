@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRealtimeRoutes } from '../src/routes/realtime.routes.js';
-import { afterKpChange, canReceiveKpEvent, publishNotificationChanges, publishReviewChanges, subscribeToUser } from '../src/services/realtime.service.js';
+import { afterApplicationChange, canReceiveApplicationEvent, publishNotificationChanges, publishReviewChanges, publishApplicationChanges, subscribeToUser } from '../src/services/realtime.service.js';
 import { signAccessToken } from '../src/security/jwt.js';
 
 test('event bus routes only to owner; unsubscribe and failed subscriber do not break publication', async () => {
@@ -44,8 +44,8 @@ test('administration/assignment events follow commit and preserve mutation respo
   const prisma = { pengajuan: { findMany: async () => [{ id: 3, mahasiswa: { user_id: 1 } }] } };
   try {
     const result = { status: 'ACC' };
-    assert.equal(await afterKpChange(prisma, 'pengajuan.administration.updated', async () => result, [3]), result);
-    await assert.rejects(afterKpChange(prisma, 'pengajuan.assignment.updated', async () => { throw new Error('rollback'); }, [3]));
+    assert.equal(await afterApplicationChange(prisma, 'pengajuan.administration.updated', async () => result, [3]), result);
+    await assert.rejects(afterApplicationChange(prisma, 'pengajuan.assignment.updated', async () => { throw new Error('rollback'); }, [3]));
     assert.equal(events.length, 1);
     assert.equal(events[0].type, 'pengajuan.administration.updated');
   } finally { stop(); }
@@ -53,18 +53,18 @@ test('administration/assignment events follow commit and preserve mutation respo
 
 test('staff scope fails closed and reviewer invalidation includes ended assignment only for assignment events', async () => {
   const event = { resource_id: 3, type: 'pengajuan.assignment.updated' };
-  await assert.rejects(canReceiveKpEvent({ programStudi: { findMany: async () => [{ id: 1 }, { id: 2 }] } },
+  await assert.rejects(canReceiveApplicationEvent({ programStudi: { findMany: async () => [{ id: 1 }, { id: 2 }] } },
     { id: 1, activeRole: 'KAPRODI' }, event), { code: 'PRODI_SCOPE_UNAVAILABLE' });
   let where;
   const prisma = { penugasanDosen: { findFirst: async (args) => {
     where = args.where;
     return { id: 1, dosen: { program_studi_id: 1 }, pengajuan: { mahasiswa: { program_studi_id: 1 } } };
   } } };
-  assert.equal(await canReceiveKpEvent(prisma, { id: 1, activeRole: 'REVIEWER' }, event), true);
+  assert.equal(await canReceiveApplicationEvent(prisma, { id: 1, activeRole: 'REVIEWER' }, event), true);
   assert.equal(where.status_penugasan, undefined);
-  await canReceiveKpEvent(prisma, { id: 1, activeRole: 'REVIEWER' }, { ...event, type: 'pengajuan.review.updated' });
+  await canReceiveApplicationEvent(prisma, { id: 1, activeRole: 'REVIEWER' }, { ...event, type: 'pengajuan.review.updated' });
   assert.equal(where.status_penugasan, 'AKTIF');
-  assert.equal(await canReceiveKpEvent({ pengajuan: { findFirst: async () => null } }, { id: 7, activeRole: 'MAHASISWA' }, event), false);
+  assert.equal(await canReceiveApplicationEvent({ pengajuan: { findFirst: async () => null } }, { id: 7, activeRole: 'MAHASISWA' }, event), false);
 });
 
 test('SSE HTTP requires student role, routes owner event and closes after session revocation', { timeout: 10000 }, async () => {
@@ -127,7 +127,7 @@ test('post-commit response should not wait for a slow realtime subscriber', asyn
   const stop = subscribeToUser(99, async () => { started(); await gate; });
   const prisma = { pengajuan: { findMany: async () => [{ id: 99, mahasiswa: { user_id: 99 } }] } };
   let completed = false;
-  const pending = afterKpChange(prisma, 'pengajuan.administration.updated', async () => ({ committed: true }), [99])
+  const pending = afterApplicationChange(prisma, 'pengajuan.administration.updated', async () => ({ committed: true }), [99])
     .then(() => { completed = true; });
   try {
     await entered;
@@ -239,10 +239,39 @@ test('perubahan akademik ISCP membawa tahap tanpa identitas pemilik', async () =
   const stop = subscribeToUser(7, (event) => changes.push(event));
   try {
     await publishReviewChanges({ pengajuan: { findMany: async () => [{
-      id: 32, tahap_akademik: { kode_tahap: 'ISCP' }, mahasiswa: { user_id: 7 },
+      id: 32, periode_akademik_id: 8, tahap_akademik: { kode_tahap: 'ISCP' }, mahasiswa: { user_id: 7 },
     }] } }, [32]);
     assert.equal(changes.length, 1);
     assert.equal(changes[0].tahap, 'ISCP');
+    assert.equal(changes[0].periode_akademik_id, 8);
     assert.equal(JSON.stringify(changes[0]).includes('user_id'), false);
+  } finally { stop(); }
+});
+
+test('perubahan akademik TA membawa tahap tanpa identitas pemilik', async () => {
+  const changes = [];
+  const stop = subscribeToUser(7, (event) => changes.push(event));
+  try {
+    await publishReviewChanges({ pengajuan: { findMany: async () => [{
+      id: 32, periode_akademik_id: 8, tahap_akademik: { kode_tahap: 'TA' }, mahasiswa: { user_id: 7 },
+    }] } }, [32]);
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].tahap, 'TA');
+    assert.equal(changes[0].periode_akademik_id, 8);
+    assert.equal(JSON.stringify(changes[0]).includes('user_id'), false);
+  } finally { stop(); }
+});
+
+test('event bimbingan TA membawa tahap dan periode setelah commit', async () => {
+  const changes = [];
+  const stop = subscribeToUser(7, event => changes.push(event));
+  try {
+    await publishApplicationChanges({ pengajuan: { findMany: async () => [{
+      id: 32, periode_akademik_id: 8, tahap_akademik: { kode_tahap: 'TA' },
+      mahasiswa: { user_id: 7 }, penugasan_dosen: [],
+    }] } }, [32], 'bimbingan.updated');
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].tahap, 'TA');
+    assert.equal(changes[0].periode_akademik_id, 8);
   } finally { stop(); }
 });

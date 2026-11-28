@@ -1,0 +1,91 @@
+import * as iscpApplication from '../src/controllers/pengajuan-iscp.controller.js';
+import * as taApplication from '../src/controllers/pengajuan-ta.controller.js';
+import * as iscpGuidance from '../src/controllers/bimbingan-iscp.controller.js';
+import * as taGuidance from '../src/controllers/bimbingan-ta.controller.js';
+﻿import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { createApp } from '../src/app.js';
+import { openapiSpecification } from '../src/config/swagger.js';
+import { continuationPolicy, continuationScope } from '../src/services/continuation-policy.service.js';
+
+const root = fileURLToPath(new URL('../src/', import.meta.url));
+const baseline = JSON.parse(readFileSync(new URL('./fixtures/backend-modularization-contract.json', import.meta.url)));
+const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+function routeInventory(stack, scope = [], routes = []) {
+  for (const layer of stack) {
+    if (layer.route) {
+      routes.push({ scope, path: layer.route.path, methods: layer.route.methods });
+    } else if (layer.handle?.stack) {
+      routeInventory(layer.handle.stack, [...scope, layer.regexp.source], routes);
+    }
+  }
+  return routes;
+}
+
+test('modularisasi mempertahankan semua method/path dan alias baseline R0', () => {
+  const routes = routeInventory(createApp({ prisma: {} })._router.stack);
+  assert.equal(routes.length, baseline.routeCount);
+  assert.equal(hash(routes.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
+});
+
+test('modularisasi mempertahankan spesifikasi OpenAPI publik', () => {
+  assert.equal(hash(openapiSpecification), baseline.openapiHash);
+});
+
+function sourceFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = join(directory, entry.name);
+    return entry.isDirectory() ? sourceFiles(file) : file.endsWith('.js') ? [file] : [];
+  });
+}
+
+test('adapter ISCP/TA independen dan shared core bebas circular import', () => {
+  const files = sourceFiles(root);
+  const graph = new Map(files.map(file => {
+    const source = readFileSync(file, 'utf8');
+    const imports = [...source.matchAll(/\b(?:import|export)\s+(?:[^;]*?\s+from\s*)?['"](\.[^'"]+)['"]/g)];
+    return [file, imports.map(match => resolve(dirname(file), match[1]))];
+  }));
+  const stageAdapter = /-(iscp|ta)(?:-readiness)?\.(?:routes|controller|service)\.js$/;
+  const cores = files.filter(file => file.includes(sep + 'services' + sep + 'shared' + sep));
+  for (const [file, imports] of graph) {
+    const stage = file.match(stageAdapter)?.[1];
+    for (const imported of imports) {
+      const dependencyStage = imported.match(stageAdapter)?.[1];
+      if (stage && dependencyStage) assert.equal(dependencyStage, stage, relative(root, file));
+      if (cores.includes(file)) assert.equal(dependencyStage, undefined, relative(root, file));
+    }
+  }
+  for (const start of cores) {
+    const visited = new Set();
+    function visit(file) {
+      for (const imported of graph.get(file) ?? []) {
+        assert.notEqual(imported, start, 'Circular core import at ' + relative(root, start));
+        if (!visited.has(imported)) {
+          visited.add(imported);
+          visit(imported);
+        }
+      }
+    }
+    visit(start);
+  }
+});
+
+test('policy internal mengikat target/prasyarat dan menolak nama di luar allowlist', () => {
+  assert.equal(continuationPolicy('ISCP').prerequisiteStage, 'KP');
+  assert.equal(continuationPolicy('TA').prerequisiteStage, 'ISCP');
+  assert.equal(continuationScope('TA').tahap_akademik.kode_tahap, 'TA');
+  for (const stage of ['KP', 'constructor', '__proto__', 'OTHER']) {
+    assert.throws(() => continuationPolicy(stage), TypeError);
+  }
+});
+
+test('rate limiter unggahan mempertahankan satu counter lintas ISCP dan TA', () => {
+  assert.equal(iscpApplication.iscpUploadLimit, taApplication.taUploadLimit);
+  assert.equal(iscpGuidance.bimbinganUploadRateLimit, taGuidance.bimbinganUploadRateLimit);
+});

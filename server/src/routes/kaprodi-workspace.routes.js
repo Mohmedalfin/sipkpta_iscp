@@ -2,15 +2,16 @@ import { Router } from 'express';
 import { iscpSupervisorAssign, iscpSupervisorCandidates, iscpSupervisorReplace, iscpSupervisorRetry,
   workspaceDetail, workspaceList, quotaPeriods, supervisorQuotas, supervisorQuotaSave,
   supervisorDraftSave, supervisorDraftPublish,
+  reviewerQuotas, reviewerQuotaSave,
 } from '../controllers/kaprodi-workspace.controller.js';
 import {
-  assignKpReviewerBulkController, assignKpReviewersController, deactivateKpReviewerController,
-  downloadKpForReviewerController, listReviewerCandidatesController, replaceKpReviewerController,
+  assignReviewerBulkController, assignApplicationReviewersController, deactivateReviewerAssignmentController,
+  downloadApplicationProposalForReviewerController, listReviewerCandidatesController, replaceReviewerAssignmentController,
   listProcessSchedulesController, saveProcessScheduleController,
   saveReviewerDraftController, publishReviewerDraftsController,
-} from '../controllers/penugasan-reviewer-kp.controller.js';
+} from '../controllers/penugasan-reviewer.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import { SUPERVISOR_DISPOSITION } from '../services/konfigurasi-akademik.service.js';
 
 export function createKaprodiWorkspaceRoutes({ prisma }) {
@@ -19,16 +20,18 @@ export function createKaprodiWorkspaceRoutes({ prisma }) {
   const reviewer = '/akademik/penugasan-reviewer';
   router.get(reviewer, ...auth, workspaceList('reviewer'));
   router.get(reviewer + '/kandidat', ...auth, listReviewerCandidatesController(prisma, true));
+  router.get(reviewer + '/kuota/:periodeId', ...auth, reviewerQuotas);
+  router.put(reviewer + '/kuota/:periodeId/:dosenId', ...auth, reviewerQuotaSave);
   router.get(reviewer + '/jadwal', ...auth, listProcessSchedulesController(prisma));
   router.put(reviewer + '/jadwal/:periodeId', ...auth, saveProcessScheduleController(prisma));
   router.put(reviewer + '/:id/draf', ...auth, saveReviewerDraftController(prisma));
   router.post(reviewer + '/tetapkan', ...auth, publishReviewerDraftsController(prisma));
   router.get(reviewer + '/:pengajuanId', ...auth, workspaceDetail('reviewer'));
-  router.get(reviewer + '/:id/dokumen/:dokumenId/file', ...auth, downloadKpForReviewerController(prisma, true));
-  router.post(reviewer + '/:id/reviewer', ...auth, assignKpReviewersController(prisma, true));
-  router.post(reviewer + '/bulk', ...auth, assignKpReviewerBulkController(prisma, true));
-  router.patch(reviewer + '/penugasan/:id', ...auth, deactivateKpReviewerController(prisma, true));
-  router.post(reviewer + '/penugasan/:id/ganti', ...auth, replaceKpReviewerController(prisma, true));
+  router.get(reviewer + '/:id/dokumen/:dokumenId/file', ...auth, downloadApplicationProposalForReviewerController(prisma, true));
+  router.post(reviewer + '/:id/reviewer', ...auth, assignApplicationReviewersController(prisma, true));
+  router.post(reviewer + '/bulk', ...auth, assignReviewerBulkController(prisma, true));
+  router.patch(reviewer + '/penugasan/:id', ...auth, deactivateReviewerAssignmentController(prisma, true));
+  router.post(reviewer + '/penugasan/:id/ganti', ...auth, replaceReviewerAssignmentController(prisma, true));
   const supervisor = '/manajemen-pembimbing';
   router.get(supervisor + '/jadwal', ...auth, listProcessSchedulesController(prisma, SUPERVISOR_DISPOSITION));
   router.put(supervisor + '/jadwal/:periodeId', ...auth, saveProcessScheduleController(prisma, SUPERVISOR_DISPOSITION));

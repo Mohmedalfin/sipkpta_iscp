@@ -1,30 +1,37 @@
+import { continuationScope } from './continuation-policy.service.js';
 import { Prisma } from '@prisma/client';
-import { ISCP_SCOPE, ISCP_UPLOAD_LIMIT, iscpProposalCode, iscpRequirementAllowed } from './pengajuan-iscp-rules.service.js';
-import { assertIscpPrivateStorage } from './pengajuan-iscp-documents.service.js';
+import { REGULAR_UPLOAD_LIMIT as ISCP_UPLOAD_LIMIT, regularProposalCode as iscpProposalCode, regularRequirementAllowed as iscpRequirementAllowed } from './shared/pengajuan-reguler-rules.service.js';
+import { assertPrivateStorage as assertProposalPrivateStorage } from './shared/proposal-storage.service.js';
 
-export const REVIEW_STAGES = Object.freeze(['KP', 'ISCP']);
+export const REVIEW_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 const KP_SCOPE = { jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', tahap_akademik: { kode_tahap: 'KP' } };
 
+export function reviewerCandidateWhere(prodiId) {
+  return { program_studi_id: prodiId, status_data: 'AKTIF',
+    user: { status_akun: 'AKTIF', user_roles_diperoleh: { some: { role: { kode_peran: 'REVIEWER' } } } },
+  };
+}
+
 export function reviewerApplicationScope(stage) {
-  if (stage === 'ISCP') return ISCP_SCOPE;
+  if (['ISCP', 'TA'].includes(stage)) return continuationScope(stage);
   if (stage === 'KP') return KP_SCOPE;
   throw new TypeError('Unsupported reviewer stage.');
 }
 
 export async function reviewerStageEnabled(db, stage) {
   if (stage === 'KP') return true;
-  const code = iscpProposalCode();
-  if (stage !== 'ISCP' || !code) return false;
+  const code = iscpProposalCode(stage);
+  if (!['ISCP', 'TA'].includes(stage) || !code) return false;
   const type = await db.jenisDokumen.findFirst({ where: { kode_jenis: code, kategori_dokumen: 'PENGAJUAN' },
     select: { kode_jenis: true, is_aktif: true, format_diizinkan: true, maks_ukuran_mb: true } });
-  return Boolean(type && iscpRequirementAllowed(type, { is_wajib: true, boleh_gunakan_dokumen_sebelumnya: false }));
+  return Boolean(type && iscpRequirementAllowed(type, { is_wajib: true, boleh_gunakan_dokumen_sebelumnya: false }, stage));
 }
 
 // Shared predicate for the workspace read model and the review engine.
 export function reviewProposalPredicate(stage) {
   if (stage === 'KP') return Prisma.sql`jd.kode_jenis = 'PROPOSAL_KP'`;
-  const code = iscpProposalCode();
-  if (stage !== 'ISCP' || !code) return Prisma.sql`FALSE`;
+  const code = iscpProposalCode(stage);
+  if (!['ISCP', 'TA'].includes(stage) || !code) return Prisma.sql`FALSE`;
   return Prisma.sql`jd.kode_jenis = ${code} AND jd.is_aktif AND jd.kategori_dokumen = 'PENGAJUAN'
     AND EXISTS (SELECT 1 FROM unnest(jd.format_diizinkan) AS format WHERE lower(format) = 'pdf')
     AND jd.maks_ukuran_mb BETWEEN 1 AND ${ISCP_UPLOAD_LIMIT / (1024 * 1024)}
@@ -49,5 +56,5 @@ export async function reviewProposalIds(db, applicationIds, stage) {
 }
 
 export async function ensureReviewerPrivateStorage(stage) {
-  if (stage === 'ISCP') await assertIscpPrivateStorage();
+  if (stage !== 'KP') await assertProposalPrivateStorage();
 }

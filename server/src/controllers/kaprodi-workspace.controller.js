@@ -1,16 +1,15 @@
 import {
   WORKSPACE_STAGES, REVIEWER_STATUSES, SUPERVISOR_STATUSES,
-  listKaprodiWorkspace, readKaprodiWorkspace,
+  listKaprodiWorkspace, getKaprodiWorkspaceApplication,
 } from '../services/kaprodi-workspace.service.js';
-import { ISCP_FINALIZATION_STATUSES } from '../services/finalisasi-iscp-readiness.service.js';
+import { REGULAR_FINALIZATION_STATUSES as ISCP_FINALIZATION_STATUSES } from '../services/shared/finalisasi-readiness-core.service.js';
 import { publishSupervisorDrafts, saveSupervisorDraft } from '../services/disposisi-pembimbing.service.js';
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
+import { REVIEWER_QUOTA_SCOPES, listReviewerQuotas, saveReviewerQuota } from '../services/kuota-reviewer.service.js';
 import {
   KUOTA_SCOPES, QUOTA_PAGE_SIZE, listQuotaPeriods, listSupervisorQuotas, saveSupervisorQuota,
 } from '../services/kuota-bimbingan.service.js';
-import {
-  assignIscpSupervisorManually, listIscpSupervisorCandidates, replaceIscpSupervisor, retryIscpInheritance,
-} from '../services/finalisasi-iscp.service.js';
+import { assignRegularSupervisorManually as assignIscpSupervisorManually, listRegularSupervisorCandidates as listIscpSupervisorCandidates, replaceRegularSupervisor as replaceIscpSupervisor, retryRegularInheritance as retryIscpInheritance } from '../services/finalisasi-dispatch.service.js';
 
 const MAX_ID = 2147483647;
 function id(value) {
@@ -29,7 +28,7 @@ function listInput(input, workspace) {
   const sort = input.sort ?? 'baru';
   const q = input.q ?? '';
   const statuses = reviewer ? [...REVIEWER_STATUSES, 'SUDAH_DITUGASKAN']
-    : input.tahap === 'ISCP' ? ISCP_FINALIZATION_STATUSES : SUPERVISOR_STATUSES;
+    : ['ISCP', 'TA'].includes(input.tahap) ? ISCP_FINALIZATION_STATUSES : SUPERVISOR_STATUSES;
   const status = input.status ?? input.status_finalisasi;
   if (input.status !== undefined && input.status_finalisasi !== undefined) return null;
   if (!page || !limit || limit > 100 || (page - 1) * limit > MAX_ID ||
@@ -78,13 +77,14 @@ export function workspaceDetail(workspace) {
     const pengajuanId = id(params.pengajuanId);
     return pengajuanId && Object.keys(query).length === 1 && WORKSPACE_STAGES.includes(query.tahap)
       ? { pengajuanId, tahap: query.tahap } : null;
-  }, (db, actor, { pengajuanId, tahap }) => readKaprodiWorkspace(db, workspace, actor, tahap, pengajuanId));
+  }, (db, actor, { pengajuanId, tahap }) => getKaprodiWorkspaceApplication(db, workspace, actor, tahap, pengajuanId));
 }
 
 function iscpApplication(request, extras = []) {
   const { params, query } = request;
-  if (query.tahap !== 'ISCP' || Object.keys(query).some((key) => key !== 'tahap' && !extras.includes(key))) return null;
-  return id(params.pengajuanId);
+  if (!['ISCP', 'TA'].includes(query.tahap) || Object.keys(query).some((key) => key !== 'tahap' && !extras.includes(key))) return null;
+  const applicationId = id(params.pengajuanId);
+  return applicationId ? { applicationId, stage: query.tahap } : null;
 }
 
 function objectWithKeys(body, keys) {
@@ -96,27 +96,33 @@ const integerId = (value) => Number.isInteger(value) ? id(String(value)) : null;
 
 export const quotaPeriods = handler(({ query }) => Object.keys(query).length === 0, listQuotaPeriods);
 
-export const supervisorQuotas = handler(({ params, query }) => {
+function quotaListInput({ params, query }, scopes, defaultScope) {
   const periodId = id(params.periodeId);
   const page = query.page === undefined ? 1 : id(query.page);
-  const scope = query.cakupan;
+  const scope = query.cakupan ?? defaultScope;
   const q = query.q ?? '';
-  if (Object.keys(query).some((key) => !['cakupan', 'page', 'q'].includes(key)) ||
+  const allowed = ['cakupan', 'page', 'q'];
+  if (Object.keys(query).some((key) => !allowed.includes(key)) ||
     !periodId || !page || (page - 1) * QUOTA_PAGE_SIZE > MAX_ID ||
-    !KUOTA_SCOPES.includes(scope) || typeof q !== 'string' || q.trim().length > 100) return null;
+    !scopes.includes(scope) || typeof q !== 'string' || q.trim().length > 100) return null;
   return { periodId, page, scope, q: q.trim() };
-}, listSupervisorQuotas);
+}
 
-export const supervisorQuotaSave = handler(({ params, body, query }) => {
+function quotaSaveInput({ params, body, query }, scopes, defaultScope) {
   const periodId = id(params.periodeId);
   const lecturerId = id(params.dosenId);
   if (Object.keys(query).length || !periodId || !lecturerId ||
     !objectWithKeys(body, ['cakupan', 'batas_kuota'])) return null;
-  const { cakupan, batas_kuota } = body;
-  if (!KUOTA_SCOPES.includes(cakupan) || !Number.isInteger(batas_kuota) ||
+  const { cakupan = defaultScope, batas_kuota } = body;
+  if (!scopes.includes(cakupan) || !Number.isInteger(batas_kuota) ||
     batas_kuota < 0 || batas_kuota > MAX_ID) return null;
   return { periodId, lecturerId, scope: cakupan, limit: batas_kuota };
-}, saveSupervisorQuota);
+}
+
+export const supervisorQuotas = handler((request) => quotaListInput(request, KUOTA_SCOPES), listSupervisorQuotas);
+export const supervisorQuotaSave = handler((request) => quotaSaveInput(request, KUOTA_SCOPES), saveSupervisorQuota);
+export const reviewerQuotas = handler((request) => quotaListInput(request, REVIEWER_QUOTA_SCOPES, 'KP'), listReviewerQuotas);
+export const reviewerQuotaSave = handler((request) => quotaSaveInput(request, REVIEWER_QUOTA_SCOPES, 'KP'), saveReviewerQuota);
 
 function supervisorReason(text) {
   if (typeof text !== 'string') return null;
@@ -156,13 +162,13 @@ export const iscpSupervisorCandidates = handler((request) => {
   const parsedLimit = id(limit);
   if (!applicationId || !parsedPage || !parsedLimit || parsedLimit > 100 ||
       (parsedPage - 1) * parsedLimit > MAX_ID || typeof q !== 'string' || q.trim().length > 100) return null;
-  return { applicationId, query: { q: q.trim(), page: parsedPage, limit: parsedLimit } };
-}, (db, actor, { applicationId, query }) => listIscpSupervisorCandidates(db, actor, applicationId, query));
+  return { ...applicationId, query: { q: q.trim(), page: parsedPage, limit: parsedLimit } };
+}, (db, actor, { applicationId, stage, query }) => listIscpSupervisorCandidates(db, actor, applicationId, query, stage));
 
 export const iscpSupervisorRetry = handler((request) => {
   const applicationId = iscpApplication(request);
   return applicationId && (request.body === undefined || objectWithKeys(request.body, [])) ? applicationId : null;
-}, retryIscpInheritance);
+}, (db, actor, { applicationId, stage }) => retryIscpInheritance(db, actor, applicationId, stage));
 
 export const iscpSupervisorAssign = handler((request) => {
   const applicationId = iscpApplication(request);
@@ -173,8 +179,8 @@ export const iscpSupervisorAssign = handler((request) => {
   const topicId = integerId(body.expected_versi_topik_id);
   const reason = supervisorReason(body.alasan);
   return dosenId && proposalId && topicId && (body.alasan === undefined || reason)
-    ? { applicationId, input: { dosenId, proposalId, topicId, reason } } : null;
-}, (db, actor, { applicationId, input }) => assignIscpSupervisorManually(db, actor, applicationId, input));
+    ? { ...applicationId, input: { dosenId, proposalId, topicId, reason } } : null;
+}, (db, actor, { applicationId, stage, input }) => assignIscpSupervisorManually(db, actor, applicationId, input, stage));
 
 export const iscpSupervisorReplace = handler((request) => {
   const applicationId = iscpApplication(request);
@@ -184,5 +190,5 @@ export const iscpSupervisorReplace = handler((request) => {
   const expectedAssignmentId = integerId(body.expected_penugasan_id);
   const reason = supervisorReason(body.alasan);
   return dosenId && expectedAssignmentId && reason
-    ? { applicationId, input: { dosenId, expectedAssignmentId, reason } } : null;
-}, (db, actor, { applicationId, input }) => replaceIscpSupervisor(db, actor, applicationId, input));
+    ? { ...applicationId, input: { dosenId, expectedAssignmentId, reason } } : null;
+}, (db, actor, { applicationId, stage, input }) => replaceIscpSupervisor(db, actor, applicationId, input, stage));

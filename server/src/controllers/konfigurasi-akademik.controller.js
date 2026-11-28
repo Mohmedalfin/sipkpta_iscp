@@ -59,34 +59,34 @@ const checkedBody = (fields, action) => (request) => {
   return action(request);
 };
 
-export const periodsIndex = (prisma) => (request, response, next) => {
+export const listPeriodsController = (prisma) => (request, response, next) => {
   const query = listQuery(request, 'period');
   if (!query) return invalid(response);
   return send(() => listPeriods(prisma, query))(request, response, next);
 };
-export const periodDetail = (prisma) => send(withId((_, recordId) => getPeriod(prisma, recordId)));
-export const periodCreate = (prisma) => send(checkedBody(periodFields, (request) =>
+export const getPeriodController = (prisma) => send(withId((_, recordId) => getPeriod(prisma, recordId)));
+export const createPeriodController = (prisma) => send(checkedBody(periodFields, (request) =>
   createPeriod(prisma, request.body)), 201);
-export const periodUpdate = (prisma) => send(withId(checkedBody(periodFields, (request) =>
+export const updatePeriodController = (prisma) => send(withId(checkedBody(periodFields, (request) =>
   updatePeriod(prisma, id(request.params.id), request.body))));
-export const periodToggle = (prisma, active) => send(withId((_, recordId) =>
+export const setPeriodActiveController = (prisma, active) => send(withId((_, recordId) =>
   setPeriodActive(prisma, recordId, active)));
 
-export const schedulesIndex = (prisma) => (request, response, next) => {
+export const listSchedulesController = (prisma) => (request, response, next) => {
   const query = listQuery(request, 'schedule');
   if (!query) return invalid(response);
   return send(() => listSchedules(prisma, query))(request, response, next);
 };
-export const scheduleDetail = (prisma) => send(withId((_, recordId) => getSchedule(prisma, recordId)));
-export const scheduleCreate = (prisma) => send(checkedBody(scheduleFields, (request) =>
+export const getScheduleController = (prisma) => send(withId((_, recordId) => getSchedule(prisma, recordId)));
+export const createScheduleController = (prisma) => send(checkedBody(scheduleFields, (request) =>
   createSchedule(prisma, request.body, request.auth.user.id)), 201);
-export const scheduleUpdate = (prisma) => send(withId(checkedBody(scheduleFields, (request) =>
+export const updateScheduleController = (prisma) => send(withId(checkedBody(scheduleFields, (request) =>
   updateSchedule(prisma, id(request.params.id), request.body))));
-export const scheduleToggle = (prisma, active) => send(withId((_, recordId) =>
+export const setScheduleActiveController = (prisma, active) => send(withId((_, recordId) =>
   setScheduleActive(prisma, recordId, active)));
 
-export const stagesIndex = (prisma) => send(() => listStages(prisma));
-export const stageDetail = (prisma) => send(withId((_, recordId) => getStage(prisma, recordId)));
+export const listStagesController = (prisma) => send(() => listStages(prisma));
+export const getStageController = (prisma) => send(withId((_, recordId) => getStage(prisma, recordId)));
 function pageQuery(query, allowed) {
   if (Object.keys(query).some((key) => !allowed.includes(key))) return null;
   const page = query.page === undefined ? 1 : id(query.page);
@@ -100,7 +100,7 @@ function activeFilter(value) {
   if (value === 'false') return false;
   return undefined;
 }
-export const documentTypesIndex = (prisma) => (request, response, next) => {
+export const listDocumentTypesController = (prisma) => (request, response, next) => {
   const pagination = pageQuery(request.query, ['page', 'limit', 'search', 'is_aktif']);
   const is_aktif = activeFilter(request.query.is_aktif);
   const search = request.query.search === undefined ? '' : request.query.search;
@@ -108,14 +108,14 @@ export const documentTypesIndex = (prisma) => (request, response, next) => {
   return send(() => listDocumentTypes(prisma, { ...pagination, search: search.trim(), is_aktif }))(request, response, next);
 };
 const documentFields = ['kode_jenis', 'nama_jenis', 'deskripsi', 'format_diizinkan', 'maks_ukuran_mb', 'is_aktif'];
-export const documentTypeCreate = (prisma) => send(checkedBody(documentFields, (request) =>
+export const createDocumentTypeController = (prisma) => send(checkedBody(documentFields, (request) =>
   createDocumentType(prisma, request.body)), 201);
-export const documentTypeUpdate = (prisma) => send(withId(checkedBody(documentFields, (request) =>
+export const updateDocumentTypeController = (prisma) => send(withId(checkedBody(documentFields, (request) =>
   updateDocumentType(prisma, id(request.params.id), request.body))));
 const requirementFields = ['periode_akademik_id', 'tahap_akademik_id', 'jenis_pengajuan',
   'pilihan_topik', 'jenis_dokumen_id', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya',
   'petunjuk', 'urutan_tampil', 'is_aktif'];
-export const requirementsIndex = (prisma) => (request, response, next) => {
+export const listRequirementsController = (prisma) => (request, response, next) => {
   const pagination = pageQuery(request.query, ['page', 'limit', 'periode', 'tahap',
     'jenis_pengajuan', 'pilihan_topik', 'jenis_dokumen', 'is_aktif']);
   const is_aktif = activeFilter(request.query.is_aktif);
@@ -131,16 +131,16 @@ export const requirementsIndex = (prisma) => (request, response, next) => {
     jenis_pengajuan: request.query.jenis_pengajuan, pilihan_topik: request.query.pilihan_topik };
   return send(() => listRequirements(prisma, query))(request, response, next);
 };
-export const requirementCreate = (prisma) => send(checkedBody(requirementFields, (request) =>
+export const createRequirementController = (prisma) => send(checkedBody(requirementFields, (request) =>
   createRequirement(prisma, request.body)), 201);
-export const requirementUpdate = (prisma) => send(withId(checkedBody([
+export const updateRequirementController = (prisma) => send(withId(checkedBody([
   'petunjuk', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya', 'urutan_tampil', 'is_aktif',
 ], (request) =>
   updateRequirement(prisma, id(request.params.id), request.body))));
 
-export const dispositionScheduleNotice = (prisma) => send(() => publicSupervisorDispositionSchedules(prisma));
+export const listDispositionScheduleNoticesController = (prisma) => send(() => publicSupervisorDispositionSchedules(prisma));
 
-export const availability = (prisma) => (request, response, next) => {
+export const getAcademicAvailabilityController = (prisma) => (request, response, next) => {
   if (Object.keys(request.query).some((key) => !['tahap', 'jenis_proses'].includes(key)) ||
     !['KP', 'ISCP', 'TA'].includes(request.query.tahap) ||
     !JENIS_PROSES.includes(request.query.jenis_proses)) return invalid(response);
@@ -148,15 +148,15 @@ export const availability = (prisma) => (request, response, next) => {
 };
 
 const kurikulumFields = ['kode_kurikulum', 'nama_kurikulum', 'tahun_mulai_berlaku', 'keterangan', 'is_aktif'];
-export const kurikulumIndex = (prisma) => (request, response, next) => {
+export const listKurikulumController = (prisma) => (request, response, next) => {
   const pagination = pageQuery(request.query, ['page', 'limit', 'search', 'is_aktif']);
   const is_aktif = activeFilter(request.query.is_aktif);
   const search = request.query.search === undefined ? '' : request.query.search;
   if (!pagination || is_aktif === undefined || typeof search !== 'string' || search.length > 100) return invalid(response);
   return send(() => listKurikulum(prisma, { ...pagination, search: search.trim(), is_aktif }))(request, response, next);
 };
-export const kurikulumDetail = (prisma) => send(withId((_, recordId) => getKurikulum(prisma, recordId)));
-export const kurikulumCreate = (prisma) => send(checkedBody(kurikulumFields, (request) =>
+export const getKurikulumController = (prisma) => send(withId((_, recordId) => getKurikulum(prisma, recordId)));
+export const createKurikulumController = (prisma) => send(checkedBody(kurikulumFields, (request) =>
   createKurikulum(prisma, request.body)), 201);
-export const kurikulumUpdate = (prisma) => send(withId(checkedBody(kurikulumFields, (request) =>
+export const updateKurikulumController = (prisma) => send(withId(checkedBody(kurikulumFields, (request) =>
   updateKurikulum(prisma, id(request.params.id), request.body))));

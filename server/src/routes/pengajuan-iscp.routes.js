@@ -1,22 +1,35 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
-  iscpDetail, iscpDocument, iscpDownload, iscpDraft, iscpHistory, iscpList,
-  iscpRevision, iscpSubmit, iscpUpdate, iscpUploadLimit,
+  getOwnIscpApplicationController,
+  writeIscpDocumentController,
+  downloadIscpDocumentController,
+  createIscpDraftController,
+  getOwnIscpApplicationHistoryController,
+  listOwnIscpApplicationsController,
+  reviseIscpApplicationController,
+  submitIscpApplicationController,
+  updateIscpDraftController,
+  iscpUploadLimit,
 } from '../controllers/pengajuan-iscp.controller.js';
-
-export function createPengajuanIscpRoutes({ prisma }) {
+export function createPengajuanIscpRoutes({
+  prisma
+}) {
   const router = Router();
+  router.use((request, response, next) => {
+    response.locals.applicationStage = 'ISCP';
+    next();
+  });
   router.use(authenticate(prisma), authorizeRoles('MAHASISWA'));
-  router.get('/', iscpList);
-  router.post('/', iscpDraft);
-  router.get('/:id', iscpDetail);
-  router.patch('/:id', iscpUpdate);
-  router.post('/:id/dokumen', iscpUploadLimit, iscpDocument);
-  router.get('/:id/dokumen/:docId/file', iscpDownload);
-  router.post('/:id/kirim', iscpSubmit);
-  router.post('/:id/revisi', iscpUploadLimit, iscpRevision);
-  router.get('/:id/riwayat', iscpHistory);
+  router.get('/', listOwnIscpApplicationsController);
+  router.post('/', createIscpDraftController);
+  router.get('/:id', getOwnIscpApplicationController);
+  router.patch('/:id', updateIscpDraftController);
+  router.post('/:id/dokumen', iscpUploadLimit, writeIscpDocumentController);
+  router.get('/:id/dokumen/:docId/file', downloadIscpDocumentController);
+  router.post('/:id/kirim', submitIscpApplicationController);
+  router.post('/:id/revisi', iscpUploadLimit, reviseIscpApplicationController);
+  router.get('/:id/riwayat', getOwnIscpApplicationHistoryController);
   return router;
 }

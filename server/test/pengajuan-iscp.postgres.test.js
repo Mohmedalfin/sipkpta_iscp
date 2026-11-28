@@ -1,3 +1,6 @@
+import { requireSemesterQuota, requireAssignmentQuota, semesterQuota } from '../src/services/semester-quota.service.js';
+import { serializable } from '../src/services/pengajuan-kp.service.js';
+import { supervisorInheritanceSource } from '../src/services/supervisor-inheritance-policy.service.js';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -10,7 +13,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { writePrivateDocument } from '../src/services/data-diri.service.js';
-import { isSupabaseStorageConfigured } from '../src/services/storage.service.js';
+import { isSupabaseStorageConfigured } from '../src/services/supabase-storage.service.js';
 
 const DATABASE = 'sipkita_test_kp_d1_spp_20261105070147_1066f27b';
 const ROOT = '/api/mahasiswa/pengajuan-iscp';
@@ -21,6 +24,13 @@ const SUPERVISORS = '/api/kaprodi/manajemen-pembimbing';
 const ELIGIBILITY = '/api/mahasiswa/kelayakan-iscp';
 const RULES = '/api/admin-prodi/konfigurasi/persyaratan-pengajuan';
 const PROPOSAL = 'PROPOSAL_ISCP';
+
+test('kebijakan warisan hanya menerima tahap tujuan lanjutan', () => {
+  assert.equal(supervisorInheritanceSource('ISCP'), 'KP');
+  assert.equal(supervisorInheritanceSource('TA'), 'ISCP');
+  assert.equal(supervisorInheritanceSource('KP'), null);
+  assert.equal(supervisorInheritanceSource('LAIN'), null);
+});
 
 function pdf() {
   let content = '%PDF-1.4\n';
@@ -111,6 +121,17 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       await db.jadwalProses.create({ data: { periode_akademik_id: id, tahap_akademik_id: iscp,
         jenis_proses: 'DISPOSISI_PEMBIMBING', tanggal_buka: new Date(now - 3600000),
         tanggal_tutup: new Date(now + 3600000), dibuat_oleh_user_id: admin.id } });
+      // Explicit semester budgets for workflow fixtures. Missing budgets remain zero.
+      await db.kuotaReviewer.createMany({ data: [reviewer, secondReviewer, replacementReviewer].map((actor) => ({
+        periode_akademik_id: id, dosen_id: actor.profileId, cakupan: 'GABUNGAN', batas_kuota: 100,
+        diubah_oleh_user_id: kaprodi.id,
+      })) });
+      await db.kuotaBimbingan.createMany({ data: [previousMentor, completionMentor, newMentor].map((actor) => ({
+        periode_akademik_id: id, dosen_id: actor.profileId, batas_kuota: 100, diubah_oleh_user_id: kaprodi.id,
+      })) });
+      // KP stays open while ISCP's own review window is tested independently.
+      await db.jadwalProses.create({ data: { periode_akademik_id: id, tahap_akademik_id: kp,
+        jenis_proses: 'REVIEW_PROPOSAL', ...scheduleInput(-1, 1), dibuat_oleh_user_id: kaprodi.id } });
       return id;
     }
     const current = await makePeriod('I', 'GANJIL');
@@ -675,21 +696,149 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       const query = path + '?cakupan=KP&q=' + tag;
       const before = expect(await req(query, kaprodi), 200).items.find((row) => row.id === lecturer);
       assert.equal(before.kuota, null);
+      assert.equal(before.sisa, 0);
       assert.equal(expect(await put(5), 200).batas_kuota, 5);
       assert.equal(expect(await put(0), 200).batas_kuota, 0);
       assert.equal(expect(await put(0), 200).batas_kuota, 0);
-      expect(await put(2, 'GABUNGAN'), 409, 'QUOTA_SCOPE_CONFLICT');
+      expect(await put(2, 'GABUNGAN'), 200);
       const after = expect(await req(query, kaprodi), 200).items.find((row) => row.id === lecturer);
-      assert.equal(after.kuota.batas_kuota, 0);
+      assert.equal(after.kuota, null);
+      assert.equal(after.konflik_cakupan, 'GABUNGAN');
       const [merged, conflicting] = await Promise.all([
         put(4, 'GABUNGAN', kaprodi, previousMentor.profileId),
         put(2, 'ISCP', kaprodi, previousMentor.profileId),
       ]);
-      assert.deepEqual([merged.status, conflicting.status].sort(), [200, 409]);
+      assert.deepEqual([merged.status, conflicting.status].sort(), [200, 200]);
       assert.equal(await db.kuotaBimbingan.count({ where: {
         periode_akademik_id: current, dosen_id: previousMentor.profileId,
       } }), 1);
-      assert.equal(await db.auditLog.count({ where: { aktor_user_id: kaprodi.id, aksi: 'KUOTA_BIMBINGAN_SIMPAN' } }), 3);
+      assert.equal(await db.auditLog.count({ where: { aktor_user_id: kaprodi.id, aksi: 'KUOTA_BIMBINGAN_SIMPAN' } }), 5);
+    });
+
+    await t.test('kuota Reviewer KP menolak perebutan slot dan mempertahankan pemakaian setelah ACC', async () => {
+      const period = await makePeriod('F', 'GENAP');
+      const quota = WORKSPACE + '/kuota/' + period;
+      const lecturer = reviewer.profileId;
+      const setQuota = (limit, actor = kaprodi) =>
+        req(quota + '/' + lecturer, actor, 'PUT', { batas_kuota: limit });
+      const usage = async () => expect(await req(quota + '?q=' + tag, kaprodi), 200)
+        .items.find((row) => row.id === lecturer);
+      const assign = (id) => req('/api/kaprodi/pengajuan/' + id + '/reviewer', kaprodi, 'POST', { dosen_ids: [lecturer] });
+      const [first, second] = await Promise.all([owner, outsider].map((student) => db.pengajuan.create({
+        data: { mahasiswa_id: student.profileId, periode_akademik_id: period, tahap_akademik_id: kp,
+          jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'DIAJUKAN', diajukan_at: new Date() },
+        select: { id: true },
+      })));
+      expect(await setQuota(1, reviewer), 403);
+      expect(await setQuota(-1), 400);
+      assert.equal(expect(await setQuota(1), 200).batas_kuota, 1);
+      expect(await req('/api/kaprodi/penugasan-reviewer/bulk', kaprodi, 'POST', {
+        pengajuan_ids: [first.id, second.id], dosen_id: lecturer,
+      }), 409, 'REVIEWER_QUOTA_EXCEEDED');
+      assert.equal((await usage()).terpakai, 0);
+      const results = await Promise.all([assign(first.id), assign(second.id)]);
+      assert.deepEqual(results.map((entry) => entry.status).sort(), [200, 409]);
+      assert.equal(results.find((entry) => entry.status === 409).error.code, 'REVIEWER_QUOTA_EXCEEDED');
+      assert.equal((await usage()).sisa, 0);
+      const [winner, loser] = results[0].status === 200 ? [first, second] : [second, first];
+      const assignment = await db.penugasanDosen.findFirstOrThrow({
+        where: { pengajuan_id: winner.id, dosen_id: lecturer, jenis_penugasan: 'REVIEWER' },
+      });
+      await db.reviewProposal.create({ data: {
+        penugasan_dosen_id: assignment.id, hasil_review: 'LAYAK', selesai_review_at: new Date(),
+      } });
+      assert.equal((await usage()).terpakai, 1);
+      const rule = await db.aturanPenyelesaianTahap.findFirstOrThrow({ where: { tahap_akademik_id: kp } });
+      await db.penyelesaianTahap.create({ data: { pengajuan_id: winner.id,
+        aturan_penyelesaian_tahap_id: rule.id, jumlah_bimbingan_saat_acc: 1, minimal_bimbingan_saat_acc: 1,
+        disetujui_oleh_user_id: completionMentor.id, disetujui_at: new Date() } });
+      assert.equal((await usage()).sisa, 0);
+      expect(await assign(loser.id), 409, 'REVIEWER_QUOTA_EXCEEDED');
+      expect(await setQuota(2), 200);
+      expect(await assign(loser.id), 200);
+      assert.equal((await usage()).terpakai, 2);
+      assert.equal(expect(await setQuota(0), 200).batas_kuota, 0);
+      assert.equal((await usage()).sisa, 0);
+      assert.equal((await usage()).terpakai, 2);
+    });
+
+    await t.test('kuota Reviewer gabungan berbagi slot KP dan ISCP dengan pilihan cakupan tervalidasi', async () => {
+      const iscpApplication = await preparedIscp('G');
+      const period = iscpApplication.period;
+      const quota = WORKSPACE + '/kuota/' + period;
+      const lecturer = secondReviewer.profileId;
+      const setQuota = (cakupan, batas_kuota) =>
+        req(quota + '/' + lecturer, kaprodi, 'PUT', { cakupan, batas_kuota });
+      const read = async (scope) => expect(await req(quota + '?q=' + tag + '&cakupan=' + scope, kaprodi), 200)
+        .items.find((row) => row.id === lecturer);
+      expect(await setQuota('INVALID', 1), 400, 'VALIDATION_ERROR');
+      expect(await setQuota('GABUNGAN', 1), 200);
+      expect(await setQuota('ISCP', 1), 200);
+      expect(await setQuota('GABUNGAN', 1), 200);
+      assert.equal((await read('ISCP')).konflik_cakupan, 'GABUNGAN');
+      const kpApplication = await db.pengajuan.create({ data: {
+        mahasiswa_id: outsider.profileId, periode_akademik_id: period, tahap_akademik_id: kp,
+        jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'DIAJUKAN', diajukan_at: new Date(),
+      }, select: { id: true } });
+      expect(await req('/api/kaprodi/pengajuan/' + kpApplication.id + '/reviewer', kaprodi, 'POST', {
+        dosen_ids: [lecturer],
+      }), 200);
+      assert.equal((await read('GABUNGAN')).sisa, 0);
+      const assignIscp = () => ws('/' + iscpApplication.id + '/reviewer', kaprodi, 'POST', { dosen_ids: [lecturer] });
+      expect(await assignIscp(), 409, 'REVIEWER_QUOTA_EXCEEDED');
+      const rule = await db.aturanPenyelesaianTahap.findFirstOrThrow({ where: { tahap_akademik_id: kp } });
+      await db.penyelesaianTahap.create({ data: { pengajuan_id: kpApplication.id,
+        aturan_penyelesaian_tahap_id: rule.id, jumlah_bimbingan_saat_acc: 1, minimal_bimbingan_saat_acc: 1,
+        disetujui_oleh_user_id: completionMentor.id, disetujui_at: new Date() } });
+      assert.equal((await read('GABUNGAN')).sisa, 0);
+      expect(await assignIscp(), 409, 'REVIEWER_QUOTA_EXCEEDED');
+      expect(await setQuota('GABUNGAN', 2), 200);
+      expect(await assignIscp(), 200);
+      assert.equal((await read('GABUNGAN')).sisa, 0);
+    });
+
+    await t.test('kuota semester baru nol, reservasi bimbingan bersaing atomik dan ACC tidak melepas slot', async () => {
+      const period = await makePeriod('Q', 'GENAP');
+      const lecturer = newMentor.profileId;
+      await db.kuotaBimbingan.deleteMany({ where: { periode_akademik_id: period } });
+      await db.kuotaReviewer.deleteMany({ where: { periode_akademik_id: period } });
+      const quota = () => semesterQuota(db, 'PEMBIMBING', period, lecturer, 'KP');
+      assert.equal((await quota()).batas_kuota, 0);
+      assert.equal((await quota()).terpakai, 0);
+      assert.equal((await semesterQuota(db, 'REVIEWER', period, reviewer.profileId, 'KP')).batas_kuota, 0);
+      await assert.rejects(() => serializable(db, (tx) =>
+        requireSemesterQuota(tx, 'PEMBIMBING', period, lecturer, 'KP')), { code: 'SUPERVISOR_QUOTA_EXCEEDED' });
+      const applications = await Promise.all([owner, outsider].map((student) => db.pengajuan.create({ data: {
+        mahasiswa_id: student.profileId, periode_akademik_id: period, tahap_akademik_id: kp,
+        jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU',
+      } })));
+      const path = '/api/kaprodi/manajemen-pembimbing/kuota/' + period + '/' + lecturer;
+      expect(await req(path, kaprodi, 'PUT', { cakupan: 'KP', batas_kuota: 1 }), 200);
+      const reserve = (application) => serializable(db, async (tx) => {
+        await requireSemesterQuota(tx, 'PEMBIMBING', period, lecturer, 'KP', application.id);
+        await tx.pengajuan.update({ where: { id: application.id }, data: { usulan_pembimbing_id: lecturer } });
+      });
+      const claims = await Promise.allSettled(applications.map(reserve));
+      assert.equal(claims.filter((result) => result.status === 'fulfilled').length, 1);
+      assert.equal(claims.find((result) => result.status === 'rejected').reason.code, 'SUPERVISOR_QUOTA_EXCEEDED');
+      const winner = applications[claims.findIndex((result) => result.status === 'fulfilled')];
+      await serializable(db, async (tx) => {
+        await requireAssignmentQuota(tx, 'PEMBIMBING', winner.id, lecturer);
+        await tx.penugasanDosen.create({ data: { pengajuan_id: winner.id, dosen_id: lecturer,
+          jenis_penugasan: 'PEMBIMBING', sumber_penugasan: 'KAPRODI', ditetapkan_oleh_user_id: kaprodi.id } });
+      });
+      assert.equal((await quota()).terpakai, 1);
+      const rule = await db.aturanPenyelesaianTahap.findFirstOrThrow({ where: { tahap_akademik_id: kp } });
+      await db.penyelesaianTahap.create({ data: { pengajuan_id: winner.id,
+        aturan_penyelesaian_tahap_id: rule.id, jumlah_bimbingan_saat_acc: 1, minimal_bimbingan_saat_acc: 1,
+        disetujui_oleh_user_id: completionMentor.id, disetujui_at: new Date() } });
+      assert.equal((await quota()).terpakai, 1);
+      assert.equal((await quota()).sisa, 0);
+      await db.periodeAkademik.update({ where: { id: period }, data: {
+        tanggal_mulai: new Date(Date.now() - 10 * 86400000), tanggal_selesai: new Date(Date.now() - 2 * 86400000),
+      } });
+      await assert.rejects(() => serializable(db, (tx) =>
+        requireSemesterQuota(tx, 'PEMBIMBING', period, lecturer, 'KP', winner.id)), { code: 'QUOTA_PERIOD_CLOSED' });
     });
 
     await t.test('draf reviewer tersimpan lintas permintaan dan penetapan satuan maupun massal atomik', async () => {
@@ -787,6 +936,9 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       expect(await schedule(first, -2, -1), 200);
       expect(await finalize([drafts[0]]), 409, 'SUPERVISOR_DISPOSITION_CLOSED');
       for (const target of [first, second]) expect(await schedule(target, -1, 1), 200);
+      const held = expect(await su(first.id, '/wariskan-ulang', kaprodi, {}), 200);
+      assert.equal(held.reason_code, 'SUPERVISOR_DRAFT_PENDING');
+      assert.deepEqual(await activeMentors(first.id), []);
       assert.equal(notice(expect(await req(noticePath, owner), 200)).status_jadwal, 'DIBUKA');
       assert.equal((await read(first)).draf_pembimbing.siap_ditetapkan, true);
       const ready = expect(await su('', '', kaprodi, undefined, '&draf_siap=1&periode=' + first.period), 200);
@@ -808,8 +960,33 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.equal(assigned.asal_penugasan_id, official.pembimbing.penugasan_id);
     });
 
+    const inheritanceLecturer = completionMentor.profileId;
+    async function configureInheritanceQuota(period, scope, limit) {
+      await db.kuotaBimbingan.deleteMany({ where: { periode_akademik_id: period, dosen_id: inheritanceLecturer } });
+      const quotaPath = SUPERVISORS + '/kuota/' + period + '/' + inheritanceLecturer;
+      if (scope !== 'GABUNGAN') {
+        expect(await req(quotaPath, kaprodi, 'PUT', { cakupan: 'KP', batas_kuota: 15 }), 200);
+      }
+      if (limit !== null) {
+        expect(await req(quotaPath, kaprodi, 'PUT', { cakupan: scope, batas_kuota: limit }), 200);
+      }
+    }
+    async function assertInheritanceUsage(period, scope, limit) {
+      const quotaPath = SUPERVISORS + '/kuota/' + period;
+      const usage = expect(await req(quotaPath + '?cakupan=' + scope + '&q=' + tag, kaprodi), 200)
+        .items.find((item) => item.id === inheritanceLecturer);
+      assert.equal(usage.batas_manual, limit);
+      assert.equal(usage.sisa, 0);
+      assert.equal(usage.terpakai, 1);
+      assert.deepEqual(usage.beban.per_tahap.ISCP, { warisan: 1, manual: 0, reservasi: 0, total: 1 });
+      if (scope !== 'GABUNGAN') {
+        assert.equal((await semesterQuota(db, 'PEMBIMBING', period, inheritanceLecturer, 'KP')).sisa, 15);
+      }
+    }
+
     await t.test('ACC Admin terakhir mewariskan Pembimbing LANJUT secara atomik dengan audit', async () => {
       const target = await preparedIscp('K');
+      await configureInheritanceQuota(target.period, 'ISCP', null);
       expect(await target.review(), 200);
       assert.equal((await activeMentors(target.id)).length, 0);
       const before = expect(await su(target.id), 200).item;
@@ -824,6 +1001,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.equal((await activeMentors(target.id)).length, 0);
       const approved = expect(await target.approve(), 200);
       assert.equal(approved.finalisasi.pembimbing.asal_penugasan_id, historicalSource.id);
+      await assertInheritanceUsage(target.period, 'ISCP', null);
       const repeated = expect(await su(target.id, '/wariskan-ulang', kaprodi, {}), 200);
       assert.equal(repeated.result, 'already_assigned');
       const [assignment] = await activeMentors(target.id);
@@ -832,25 +1010,34 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
     });
 
     await t.test('ACC dan review paralel tetap menghasilkan satu warisan', async () => {
-      const target = await preparedIscp('L');
+      const target = await preparedIscp('L', 'BARU');
+      await configureInheritanceQuota(target.period, 'ISCP', 0);
       const [reviewed, approved] = await Promise.all([target.review(), target.approve()]);
       expect(reviewed, 200);
       expect(approved, 200);
       assert.equal((await activeMentors(target.id)).length, 1);
+      await assertInheritanceUsage(target.period, 'ISCP', 0);
       const alternate = await db.penugasanDosen.findUniqueOrThrow({ where: { id: currentKpMentor.id } });
       assert.equal(alternate.status_penugasan, 'AKTIF');
       assert.equal((await db.penugasanDosen.findUniqueOrThrow({ where: { id: earlierAssignment.id } })).status_penugasan, 'NONAKTIF');
     });
 
-    await t.test('sumber ambigu membuka fallback manual dan penggantian hanya sebelum bimbingan', async () => {
+    await t.test('sumber ambigu diblokir; sumber sah yang tidak eligible membuka fallback manual', async () => {
       const target = await preparedIscp('M', 'BARU');
       const overlap = await mentorRecord(previousMentor, -2500, 2500);
       try {
         expect(await target.review(), 200);
         const decision = expect(await target.approve(), 200);
-        assert.equal(decision.finalisasi.status_finalisasi, 'PERLU_PENETAPAN_MANUAL');
+        assert.equal(decision.finalisasi.status_finalisasi, 'BELUM_SIAP');
         assert.deepEqual(decision.finalisasi.reasons, ['PEMBIMBING_KP_AMBIGU']);
         assert.equal(decision.finalisasi.bimbingan_terbuka, false);
+        expect(await su(target.id, '/tetapkan', kaprodi, target.input), 409, 'APPLICATION_NOT_READY');
+      } finally { await db.penugasanDosen.delete({ where: { id: overlap.id } }); }
+      const setSourceStatus = (status_data) => db.dosen.update({
+        where: { id: completionMentor.profileId }, data: { status_data },
+      });
+      await setSourceStatus('NONAKTIF');
+      try {
         const listing = expect(await su('', '', kaprodi, undefined,
           '&periode=' + target.period + '&status=PERLU_PENETAPAN_MANUAL&limit=1'), 200);
         assert.equal(listing.pagination.total, 1);
@@ -859,10 +1046,16 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         expect(await su(target.id, '/tetapkan', owner, target.input), 403);
         expect(await su(target.id, '/kandidat', reviewer), 403);
         const candidates = expect(await su(target.id, '/kandidat', kaprodi, undefined, '&q=' + tag + '&limit=10'), 200);
-        assert.equal(candidates.items.length, 3);
+        assert.equal(candidates.items.length, 2);
         expect(await su(target.id, '/tetapkan', kaprodi, { ...target.input, dosen_id: reviewer.profileId }), 422, 'INVALID_SUPERVISOR');
         expect(await su(target.id, '/tetapkan', kaprodi, { ...target.input,
           expected_versi_topik_id: originalVersion.id }), 409, 'STALE_PROPOSAL');
+        const quotaPath = SUPERVISORS + '/kuota/' + target.period + '/' + newMentor.profileId;
+        expect(await req(quotaPath, kaprodi, 'PUT', { cakupan: 'ISCP', batas_kuota: 0 }), 200);
+        expect(await su(target.id, '/tetapkan', kaprodi, target.input), 409, 'SUPERVISOR_QUOTA_EXCEEDED');
+        expect(await su(target.id, '/tetapkan', kaprodi, { ...target.input, skipQuota: true, sumber_penugasan: 'WARISAN' }), 400);
+        assert.deepEqual(await activeMentors(target.id), []);
+        expect(await req(quotaPath, kaprodi, 'PUT', { cakupan: 'ISCP', batas_kuota: 1 }), 200);
         const manual = expect(await su(target.id, '/tetapkan', kaprodi, target.input), 200);
         assert.equal(manual.pembimbing.tipe, 'KAPRODI');
         assert.equal(manual.bimbingan_terbuka, true);
@@ -883,11 +1076,12 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
           expect(await su(target.id, '/ganti', kaprodi, { ...replace, dosen_id_baru: newMentor.profileId,
             expected_penugasan_id: changed.pembimbing.penugasan_id }), 409, 'SUPERVISION_STARTED');
         } finally { await db.bimbingan.delete({ where: { id: recorded.id } }); }
-      } finally { await db.penugasanDosen.delete({ where: { id: overlap.id } }); }
+      } finally { await setSourceStatus('AKTIF'); }
     });
 
     await t.test('GET tetap read-only dan retry bersamaan tidak bisa ditimpa fallback manual', async () => {
       const target = await preparedIscp('N');
+      await configureInheritanceQuota(target.period, 'GABUNGAN', 0);
       const status = (value) => db.dosen.update({ where: { id: completionMentor.profileId }, data: { status_data: value } });
       await status('NONAKTIF');
       try {
@@ -900,6 +1094,19 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.equal(waiting.can_retry_inheritance, true);
       assert.equal(waiting.can_assign_pembimbing_manually, false);
       assert.equal((await activeMentors(target.id)).length, 0);
+      const calendar = await db.periodeAkademik.findUniqueOrThrow({ where: { id: target.period },
+        select: { tanggal_mulai: true, tanggal_selesai: true } });
+      try {
+        await db.periodeAkademik.update({ where: { id: target.period }, data: {
+          tanggal_mulai: new Date(Date.now() + 2 * 86400000),
+          tanggal_selesai: new Date(Date.now() + 3 * 86400000),
+        } });
+        const blocked = expect(await su(target.id, '/wariskan-ulang', kaprodi, {}), 200);
+        assert.equal(blocked.reason_code, 'QUOTA_PERIOD_CLOSED');
+        assert.equal((await activeMentors(target.id)).length, 0);
+      } finally {
+        await db.periodeAkademik.update({ where: { id: target.period }, data: calendar });
+      }
       const [first, second, manual] = await Promise.all([
         su(target.id, '/wariskan-ulang', kaprodi, {}), su(target.id, '/wariskan-ulang', kaprodi, {}),
         su(target.id, '/tetapkan', kaprodi, target.input),
@@ -909,6 +1116,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.ok(['INHERITANCE_AVAILABLE', 'SUPERVISOR_ALREADY_ASSIGNED'].includes(manual.error.code));
       assert.equal((await activeMentors(target.id)).length, 1);
       assert.equal((await activeMentors(target.id))[0].asal_penugasan_id, historicalSource.id);
+      await assertInheritanceUsage(target.period, 'GABUNGAN', 0);
     });
 
     await t.test('Bimbingan ISCP, koreksi versi, lampiran privat dan ACC individual/bulk menutup mutasi', async () => {
@@ -1051,6 +1259,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         await db.auditLog.deleteMany({ where: { aktor_user_id: { in: users } } });
         const periodScope = { periode_akademik_id: { in: periods } };
         await db.kuotaBimbingan.deleteMany({ where: periodScope });
+        await db.kuotaReviewer.deleteMany({ where: periodScope });
         await db.persyaratanPengajuan.deleteMany({ where: periodScope });
         await db.aturanPenyelesaianTahap.deleteMany({ where: periodScope });
         await db.jadwalProses.deleteMany({ where: periodScope });
@@ -1063,6 +1272,11 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         await db.verifikasiDataDiri.deleteMany({ where: ownerScope });
         await db.mahasiswa.deleteMany({ where: userScope });
         await db.dosen.deleteMany({ where: userScope });
+        const fixtureNotices = { dibuat_oleh_user_id: { in: users } };
+        await db.notifikasiPenerima.deleteMany({ where: { OR: [
+          { penerima_user_id: { in: users } }, { notifikasi: fixtureNotices },
+        ] } });
+        await db.notifikasi.deleteMany({ where: fixtureNotices });
         await db.user.deleteMany({ where: { id: { in: users } } });
       }
     } finally {

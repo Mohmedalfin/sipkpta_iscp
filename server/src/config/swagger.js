@@ -1,3 +1,4 @@
+import { taApiPaths } from './ta-openapi.js';
 import swaggerJSDoc from 'swagger-jsdoc';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -473,3 +474,5 @@ const swaggerOptions = {
 };
 
 export const openapiSpecification = swaggerJSDoc(swaggerOptions);
+
+Object.assign(openapiSpecification.paths, taApiPaths);

@@ -342,7 +342,7 @@ export async function confirmImport(prisma, kind, actorUserId, id, validate) {
   }
 }
 
-export async function errorWorkbook(prisma, kind, actorUserId, id) {
+export async function buildImportErrorWorkbook(prisma, kind, actorUserId, id) {
   const job = await ownedJob(prisma, kind, actorUserId, id);
   if (job.state === 'processing') {
     throw new MasterImportError(409, 'IMPORT_IN_PROGRESS', 'Impor sedang diproses.');

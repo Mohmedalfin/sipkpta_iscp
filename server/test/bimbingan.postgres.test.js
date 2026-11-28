@@ -10,7 +10,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { replacePembimbingKp } from '../src/services/finalisasi-kp.service.js';
-import { canReceiveKpEvent, subscribeToUser } from '../src/services/realtime.service.js';
+import { canReceiveApplicationEvent, subscribeToUser } from '../src/services/realtime.service.js';
 
 const TEST_DATABASE = 'sipkita_test_kp_d1_spp_20261105070147_1066f27b';
 
@@ -52,8 +52,9 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       assert.equal(identity.name, TEST_DATABASE);
       const migrations = await db.$queryRaw`SELECT migration_name FROM "_prisma_migrations"
         WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name`;
-      assert.equal(migrations.length, 6);
-      assert.equal(migrations.at(-1).migration_name, '20261106000000_kurikulum_master');
+      const expected = (await readdir(new URL('../prisma/migrations/', import.meta.url), { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+      assert.deepEqual(migrations.map((entry) => entry.migration_name), expected);
       const role = Object.fromEntries((await db.role.findMany({ where: { kode_peran: {
         in: ['MAHASISWA', 'PEMBIMBING', 'REVIEWER', 'KAPRODI'] } } })).map((item) => [item.kode_peran, item]));
       assert.equal(Object.keys(role).length, 4);
@@ -100,7 +101,7 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       }
       const stageId = existingKp?.id || ids.stage;
       ids.period = (await db.periodeAkademik.create({ data: { tahun_ajaran: `I${tag.slice(0, 3)}/2027`,
-        semester: 'GANJIL', tanggal_mulai: new Date('2026-08-01T00:00:00Z'),
+        semester: 'GANJIL', status_periode: 'AKTIF', tanggal_mulai: new Date('2026-08-01T00:00:00Z'),
         tanggal_selesai: new Date('2027-01-31T00:00:00Z') } })).id;
       const student = await user('a', 'MAHASISWA', 'student');
       const outsider = await user('b', 'MAHASISWA', 'student');
@@ -108,6 +109,11 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       const otherMentor = await user('other', 'PEMBIMBING', 'lecturer');
       const reviewer = await user('review', 'REVIEWER', 'lecturer');
       const kaprodi = await user('kaprodi', 'KAPRODI');
+      await db.jadwalProses.create({ data: {
+        periode_akademik_id: ids.period, tahap_akademik_id: stageId, jenis_proses: 'DISPOSISI_PEMBIMBING',
+        tanggal_buka: new Date(Date.now() - 3600000), tanggal_tutup: new Date(Date.now() + 3600000),
+        dibuat_oleh_user_id: kaprodi.id, is_aktif: true,
+      } });
       const application = await db.pengajuan.create({ data: { mahasiswa_id: student.profileId,
         periode_akademik_id: ids.period, tahap_akademik_id: stageId,
         jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'ACC' } });
@@ -189,8 +195,8 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         const [event] = events.mentor;
         assert.equal(event.type, 'bimbingan.updated');
         assert.equal(event.resource_id, application.id);
-        assert.ok(await canReceiveKpEvent(db, { id: mentor.id, activeRole: 'PEMBIMBING' }, event));
-        assert.equal(await canReceiveKpEvent(db, { id: otherMentor.id, activeRole: 'PEMBIMBING' }, event), false);
+        assert.ok(await canReceiveApplicationEvent(db, { id: mentor.id, activeRole: 'PEMBIMBING' }, event));
+        assert.equal(await canReceiveApplicationEvent(db, { id: otherMentor.id, activeRole: 'PEMBIMBING' }, event), false);
         assert.equal(events.otherMentor.length + events.outsider.length + events.reviewer.length, 0);
         assert.equal(await db.riwayatBimbingan.count({ where: { bimbingan_id: ids.first } }), 1);
         await assert.rejects(replacePembimbingKp(db, kaprodi.id, application.id,
@@ -454,6 +460,7 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
       })).map((notice) => notice.id);
       await db.notifikasiPenerima.deleteMany({ where: { notifikasi_id: { in: notificationIds } } });
       await db.notifikasi.deleteMany({ where: { id: { in: notificationIds } } });
+      if (ids.period) await db.jadwalProses.deleteMany({ where: { periode_akademik_id: ids.period } });
       await db.user.deleteMany({ where: { id: { in: ids.users } } });
       if (ids.period) await db.periodeAkademik.delete({ where: { id: ids.period } });
       if (ids.secondPeriod) await db.periodeAkademik.delete({ where: { id: ids.secondPeriod } });

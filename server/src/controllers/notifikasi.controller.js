@@ -44,10 +44,10 @@ export function listNotifikasiController(prisma) {
   };
 }
 
-export const countNotifikasiController = (prisma) => send((request) =>
+export const countUnreadNotifikasiController = (prisma) => send((request) =>
   countUnreadNotifikasi(prisma, request.auth.user.id));
 
-export function readNotifikasiController(prisma) {
+export function markNotifikasiReadController(prisma) {
   return (request, response, next) => {
     const id = notificationId(request.params.id);
     if (!id) return invalid(response);
@@ -55,5 +55,5 @@ export function readNotifikasiController(prisma) {
   };
 }
 
-export const readAllNotifikasiController = (prisma) => send((request) =>
+export const markAllNotifikasiReadController = (prisma) => send((request) =>
   markAllNotifikasiRead(prisma, request.auth.user.id));

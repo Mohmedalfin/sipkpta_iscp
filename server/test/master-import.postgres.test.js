@@ -45,14 +45,17 @@ async function request(base, path, { method = 'GET', token, body, file } = {}) {
 
 test('Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL terisolasi',
   { skip: !shouldRun }, async () => {
-    const sourceUrl = new URL(process.env.DATABASE_URL);
-    assert.equal(sourceUrl.pathname, '/sipkita_dev');
-    sourceUrl.pathname = '/sipkita_master_import_test';
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: sourceUrl.toString() }) });
+    const testUrl = new URL(process.env.DATABASE_URL);
+    const expectedDatabase = 'sipkita_master_import_test';
+    assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname));
+    assert.equal(testUrl.pathname, '/' + expectedDatabase);
+    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl.toString() }) });
     let server;
     let failure;
     let safeToClean = false;
     try {
+      const [{ name }] = await prisma.$queryRaw`SELECT current_database() AS name`;
+      assert.equal(name, expectedDatabase);
       assert.deepEqual(await counts(prisma), {
         users: 0, mahasiswa: 0, dosen: 0, userRoles: 0,
         sessions: 0, refreshTokens: 0, audits: 0,

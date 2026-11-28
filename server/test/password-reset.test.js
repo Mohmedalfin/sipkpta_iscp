@@ -6,7 +6,7 @@ import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { createMailService } from '../src/services/mail.service.js';
 import { hashPassword, verifyPassword } from '../src/security/password.js';
-import { createPasswordResetToken, hashPasswordResetToken } from '../src/security/resetToken.js';
+import { createPasswordResetToken, hashPasswordResetToken } from '../src/security/password-reset-token.js';
 
 process.env.JWT_ACCESS_SECRET_BASE64 ||= randomBytes(32).toString('base64url');
 
@@ -93,6 +93,7 @@ function createFakePrisma(users, { tokens = [], sessions = [] } = {}) {
     matches(token.created_at, where.created_at) && matches(token.token_hash, where.token_hash);
 
   const prisma = {
+    jadwalProses: { async findMany() { return []; } },
     state: { users, tokens, sessions, refreshTokens },
     user: {
       async findUnique({ where }) {

@@ -9,7 +9,7 @@ import {
   uploadDocument as uploadToStorage,
   downloadDocument as downloadFromStorage,
   deleteDocument as deleteFromStorage,
-} from './storage.service.js';
+} from './supabase-storage.service.js';
 
 export const REQUIRED_DOCUMENT_CODES = ['IJAZAH', 'KK', 'KTP', 'AKTA', 'KTM', 'FORM_DATA_DIRI'];
 const MAX_PDF_BYTES = 5 * 1024 * 1024;

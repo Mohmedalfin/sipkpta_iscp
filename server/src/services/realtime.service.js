@@ -78,7 +78,7 @@ export async function publishReviewChanges(prisma, applicationIds) {
   return publishApplicationChanges(prisma, applicationIds, 'pengajuan.review.updated');
 }
 
-export async function canReceiveKpEvent(prisma, user, event) {
+export async function canReceiveApplicationEvent(prisma, user, event) {
   const id = event.resource_id;
   if (user.activeRole === 'MAHASISWA') return Boolean(await prisma.pengajuan.findFirst({
     where: { id, mahasiswa: { user_id: user.id } }, select: { id: true } }));
@@ -119,7 +119,7 @@ export async function publishApplicationChanges(prisma, applicationIds, type) {
   if (!applicationIds.length || (guidance && !listeners.size)) return;
   try {
     const rows = await prisma.pengajuan.findMany({ where: { id: { in: [...new Set(applicationIds)] } },
-      select: { id: true, mahasiswa: { select: { user_id: true } },
+      select: { id: true, periode_akademik_id: true, mahasiswa: { select: { user_id: true } },
         tahap_akademik: { select: { kode_tahap: true } },
         ...(type === BIMBINGAN_UPDATED && { penugasan_dosen: {
           where: activeBimbinganSupervisor, select: { dosen: { select: { user_id: true } } },
@@ -129,7 +129,8 @@ export async function publishApplicationChanges(prisma, applicationIds, type) {
       const event = { event_id: randomUUID(), schema_version: 1,
         type, resource_type: 'pengajuan', resource_id: row.id,
         occurred_at: new Date().toISOString(),
-        ...(row.tahap_akademik?.kode_tahap === 'ISCP' ? { tahap: 'ISCP' } : {}) };
+        ...((!guidance || row.tahap_akademik?.kode_tahap === 'TA') && { periode_akademik_id: row.periode_akademik_id }),
+        ...(['ISCP', 'TA'].includes(row.tahap_akademik?.kode_tahap) ? { tahap: row.tahap_akademik.kode_tahap } : {}) };
       if (guidance) {
         enqueueForRole(row.mahasiswa.user_id, 'MAHASISWA', event);
         for (const { dosen } of row.penugasan_dosen ?? []) {
@@ -148,7 +149,7 @@ export async function publishApplicationChanges(prisma, applicationIds, type) {
 }
 
 /** Jalankan operasi hingga commit, kemudian terbitkan event tanpa mengubah respons bisnis. */
-export async function afterKpChange(prisma, type, operation, ids) {
+export async function afterApplicationChange(prisma, type, operation, ids) {
   const result = await operation();
   try {
     const applicationIds = typeof ids === 'function' ? await ids(result) : ids;

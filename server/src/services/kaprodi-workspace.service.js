@@ -1,7 +1,7 @@
 import { authorizedProdiId } from './mahasiswa.service.js';
-import { getKpForReviewer, recommendedReviewer, reviewerDraftStates } from './penugasan-reviewer-kp.service.js';
+import { getApplicationForReviewer, recommendedReviewer, reviewerDraftStates } from './penugasan-reviewer.service.js';
 import { getFinalisasiKp, resolveFinalisasiKpProdi } from './finalisasi-kp.service.js';
-import { ISCP_FINALIZATION_STATUSES, presentIscpFinalization } from './finalisasi-iscp-readiness.service.js';
+import { REGULAR_FINALIZATION_STATUSES as ISCP_FINALIZATION_STATUSES, presentRegularFinalization as presentIscpFinalization } from './shared/finalisasi-readiness-core.service.js';
 import { queryKaprodiWorkspace } from './kaprodi-workspace-query.service.js';
 import { reviewerApplicationScope, reviewerStageEnabled } from './reviewer-stage.service.js';
 import { findSupervisorDrafts, presentSupervisorDraft, supervisorDispositionPeriods } from './disposisi-pembimbing.service.js';
@@ -22,7 +22,7 @@ async function stageInfo(db, tahap, workspace, legacyDisabled = false) {
     capabilities: {
       can_assign_reviewer: enabled && workspace === 'reviewer',
       can_assign_pembimbing_manually: enabled && workspace === 'pembimbing',
-      can_inherit_pembimbing: enabled && workspace === 'pembimbing' && tahap === 'ISCP',
+      can_inherit_pembimbing: enabled && workspace === 'pembimbing' && tahap !== 'KP',
     },
   };
 }
@@ -42,18 +42,18 @@ function scope(db, workspace, actorId) {
 
 async function assertVisibleApplication(db, prodiId, id, tahap) {
   const item = await db.pengajuan.findFirst({ where: { id, ...reviewerApplicationScope(tahap),
-    status_pengajuan: { not: 'DRAFT' }, ...(tahap === 'ISCP' ? { diajukan_at: { not: null } } : {}),
+    status_pengajuan: { not: 'DRAFT' }, ...(tahap !== 'KP' ? { diajukan_at: { not: null } } : {}),
     mahasiswa: { program_studi_id: prodiId } }, select: { id: true } });
   if (!item) throw notFound();
 }
 
 function presentRow(row, workspace) {
-  const isIscp = row.kode_tahap === 'ISCP';
+  const isIscp = row.kode_tahap !== 'KP';
   const hasSupervisor = Boolean(row.pembimbing);
   const isClosed = row.sudah_selesai || ['SELESAI', 'DITUTUP'].includes(row.status_pengerjaan);
   const canAssignReviewer = workspace === 'reviewer' && !hasSupervisor && !isClosed &&
     ['DIAJUKAN', 'ACC'].includes(row.status_pengajuan) &&
-    (row.kode_tahap !== 'ISCP' || Boolean(row.proposal_terkini_id));
+    (row.kode_tahap === 'KP' || Boolean(row.proposal_terkini_id));
   const canAssignSupervisor = workspace === 'pembimbing' && !isClosed &&
     row.status_finalisasi === (isIscp ? 'PERLU_PENETAPAN_MANUAL' : 'SIAP_DITETAPKAN');
   const canReplace = workspace === 'pembimbing' && hasSupervisor && !row.sudah_ada_bimbingan && !isClosed &&
@@ -101,7 +101,7 @@ export async function listKaprodiWorkspace(db, workspace, actorId, query) {
   const drafts = workspace === 'reviewer' ? await reviewerDraftStates(db, items.map((row) => row.id)) : null;
   const supervisorDrafts = windows ? await findSupervisorDrafts(db, items.map((row) => row.id)) : null;
   const statuses = workspace === 'reviewer' ? REVIEWER_STATUSES
-    : query.tahap === 'ISCP' ? ISCP_FINALIZATION_STATUSES : SUPERVISOR_STATUSES;
+    : query.tahap !== 'KP' ? ISCP_FINALIZATION_STATUSES : SUPERVISOR_STATUSES;
   const summary = Object.fromEntries(statuses.map((status) => [status, counts[status] ?? 0]));
   if (workspace === 'reviewer') summary.ACC = approved;
   return { ...feature, items: items.map((row) => ({
@@ -144,7 +144,7 @@ async function reviewerResults(db, id, row, history) {
   });
 }
 
-export async function readKaprodiWorkspace(db, workspace, actorId, tahap, id) {
+export async function getKaprodiWorkspaceApplication(db, workspace, actorId, tahap, id) {
   const prodiId = await scope(db, workspace, actorId);
   const feature = await stageInfo(db, tahap, workspace);
   if (!feature.feature_enabled) return { ...feature, item: null };
@@ -155,7 +155,7 @@ export async function readKaprodiWorkspace(db, workspace, actorId, tahap, id) {
   if (!row) throw notFound();
 
   if (workspace === 'reviewer') {
-    const detail = await getKpForReviewer(db, id, tahap);
+    const detail = await getApplicationForReviewer(db, id, tahap);
     const [reviewer, states, reviewer_rekomendasi] = await Promise.all([
       reviewerResults(db, id, row, detail.penugasan_dosen),
       reviewerDraftStates(db, [id], true),
@@ -170,7 +170,7 @@ export async function readKaprodiWorkspace(db, workspace, actorId, tahap, id) {
       select: { id: true, nama_lengkap: true, kode_dosen: true } }) : null,
   ]);
   const draf_pembimbing = presentSupervisorDraft(row, drafts.get(id), windows);
-  if (tahap === 'ISCP') return { ...feature, item: { ...presentRow(row, workspace), riwayat_pembimbing,
+  if (tahap !== 'KP') return { ...feature, item: { ...presentRow(row, workspace), riwayat_pembimbing,
     draf_pembimbing, pembimbing_warisan } };
   const detail = await getFinalisasiKp(db, actorId, id);
   return { ...feature, item: { ...detail, ...presentRow(row, workspace),

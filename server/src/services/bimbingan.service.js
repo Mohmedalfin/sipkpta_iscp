@@ -1,13 +1,13 @@
+import { continuationScope } from './continuation-policy.service.js';
 import { Prisma } from '@prisma/client';
-import { iscpFinalizationRows, readIscpFinalization } from './finalisasi-iscp-readiness.service.js';
-import { ISCP_SCOPE } from './pengajuan-iscp-rules.service.js';
-import { lockKpApplication } from './kp-application-lock.service.js';
+import { regularFinalizationRows as stageFinalizationRows, readRegularFinalization as getStageFinalization } from './shared/finalisasi-readiness-core.service.js';
+import { lockApplication } from './pengajuan-lock.service.js';
 import { createNotifikasi, studentRecipient } from './notifikasi.service.js';
 import { publishApplicationChanges } from './realtime.service.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readPrivateDocument, removePrivateDocument, validatePdfDocument, writePrivateDocument } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
-import { getBucketName, getSupabaseClient, isSupabaseStorageConfigured } from './storage.service.js';
+import { getStorageBucketName, getSupabaseClient, isSupabaseStorageConfigured } from './supabase-storage.service.js';
 
 export const BIMBINGAN = Object.freeze({
   OFFLINE: 'OFFLINE', ONLINE: 'ONLINE', DRAFT: 'DRAFT', MENUNGGU: 'MENUNGGU_VALIDASI',
@@ -46,7 +46,7 @@ async function supervisorProfile(db, userId) {
   return row;
 }
 
-const stageScope = (stage) => stage === 'ISCP' ? ISCP_SCOPE : { tahap_akademik: { kode_tahap: 'KP' } };
+const stageScope = (stage) => stage !== 'KP' ? continuationScope(stage) : { tahap_akademik: { kode_tahap: 'KP' } };
 
 async function application(db, id, actorId, actor, stage) {
   const scope = actor === 'student'
@@ -63,8 +63,8 @@ async function application(db, id, actorId, actor, stage) {
 }
 
 async function assertActive(db, row, stage) {
-  const iscp = stage === 'ISCP' ? await readIscpFinalization(db, row.id) : null;
-  if ((stage === 'ISCP' && (!iscp?.is_ready || !iscp.pembimbing_valid)) ||
+  const iscp = stage !== 'KP' ? await getStageFinalization(db, row.id, undefined, stage) : null;
+  if ((stage !== 'KP' && (!iscp?.is_ready || !iscp.pembimbing_valid)) ||
       row.status_pengajuan !== 'ACC' || row.penyelesaian_tahap ||
       ['SELESAI', 'DITUTUP'].includes(row.status_pengerjaan) || row.penugasan_dosen.length !== 1) {
     throw new BimbinganError(409, 'BIMBINGAN_UNAVAILABLE', 'Pengajuan belum siap untuk bimbingan atau sudah selesai.');
@@ -79,9 +79,9 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
     versi_topik: { select: { judul_penelitian: true } },
     penugasan_dosen: { where: activeSupervisor, select: { id: true, mulai_at: true,
       dosen: { select: { id: true, kode_dosen: true, nidn: true, nama_lengkap: true } } } } };
-  if (stage === 'ISCP') {
+  if (stage !== 'KP') {
     const [target] = await db.$queryRaw(Prisma.sql`
-      ${iscpFinalizationRows(Prisma.sql`m.id = ${owner} ${selectedId ? Prisma.sql`AND p.id = ${selectedId}` : Prisma.empty}`)}
+      ${stageFinalizationRows(Prisma.sql`m.id = ${owner} ${selectedId ? Prisma.sql`AND p.id = ${selectedId}` : Prisma.empty}`, stage)}
       SELECT id, (is_ready AND pembimbing_valid) AS available
       FROM classified ORDER BY (is_ready AND pembimbing_valid) DESC, id DESC LIMIT 1`);
     if (!target && selectedId) throw notFound();
@@ -177,7 +177,7 @@ async function lock(db, id) {
 
 export async function createDraft(db, userId, pengajuanId, input, stage = 'KP') {
   const result = await serializable(db, async (tx) => {
-    await lockKpApplication(tx, pengajuanId);
+    await lockApplication(tx, pengajuanId);
     const pengajuan = await application(tx, pengajuanId, userId, 'student', stage);
     await assertActive(tx, pengajuan, stage);
     const value = content({ jenis_bimbingan: input.jenis_bimbingan, ringkasan: null, tanggal_bimbingan: null }, input);
@@ -190,7 +190,7 @@ export async function createDraft(db, userId, pengajuanId, input, stage = 'KP') 
 
 export async function updateDraft(db, userId, pengajuanId, id, input, stage = 'KP') {
   const result = await serializable(db, async (tx) => {
-    await lockKpApplication(tx, pengajuanId);
+    await lockApplication(tx, pengajuanId);
     await lock(tx, id);
     const { pengajuan, item } = await ownBimbingan(tx, pengajuanId, id, userId, 'student', stage);
     await assertActive(tx, pengajuan, stage);
@@ -211,13 +211,13 @@ async function filesForSubmission(files) {
 }
 
 export async function submit(db, userId, pengajuanId, id, input, files = [], revision = false, stage = 'KP') {
-  if (stage === 'ISCP') {
+  if (stage !== 'KP') {
     const { pengajuan } = await ownBimbingan(db, pengajuanId, id, userId, 'student', stage);
     await assertActive(db, pengajuan, stage);
   }
   const prepared = await filesForSubmission(files);
   if (prepared.length && isSupabaseStorageConfigured()) {
-    const { data: bucket, error } = await getSupabaseClient().storage.getBucket(getBucketName());
+    const { data: bucket, error } = await getSupabaseClient().storage.getBucket(getStorageBucketName());
     if (error || bucket?.public !== false) {
       throw new BimbinganError(503, 'PRIVATE_STORAGE_UNAVAILABLE', 'Penyimpanan lampiran privat tidak tersedia.');
     }
@@ -231,7 +231,7 @@ export async function submit(db, userId, pengajuanId, id, input, files = [], rev
       stored.push({ ...entry, key });
     }
     result = await serializable(db, async (tx) => {
-      await lockKpApplication(tx, pengajuanId);
+      await lockApplication(tx, pengajuanId);
       await lock(tx, id);
       const { pengajuan, item } = await ownBimbingan(tx, pengajuanId, id, userId, 'student', stage);
       await assertActive(tx, pengajuan, stage);
@@ -314,7 +314,7 @@ export async function decision(db, userId, id, input, stage = 'KP') {
     const target = await tx.bimbingan.findUnique({ where: { id, status_bimbingan: submittedBimbingan },
       select: { pengajuan_id: true } });
     if (!target) throw notFound();
-    await lockKpApplication(tx, target.pengajuan_id);
+    await lockApplication(tx, target.pengajuan_id);
     await lock(tx, id);
     const item = await tx.bimbingan.findUnique({ where: { id, status_bimbingan: submittedBimbingan } });
     if (!item) throw notFound();
@@ -341,7 +341,7 @@ export async function bulkValidate(db, userId, items, stage = 'KP') {
     }, select: { pengajuan_id: true } });
     if (targets.length !== items.length) throw notFound();
     const targetIds = [...new Set(targets.map(({ pengajuan_id }) => pengajuan_id))].sort((a, b) => a - b);
-    for (const id of targetIds) await lockKpApplication(tx, id);
+    for (const id of targetIds) await lockApplication(tx, id);
     const changesByApplication = new Map();
     for (const { bimbingan_id: id, expected_versi_pengiriman: expected } of [...items].sort((a, b) => a.bimbingan_id - b.bimbingan_id)) {
       await lock(tx, id);
@@ -418,7 +418,7 @@ export async function listStudent(db, userId, pengajuanId, query, stage = 'KP') 
 }
 
 function supervisorApplicationScope(profile, stage) {
-  return { ...stageScope(stage), ...(stage === 'ISCP' ? { mahasiswa: { program_studi_id: profile.program_studi_id } } : {}),
+  return { ...stageScope(stage), ...(stage !== 'KP' ? { mahasiswa: { program_studi_id: profile.program_studi_id } } : {}),
     penugasan_dosen: { some: { ...activeSupervisor, dosen_id: profile.id } } };
 }
 
@@ -473,7 +473,7 @@ export async function detailSupervisor(db, userId, id, stage = 'KP') {
   const item = await db.bimbingan.findUnique({ where: { id, status_bimbingan: submittedBimbingan } });
   if (!item) throw notFound();
   const pengajuan = await application(db, item.pengajuan_id, userId, 'supervisor', stage);
-  const editable = stage !== 'ISCP' || (!pengajuan.penyelesaian_tahap &&
+  const editable = stage === 'KP' || (!pengajuan.penyelesaian_tahap &&
     !['SELESAI', 'DITUTUP'].includes(pengajuan.status_pengerjaan));
   const result = publicItem(item);
   return { ...result, boleh_validasi: result.boleh_validasi && editable, riwayat: await history(db, id) };
@@ -495,4 +495,10 @@ export async function attachment(db, userId, id, attachmentId, actor, pengajuanI
   select: { dokumen: { select: { storage_key: true, nama_file_asli: true } } } });
   if (!file) throw notFound();
   return { bytes: await readPrivateDocument(file.dokumen.storage_key), filename: file.dokumen.nama_file_asli };
+}
+
+export async function studentGuidanceStage(db, userId, id, fallback = 'KP') {
+  const target = await db.pengajuan.findFirst({ where: { id, mahasiswa: { user_id: userId } },
+    select: { tahap_akademik: { select: { kode_tahap: true } } } });
+  return target?.tahap_akademik.kode_tahap === 'TA' ? 'TA' : fallback;
 }

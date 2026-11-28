@@ -38,6 +38,7 @@ function fakePrisma({ prodiIds = [1], failProfile = false } = {}) {
     );
   };
   const prisma = {
+    jadwalProses: { async findMany() { return []; } },
     state,
     programStudi: { async findMany({ take }) { return state.prodis.slice(0, take); } },
     user: {

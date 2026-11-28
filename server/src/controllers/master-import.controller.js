@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { parseMahasiswaBody } from './mahasiswa.controller.js';
 import { parseDosenBody } from './dosen.controller.js';
 import {
-  IMPORT_MAX_BYTES, MasterImportError, confirmImport, errorWorkbook, previewImport,
+  IMPORT_MAX_BYTES, MasterImportError, confirmImport, buildImportErrorWorkbook, previewImport,
 } from '../services/master-import.service.js';
 
 const upload = multer({
@@ -12,7 +12,7 @@ const upload = multer({
   fileFilter: (_request, file, callback) => callback(null, /\.csv$/i.test(file.originalname)),
 }).single('file');
 
-export const importRateLimit = rateLimit({
+export const masterImportRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: 'draft-7',
@@ -78,11 +78,11 @@ export function confirmImportController(prisma, kind) {
   };
 }
 
-export function importErrorsController(prisma, kind) {
+export function downloadImportErrorsController(prisma, kind) {
   return async (request, response, next) => {
     if (!isUuid(request.params.previewId)) return validationError(response);
     try {
-      const buffer = await errorWorkbook(prisma, kind, request.auth.user.id, request.params.previewId);
+      const buffer = await buildImportErrorWorkbook(prisma, kind, request.auth.user.id, request.params.previewId);
       response.status(200)
         .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         .set('Content-Disposition', `attachment; filename="${kind}-import-errors.xlsx"`)

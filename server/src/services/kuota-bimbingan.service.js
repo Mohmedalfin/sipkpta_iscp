@@ -1,3 +1,4 @@
+import { supervisorSemesterLoad, lockSemesterQuota } from './semester-quota.service.js';
 import {
   FinalisasiKpError, requireSupervisorCandidate, resolveFinalisasiKpProdi, supervisorCandidateWhere,
 } from './finalisasi-kp.service.js';
@@ -5,6 +6,20 @@ import {
 export const KUOTA_SCOPES = Object.freeze(['GABUNGAN', 'KP', 'ISCP', 'TA']);
 export const QUOTA_PAGE_SIZE = 15;
 const quotaSelect = { batas_kuota: true, updated_at: true };
+const emptyLoad = () => ({ warisan: 0, manual: 0, reservasi: 0, total: 0 });
+
+function summarizeLoad(entries) {
+  const total = emptyLoad();
+  const per_tahap = Object.fromEntries(KUOTA_SCOPES.slice(1).map((stage) => [stage, emptyLoad()]));
+  for (const { stage, kind } of entries.values()) {
+    const breakdown = per_tahap[stage] ??= emptyLoad();
+    total[kind] += 1;
+    total.total += 1;
+    breakdown[kind] += 1;
+    breakdown.total += 1;
+  }
+  return { ...total, per_tahap };
+}
 
 export async function listQuotaPeriods(db, actorId) {
   await resolveFinalisasiKpProdi(db, actorId);
@@ -40,24 +55,29 @@ export async function listSupervisorQuotas(db, actorId, { periodId, scope, page,
     db.dosen.findMany({ where, orderBy: [{ nama_lengkap: 'asc' }, { id: 'asc' }],
       skip: (page - 1) * limit, take: limit, select: {
         id: true, nama_lengkap: true, kode_dosen: true,
-        kuota_bimbingan: { where: scopeFilter, select: quotaSelect, take: 1 },
+        kuota_bimbingan: { where: { periode_akademik_id: periodId }, select: { ...quotaSelect, tahap_akademik_id: true } },
       } }),
     db.dosen.count({ where }),
   ]);
+  const usage = await supervisorSemesterLoad(db, periodId, rows.map((row) => row.id), scope === 'GABUNGAN' ? null : scope);
   return {
-    items: rows.map(({ kuota_bimbingan, ...lecturer }) => ({ ...lecturer, kuota: kuota_bimbingan[0] ?? null })),
+    items: rows.map(({ kuota_bimbingan, ...lecturer }) => {
+      const kuota = kuota_bimbingan.find((row) => row.tahap_akademik_id === scopeFilter.tahap_akademik_id) ?? null;
+      const conflict = kuota_bimbingan.find((row) => scope === 'GABUNGAN' ? row.tahap_akademik_id !== null : row.tahap_akademik_id === null);
+      const beban = summarizeLoad(usage.get(lecturer.id));
+      const batas_manual = kuota?.batas_kuota ?? null;
+      return { ...lecturer, kuota, beban, batas_manual, terpakai: beban.total,
+        sisa: Math.max(0, (batas_manual ?? 0) - beban.total),
+        konflik_cakupan: conflict ? (conflict.tahap_akademik_id === null ? 'GABUNGAN' : 'KHUSUS') : null };
+    }),
     pagination: { page, limit, total, total_pages: Math.ceil(total / limit) },
   };
-}
-
-async function lockQuota(db, lecturerId) {
-  await db.$queryRaw`SELECT pg_advisory_xact_lock(20261126, ${lecturerId}::int) IS NULL AS locked`;
 }
 
 export function saveSupervisorQuota(db, actorId, { periodId, lecturerId, scope, limit }) {
   return db.$transaction(async (tx) => {
     const prodiId = await resolveFinalisasiKpProdi(tx, actorId);
-    await lockQuota(tx, lecturerId);
+    await lockSemesterQuota(tx, 'PEMBIMBING', lecturerId);
     await requireSupervisorCandidate(tx, lecturerId, prodiId);
     const fields = await quotaScope(tx, periodId, scope);
     const where = { ...fields, dosen_id: lecturerId };
@@ -66,8 +86,8 @@ export function saveSupervisorQuota(db, actorId, { periodId, lecturerId, scope, 
         tahap_akademik_id: fields.tahap_akademik_id === null ? { not: null } : null },
       select: { id: true },
     });
-    if (sibling) throw new FinalisasiKpError(409, 'QUOTA_SCOPE_CONFLICT',
-      'Dosen sudah memiliki kuota pada cakupan lain di periode ini.');
+    if (sibling) await tx.kuotaBimbingan.deleteMany({ where: { periode_akademik_id: periodId, dosen_id: lecturerId,
+      tahap_akademik_id: fields.tahap_akademik_id === null ? { not: null } : null } });
 
     const current = await tx.kuotaBimbingan.findFirst({ where, select: { id: true, ...quotaSelect } });
     const data = { batas_kuota: limit, diubah_oleh_user_id: actorId };
@@ -79,7 +99,7 @@ export function saveSupervisorQuota(db, actorId, { periodId, lecturerId, scope, 
       : await tx.kuotaBimbingan.create({ data: { ...where, ...data } });
     await tx.auditLog.create({ data: {
       aktor_user_id: actorId, aksi: 'KUOTA_BIMBINGAN_SIMPAN', entitas: 'KuotaBimbingan', entitas_id: BigInt(saved.id),
-      data_sebelum: current ? { batas_kuota: current.batas_kuota } : undefined,
+      data_sebelum: { kuota: current ?? null, cakupan_diganti: sibling },
       data_sesudah: { ...where, batas_kuota: saved.batas_kuota },
     } });
     return { batas_kuota: saved.batas_kuota, updated_at: saved.updated_at };

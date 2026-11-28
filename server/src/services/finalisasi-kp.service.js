@@ -1,9 +1,10 @@
+import { requireAssignmentQuota } from './semester-quota.service.js';
 import { requireSupervisorDisposition } from './konfigurasi-akademik.service.js';
-import { lockKpApplication } from './kp-application-lock.service.js';
-import { afterKpChange } from './realtime.service.js';
+import { lockApplication } from './pengajuan-lock.service.js';
+import { afterApplicationChange } from './realtime.service.js';
 import { createNotifikasi, studentRecipient } from './notifikasi.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
-import { serializable } from './pengajuan-kp.service.js';
+import { transactionWithRetry } from './pengajuan-kp.service.js';
 
 export class FinalisasiKpError extends Error {
   constructor(status, code, message, details) {
@@ -182,25 +183,25 @@ export async function listKandidatPembimbingKp(prisma, actorUserId, query) {
 }
 
 export function assignPembimbingKpBulk(prisma, actorUserId, assignments) {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => assignPembimbingBulk(prisma, actorUserId, assignments),
     (result) => result.items.filter((item) => item.result === 'created').map((item) => item.pengajuan_id));
 }
 
 async function assignPembimbingBulk(prisma, actorUserId, assignments) {
-  return serializable(prisma, async (tx) => {
+  return transactionWithRetry(prisma, async (tx) => {
     const prodiId = await prodiScope(tx, actorUserId);
     const results = [];
     for (const mapping of [...assignments].sort((a, b) => a.pengajuan_id - b.pengajuan_id)) {
       const { pengajuan_id: id, dosen_id: dosenId, expected_dokumen_pengajuan_id: expected } = mapping;
-      await lockKpApplication(tx, id);
+      await lockApplication(tx, id);
       const item = await scopedKpFinalization(tx, id, prodiId);
       results.push(await assignKpSupervisorInTransaction(tx, actorUserId, prodiId, item, dosenId, expected));
     }
     return { created: results.filter((row) => row.result === 'created').length,
       already_assigned: results.filter((row) => row.result === 'already_assigned').length,
       items: results };
-  });
+  }, { isolationLevel: 'ReadCommitted' });
 }
 
 async function requireKpDisposition(tx, item) {
@@ -232,6 +233,7 @@ export async function assignKpSupervisorInTransaction(tx, actorUserId, prodiId, 
     [{ pengajuan_id: id, code: 'APPLICATION_NOT_READY', alasan: readiness.alasan }]);
   await requireKpDisposition(tx, item);
   await candidate(tx, dosenId, prodiId);
+  await requireAssignmentQuota(tx, 'PEMBIMBING', id, dosenId);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: dosenId, jenis_penugasan: 'PEMBIMBING',
     sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
@@ -278,7 +280,7 @@ export async function listPenugasanPembimbingKp(prisma, actorUserId, query) {
 }
 
 export function replacePembimbingKp(prisma, actorUserId, id, newDosenId, reason) {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => replacePembimbing(prisma, actorUserId, id, newDosenId, reason), [id]);
 }
 
@@ -290,12 +292,12 @@ export async function assertNoSupervisorGuidance(tx, id) {
 export { candidate as requireSupervisorCandidate, candidateWhere as supervisorCandidateWhere };
 
 async function replacePembimbing(prisma, actorUserId, id, newDosenId, reason) {
-  return serializable(prisma, async (tx) => {
+  return transactionWithRetry(prisma, async (tx) => {
     const prodiId = await prodiScope(tx, actorUserId);
-    await lockKpApplication(tx, id);
+    await lockApplication(tx, id);
     const item = await scopedKpFinalization(tx, id, prodiId);
     return replaceKpSupervisorInTransaction(tx, actorUserId, prodiId, item, newDosenId, reason);
-  });
+  }, { isolationLevel: 'ReadCommitted' });
 }
 
 export async function replaceKpSupervisorInTransaction(tx, actorUserId, prodiId, item, newDosenId, reason) {
@@ -309,6 +311,7 @@ export async function replaceKpSupervisorInTransaction(tx, actorUserId, prodiId,
   const now = new Date();
   await tx.penugasanDosen.update({ where: { id: old.id }, data: {
     status_penugasan: 'NONAKTIF', berakhir_at: now, alasan_perubahan: reason } });
+  await requireAssignmentQuota(tx, 'PEMBIMBING', id, newDosenId);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: newDosenId, jenis_penugasan: 'PEMBIMBING',
     sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',

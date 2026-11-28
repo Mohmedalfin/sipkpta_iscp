@@ -1,19 +1,27 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRoles } from '../middlewares/authorizeRoles.js';
+import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
-  decideAdminIscpController, detailAdminIscpController, downloadAdminIscpController,
-  examineAdminIscpController, listAdminIscpController,
+  decideAdminIscpApplicationController,
+  getAdminIscpApplicationController,
+  downloadAdminIscpDocumentController,
+  examineAdminIscpCategoryController,
+  listAdminIscpApplicationsController,
 } from '../controllers/admin-pengajuan-iscp.controller.js';
-
-export function createAdminPengajuanIscpRoutes({ prisma }) {
+export function createAdminPengajuanIscpRoutes({
+  prisma
+}) {
   const router = Router();
+  router.use((request, response, next) => {
+    response.locals.applicationStage = 'ISCP';
+    next();
+  });
   router.use(authenticate(prisma), authorizeRoles('ADMIN_PRODI'));
-  router.get('/', listAdminIscpController);
-  router.get('/:id', detailAdminIscpController);
-  router.get('/:id/dokumen/:dokumenId/file', downloadAdminIscpController);
-  router.patch('/:id/pemeriksaan-berkas', examineAdminIscpController('BERKAS'));
-  router.patch('/:id/pemeriksaan-nilai', examineAdminIscpController('NILAI'));
-  router.post('/:id/keputusan', decideAdminIscpController);
+  router.get('/', listAdminIscpApplicationsController);
+  router.get('/:id', getAdminIscpApplicationController);
+  router.get('/:id/dokumen/:dokumenId/file', downloadAdminIscpDocumentController);
+  router.patch('/:id/pemeriksaan-berkas', examineAdminIscpCategoryController('BERKAS'));
+  router.patch('/:id/pemeriksaan-nilai', examineAdminIscpCategoryController('NILAI'));
+  router.post('/:id/keputusan', decideAdminIscpApplicationController);
   return router;
 }

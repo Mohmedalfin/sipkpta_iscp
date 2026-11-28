@@ -1,7 +1,8 @@
+import { requireSemesterQuota, supervisorQuotaOptions } from './semester-quota.service.js';
 import { withNotificationPublication } from './notification-publication.service.js';
 import { createNotifikasi, staffRecipients } from './notifikasi.service.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { afterKpChange } from './realtime.service.js';
+import { afterApplicationChange } from './realtime.service.js';
 import {
   DataDiriError,
   REQUIRED_DOCUMENT_CODES,
@@ -42,10 +43,14 @@ function translatedStorageError(error) {
 }
 
 export async function serializable(prisma, operation, transactionOptions = {}) {
+  return transactionWithRetry(prisma, operation, { ...transactionOptions, isolationLevel: 'Serializable' });
+}
+
+export async function transactionWithRetry(prisma, operation, transactionOptions) {
   for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
     try {
       return await withNotificationPublication(() =>
-        prisma.$transaction(operation, { ...transactionOptions, isolationLevel: 'Serializable' }));
+        prisma.$transaction(operation, transactionOptions));
     } catch (error) {
       if (error?.code !== 'P2034') throw error;
       if (attempt === MAX_TRANSACTION_ATTEMPTS) {
@@ -243,7 +248,7 @@ export async function getKpFormOptions(prisma, userId, tahap) {
     jenis_pengajuan: JENIS_PENGAJUAN,
     pilihan_topik: PILIHAN_TOPIK,
     tema: themes,
-    kandidat_pembimbing: supervisors,
+    kandidat_pembimbing: await supervisorQuotaOptions(prisma, context.schedule.periode_akademik.id, supervisors, 'KP'),
     persyaratan: context.requirements.map((item) => ({
       id: item.id,
       kode_jenis: item.jenis_dokumen.kode_jenis,
@@ -311,6 +316,7 @@ export async function createKpDraft(prisma, userId, input) {
     const lockedStudent = await ownStudent(tx, userId);
     const context = await configuredContext(tx, { requireOpen: true });
     const { themeId, supervisorId } = await validateThemeAndSupervisor(tx, lockedStudent, input);
+    if (supervisorId) await requireSemesterQuota(tx, 'PEMBIMBING', context.schedule.periode_akademik.id, supervisorId, 'KP');
     const existing = await tx.pengajuan.findFirst({
       where: {
         mahasiswa_id: lockedStudent.id,
@@ -463,7 +469,7 @@ export async function updateKpDraft(prisma, userId, id, input) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261108, ${id}::int) IS NULL AS locked`;
     const lockedStudent = await ownStudent(tx, userId);
     const current = await ownedApplication(tx, lockedStudent.id, id, {
-      id: true,
+      id: true, periode_akademik_id: true,
       status_pengajuan: true,
       topik_penelitian_id: true,
       usulan_pembimbing_id: true,
@@ -485,6 +491,7 @@ export async function updateKpDraft(prisma, userId, id, input) {
       tema_penelitian_id: current.topik_penelitian.tema_penelitian_id,
       usulan_pembimbing_id: current.usulan_pembimbing_id,
     });
+    if (supervisorId) await requireSemesterQuota(tx, 'PEMBIMBING', current.periode_akademik_id, supervisorId, 'KP', id);
     let topicId = current.topik_penelitian_id;
     let versionId = current.versi_topik.id;
     const versionValues = {
@@ -620,7 +627,7 @@ export async function reviseOwnKpApplication(prisma, userId, id, input) {
 }
 
 export function sendOwnKpRevision(prisma, userId, id, categories) {
-  return afterKpChange(prisma, 'pengajuan.administration.updated',
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated',
     () => sendRevision(prisma, userId, id, categories), [id]);
 }
 
@@ -851,7 +858,7 @@ function requireSubmitDocuments(application, requirements) {
 }
 
 export function submitKpApplication(prisma, userId, id, setujuPernyataan) {
-  return afterKpChange(prisma, 'pengajuan.administration.updated',
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated',
     () => submitApplication(prisma, userId, id, setujuPernyataan), [id]);
 }
 

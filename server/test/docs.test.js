@@ -1,3 +1,4 @@
+import { taApiOperations } from '../src/config/ta-openapi.js';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -23,7 +24,7 @@ async function withServer(run) {
   }
 }
 
-test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan 34 operasi', async () => {
+test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan operasi TA', async () => {
   assert.equal(openapiSpecification.openapi, '3.0.3');
   assert.equal(openapiSpecification.info.title, 'SIPKITA REST API');
 
@@ -43,7 +44,11 @@ test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan 34 oper
     }
   }
 
-  assert.equal(operations.length, 34, `Harus ada tepat 34 operasi terdokumentasi, ditemukan ${operations.length}`);
+  const taOperations = taApiOperations.reduce((sum, [, methods]) => sum + methods.length, 0);
+  assert.equal(operations.length, 34 + taOperations);
+  for (const [path, methods] of taApiOperations) {
+    for (const method of methods) assert.ok(paths[path][method]);
+  }
 
   await withServer(async (base) => {
     // 1. Uji /openapi.json
@@ -52,7 +57,7 @@ test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan 34 oper
     assert.match(resOpenApi.headers.get('content-type'), /application\/json/);
     const bodyOpenApi = await resOpenApi.json();
     assert.equal(bodyOpenApi.openapi, '3.0.3');
-    assert.equal(Object.keys(bodyOpenApi.paths).length, 28);
+    assert.equal(Object.keys(bodyOpenApi.paths).length, 28 + taApiOperations.length);
 
     // 2. Uji /api/openapi.json
     const resApiOpenApi = await fetch(`${base}/api/openapi.json`);

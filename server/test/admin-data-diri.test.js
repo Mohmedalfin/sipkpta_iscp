@@ -12,9 +12,9 @@ import { signAccessToken } from '../src/security/jwt.js';
 import { hashPassword } from '../src/security/password.js';
 import {
   parseAdminDataDiriQuery,
-  parseDecisionBody,
+  parseDataDiriDecisionBody,
   parsePositiveId,
-  parseVerifyAllBody,
+  parseVerifyAllDataDiriBody,
 } from '../src/controllers/admin-data-diri.controller.js';
 import { deriveVerificationStatus } from '../src/services/admin-data-diri.service.js';
 import { REQUIRED_DOCUMENT_CODES } from '../src/services/data-diri.service.js';
@@ -51,25 +51,25 @@ test('query daftar memvalidasi pagination, pencarian, status, dan progres', () =
 });
 
 test('payload keputusan membatasi status, expectedVersion, dan catatan revisi', () => {
-  assert.deepEqual(parseDecisionBody({
+  assert.deepEqual(parseDataDiriDecisionBody({
     status: 'PERLU_PERBAIKAN', catatan: '  PDF buram.  ', expectedVersion: 2,
   }), { status: 'PERLU_PERBAIKAN', note: 'PDF buram.', expectedVersion: 2 });
-  assert.deepEqual(parseDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 1 }), {
+  assert.deepEqual(parseDataDiriDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 1 }), {
     status: 'TERVERIFIKASI', note: null, expectedVersion: 1,
   });
-  assert.equal(parseDecisionBody({ status: 'PERLU_PERBAIKAN', catatan: '  ', expectedVersion: 1 }), null);
-  assert.equal(parseDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 0 }), null);
-  assert.equal(parseDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 1, actorUserId: 9 }), null);
+  assert.equal(parseDataDiriDecisionBody({ status: 'PERLU_PERBAIKAN', catatan: '  ', expectedVersion: 1 }), null);
+  assert.equal(parseDataDiriDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 0 }), null);
+  assert.equal(parseDataDiriDecisionBody({ status: 'TERVERIFIKASI', expectedVersion: 1, actorUserId: 9 }), null);
 });
 
 test('payload verifikasi semua mewajibkan tepat enam kode dan versi positif', () => {
   const expectedVersions = Object.fromEntries(REQUIRED_DOCUMENT_CODES.map((code) => [code, 1]));
-  assert.deepEqual(parseVerifyAllBody({ expectedVersions }), { expectedVersions });
-  assert.equal(parseVerifyAllBody({ expectedVersions: { ...expectedVersions, EXTRA: 1 } }), null);
+  assert.deepEqual(parseVerifyAllDataDiriBody({ expectedVersions }), { expectedVersions });
+  assert.equal(parseVerifyAllDataDiriBody({ expectedVersions: { ...expectedVersions, EXTRA: 1 } }), null);
   const incomplete = { ...expectedVersions };
   delete incomplete.KTP;
-  assert.equal(parseVerifyAllBody({ expectedVersions: incomplete }), null);
-  assert.equal(parseVerifyAllBody({ expectedVersions: { ...expectedVersions, KTP: 0 } }), null);
+  assert.equal(parseVerifyAllDataDiriBody({ expectedVersions: incomplete }), null);
+  assert.equal(parseVerifyAllDataDiriBody({ expectedVersions: { ...expectedVersions, KTP: 0 } }), null);
 });
 
 test('status agregat hanya menghitung enam dokumen terkini wajib', () => {
@@ -128,10 +128,11 @@ async function http(base, token, path, { method = 'GET', body, file } = {}) {
 
 test('verifikasi Admin Prodi: HTTP, transaksi, audit, revisi, dan PostgreSQL terisolasi',
   { skip: process.env.SIPKITA_ADMIN_DATA_DIRI_REAL_DB !== '1' }, async () => {
-    const source = new URL(process.env.DATABASE_URL);
-    assert.equal(source.pathname, '/sipkita_dev');
-    source.pathname = '/sipkita_master_import_test';
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: source.toString() }) });
+    const testUrl = new URL(process.env.DATABASE_URL);
+    const expectedDatabase = 'sipkita_master_import_test';
+    assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname));
+    assert.equal(testUrl.pathname, '/' + expectedDatabase);
+    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl.toString() }) });
     const storageRoot = await mkdtemp(join(tmpdir(), 'sipkita-admin-data-diri-'));
     const oldStorageRoot = process.env.SIPKITA_PRIVATE_STORAGE_DIR;
     process.env.SIPKITA_PRIVATE_STORAGE_DIR = storageRoot;
@@ -141,6 +142,8 @@ test('verifikasi Admin Prodi: HTTP, transaksi, audit, revisi, dan PostgreSQL ter
     let safeToClean = false;
     const ids = { users: [], profiles: [], types: [], roles: [], prodi: null, extraProdi: null };
     try {
+      const [{ name }] = await prisma.$queryRaw`SELECT current_database() AS name`;
+      assert.equal(name, expectedDatabase);
       const countModels = [
         'user', 'mahasiswa', 'verifikasiDataDiri', 'dokumen', 'dokumenDataDiri',
         'role', 'programStudi', 'jenisDokumen', 'authSession', 'auditLog',

@@ -1,11 +1,13 @@
+import { reconcileRegularSupervisor as reconcileIscpSupervisor } from './finalisasi-dispatch.service.js';
 import { createNotifikasi } from './notifikasi.service.js';
 import { createHash } from 'node:crypto';
 import { authorizedProdiId } from './mahasiswa.service.js';
 import { readPrivateDocument } from './data-diri.service.js';
-import { serializable } from './pengajuan-kp.service.js';
-import { afterKpChange } from './realtime.service.js';
-import { lockKpApplication } from './kp-application-lock.service.js';
-import { ensureReviewerPrivateStorage, reviewerApplicationScope, reviewerStageEnabled, reviewProposalIds } from './reviewer-stage.service.js';
+import { serializable, transactionWithRetry } from './pengajuan-kp.service.js';
+import { afterApplicationChange } from './realtime.service.js';
+import { lockApplication } from './pengajuan-lock.service.js';
+import { ensureReviewerPrivateStorage, reviewerApplicationScope, reviewerCandidateWhere, reviewerStageEnabled, reviewProposalIds } from './reviewer-stage.service.js';
+import { requireAssignmentQuota } from './semester-quota.service.js';
 
 export class PenugasanReviewerKpError extends Error {
   constructor(status, code, message, details) {
@@ -25,6 +27,9 @@ export const PENUGASAN_REVIEWER_KP = Object.freeze({
 const { JENIS, SUMBER, AKTIF, NONAKTIF } = PENUGASAN_REVIEWER_KP;
 const reviewerWhere = { jenis_penugasan: JENIS, status_penugasan: AKTIF };
 
+function reviewerAssignmentTransaction(db, action, options = {}) {
+  return transactionWithRetry(db, action, { ...options, isolationLevel: 'ReadCommitted' });
+}
 
 async function scope(prisma) {
   try { return await authorizedProdiId(prisma); }
@@ -50,7 +55,7 @@ function assignmentSelect() {
 
 async function application(prisma, id, prodiId, stage) {
   const item = await prisma.pengajuan.findFirst({ where: { id, ...applicationWhere(prodiId, stage),
-    ...(stage === 'ISCP' ? { status_pengajuan: { not: 'DRAFT' }, diajukan_at: { not: null } } : {}) },
+    ...(stage !== 'KP' ? { status_pengajuan: { not: 'DRAFT' }, diajukan_at: { not: null } } : {}) },
     select: { id: true, status_pengajuan: true, status_pengerjaan: true, diajukan_at: true,
       penyelesaian_tahap: { select: { id: true } } } });
   if (!item) throw new PenugasanReviewerKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
@@ -59,21 +64,13 @@ async function application(prisma, id, prodiId, stage) {
 
 function assignable(item, stage) {
   return ['DIAJUKAN', 'ACC'].includes(item.status_pengajuan) &&
-    (stage !== 'ISCP' || item.diajukan_at && !['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan));
-}
-
-function candidateWhere(prodiId) {
-  return { program_studi_id: prodiId, status_data: AKTIF,
-    user: { status_akun: AKTIF, user_roles_diperoleh: { some: {
-      role: { kode_peran: JENIS },
-    } } },
-  };
+    (stage === 'KP' || item.diajukan_at && !['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan));
 }
 
 const lecturerSelect = { id: true, kode_dosen: true, nama_lengkap: true };
 
 async function candidate(prisma, id, prodiId) {
-  const dosen = await prisma.dosen.findFirst({ where: { id, ...candidateWhere(prodiId) },
+  const dosen = await prisma.dosen.findFirst({ where: { id, ...reviewerCandidateWhere(prodiId) },
     select: { ...lecturerSelect, user_id: true } });
   if (!dosen) throw new PenugasanReviewerKpError(422, 'INVALID_REVIEWER', 'Dosen bukan kandidat Reviewer aktif pada Prodi ini.');
   return dosen;
@@ -84,7 +81,7 @@ function pagination(query, total) {
     total_pages: Math.ceil(total / query.limit) };
 }
 
-export async function listKpForReviewer(prisma, query) {
+export async function listApplicationsForReviewer(prisma, query) {
   const prodiId = await scope(prisma);
   const activeFilter = query.status_penugasan_reviewer === 'BELUM_ADA'
     ? { none: reviewerWhere } : { some: reviewerWhere };
@@ -114,10 +111,10 @@ export async function listKpForReviewer(prisma, query) {
     jumlah_reviewer_aktif: _count.penugasan_dosen })), pagination: pagination(query, total) };
 }
 
-export async function getKpForReviewer(prisma, id, stage = 'KP') {
+export async function getApplicationForReviewer(prisma, id, stage = 'KP') {
   const prodiId = await scope(prisma);
   await application(prisma, id, prodiId, stage);
-  const proposals = stage === 'ISCP' ? await reviewProposalIds(prisma, [id], stage) : [];
+  const proposals = stage !== 'KP' ? await reviewProposalIds(prisma, [id], stage) : [];
   const item = await prisma.pengajuan.findUnique({ where: { id }, select: {
     id: true, status_pengajuan: true, status_pemeriksaan_berkas: true,
     status_pemeriksaan_akademik: true, diajukan_at: true,
@@ -128,19 +125,19 @@ export async function getKpForReviewer(prisma, id, stage = 'KP') {
       objek_penelitian: true, lokasi_penelitian: true } },
     usulan_pembimbing: { select: { id: true, nama_lengkap: true } },
     dokumen_pengajuan: { where: { is_terkini: true,
-      ...(stage === 'ISCP' ? { id: { in: proposals } }
+      ...(stage !== 'KP' ? { id: { in: proposals } }
         : { persyaratan_pengajuan: { jenis_dokumen: { kode_jenis: 'PROPOSAL_KP' } } }) },
     select: { id: true, nomor_versi: true, dokumen: { select: {
       nama_file_asli: true, mime_type: true, ukuran_bytes: true } } } },
     penugasan_dosen: { where: { jenis_penugasan: JENIS },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }], select: { ...assignmentSelect(),
-        ...(stage === 'ISCP' ? { review_proposal: { select: { riwayat_review: {
+        ...(stage !== 'KP' ? { review_proposal: { select: { riwayat_review: {
           orderBy: { putaran_ke: 'asc' }, select: { id: true, putaran_ke: true, hasil_review: true,
             dokumen_pengajuan_id: true, versi_topik_id: true, catatan_reviewer: true, reviewed_at: true },
         } } } } : {}),
       } },
   } });
-  const history = stage === 'ISCP' ? item.penugasan_dosen.map(({ review_proposal, ...assignment }) => ({
+  const history = stage !== 'KP' ? item.penugasan_dosen.map(({ review_proposal, ...assignment }) => ({
     ...assignment, riwayat_review: (review_proposal?.riwayat_review ?? []).map((review) => ({ ...review, id: String(review.id) })),
   })) : item.penugasan_dosen;
   return { ...item, penugasan_dosen: history, dokumen_pengajuan: item.dokumen_pengajuan.map((doc) => ({ ...doc,
@@ -148,10 +145,10 @@ export async function getKpForReviewer(prisma, id, stage = 'KP') {
   jumlah_reviewer_aktif: item.penugasan_dosen.filter((row) => row.status_penugasan === AKTIF).length };
 }
 
-export async function downloadKpForReviewer(prisma, id, documentId, stage = 'KP') {
+export async function downloadApplicationProposalForReviewer(prisma, id, documentId, stage = 'KP') {
   const prodiId = await scope(prisma);
   await application(prisma, id, prodiId, stage);
-  if (stage === 'ISCP' && !(await reviewProposalIds(prisma, [id], stage)).includes(documentId)) {
+  if (stage !== 'KP' && !(await reviewProposalIds(prisma, [id], stage)).includes(documentId)) {
     throw new PenugasanReviewerKpError(404, 'DOCUMENT_NOT_FOUND', 'Proposal ISCP terkini tidak ditemukan.');
   }
   const linked = await prisma.dokumenPengajuan.findFirst({ where: { id: documentId,
@@ -172,8 +169,8 @@ export async function downloadKpForReviewer(prisma, id, documentId, stage = 'KP'
 export async function listReviewerCandidates(prisma, query) {
   const prodiId = await scope(prisma);
   if (query.pengajuan_id) await application(prisma, query.pengajuan_id, prodiId, query.tahap);
-  const where = { ...candidateWhere(prodiId),
-    ...(query.tahap === 'ISCP' && query.pengajuan_id
+  const where = { ...reviewerCandidateWhere(prodiId),
+    ...(query.tahap !== 'KP' && query.pengajuan_id
       ? { penugasan_dosen: { none: { ...reviewerWhere, pengajuan_id: query.pengajuan_id } } } : {}),
     ...(query.q ? { OR: [{ nama_lengkap: { contains: query.q, mode: 'insensitive' } },
       { kode_dosen: { contains: query.q, mode: 'insensitive' } }] } : {}),
@@ -195,7 +192,7 @@ export async function listReviewerCandidates(prisma, query) {
   pagination: pagination(query, total) };
 }
 
-export async function listKpReviewers(prisma, id, stage = 'KP') {
+export async function listApplicationReviewers(prisma, id, stage = 'KP') {
   const prodiId = await scope(prisma);
   await application(prisma, id, prodiId, stage);
   const items = await prisma.penugasanDosen.findMany({ where: { pengajuan_id: id,
@@ -245,6 +242,7 @@ async function requireReviewerMutable(tx, id) {
 }
 
 async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null) {
+  await requireAssignmentQuota(tx, 'REVIEWER', id, dosen.id);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: dosen.id, jenis_penugasan: JENIS,
     sumber_penugasan: SUMBER, ditetapkan_oleh_user_id: actorUserId,
@@ -292,11 +290,11 @@ export async function reviewerDraftStates(db, ids, includeEmpty = false) {
 
 export async function recommendedReviewer(db, dosenId, prodiId) {
   if (!dosenId) return null;
-  return db.dosen.findFirst({ where: { id: dosenId, ...candidateWhere(prodiId) }, select: lecturerSelect });
+  return db.dosen.findFirst({ where: { id: dosenId, ...reviewerCandidateWhere(prodiId) }, select: lecturerSelect });
 }
 
 async function lockedDraftState(tx, id, prodiId, stage, snapshot) {
-  await lockKpApplication(tx, id);
+  await lockApplication(tx, id);
   const item = await application(tx, id, prodiId, stage);
   await requireReviewerMutable(tx, id);
   if (!assignable(item, stage) || item.penyelesaian_tahap || ['SELESAI', 'DITUTUP'].includes(item.status_pengerjaan)) {
@@ -335,7 +333,7 @@ export function saveReviewerDraft(db, id, input, actorUserId, stage) {
 }
 
 export function publishReviewerDrafts(db, items, reason, actorUserId, stage) {
-  return afterKpChange(db, 'pengajuan.assignment.updated', () => serializable(db, async (tx) => {
+  return afterApplicationChange(db, 'pengajuan.assignment.updated', () => reviewerAssignmentTransaction(db, async (tx) => {
     const prodiId = await scope(tx);
     await requireStageEnabled(tx, stage);
     const ids = [];
@@ -358,7 +356,7 @@ export function publishReviewerDrafts(db, items, reason, actorUserId, stage) {
         for (const [index, dosen] of added.entries()) {
           await createAssignment(tx, id, dosen, actorUserId, stage, removed[index], reason);
         }
-        if (stage === 'ISCP') await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
+        if (stage !== 'KP') await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
         await clearReviewerDraft(tx, id);
         ids.push(id);
       } catch (error) {
@@ -366,6 +364,7 @@ export function publishReviewerDrafts(db, items, reason, actorUserId, stage) {
         throw error;
       }
     }
+
     return { pengajuan_ids: ids, total: ids.length };
   }, { timeout: 60000 }), (result) => result.pengajuan_ids);
 }
@@ -375,14 +374,14 @@ async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prod
   const results = [];
   const errors = [];
   for (const id of applicationIds) {
-    await lockKpApplication(tx, id);
+    await lockApplication(tx, id);
     const item = await tx.pengajuan.findFirst({ where: { id, ...applicationWhere(prodiId, stage) },
       select: { id: true, status_pengajuan: true, status_pengerjaan: true, diajukan_at: true } });
     if (!item) errors.push({ pengajuan_id: id, code: 'APPLICATION_NOT_FOUND' });
     else if (!assignable(item, stage)) errors.push({ pengajuan_id: id, code: 'APPLICATION_NOT_ASSIGNABLE' });
     else {
       await requireReviewerMutable(tx, id);
-      if (stage === 'ISCP' && !(await reviewProposalIds(tx, [id], stage)).length) {
+      if (stage !== 'KP' && !(await reviewProposalIds(tx, [id], stage)).length) {
         errors.push({ pengajuan_id: id, code: 'PROPOSAL_UNAVAILABLE' });
       }
     }
@@ -407,48 +406,50 @@ async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prod
         penugasan_id: created.id, result: 'created' });
     }
     if (createdForApplication) await clearReviewerDraft(tx, id);
-    if (stage === 'ISCP' && createdForApplication) {
+    if (stage !== 'KP' && createdForApplication) {
       await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
     }
   }
-  return { created: results.filter((row) => row.result === 'created').length,
+  const additions = results.filter((row) => row.result === 'created');
+
+  return { created: additions.length,
     already_assigned: results.filter((row) => row.result === 'already_assigned').length,
     items: results };
 }
 
-export function assignKpReviewers(prisma, id, dosenIds, actorUserId, stage = 'KP') {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+export function assignApplicationReviewers(prisma, id, dosenIds, actorUserId, stage = 'KP') {
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => assignReviewers(prisma, id, dosenIds, actorUserId, stage), (result) => result.created ? [id] : []);
 }
 
-export function assignKpReviewerBulk(prisma, ids, dosenId, actorUserId, stage = 'KP') {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+export function assignReviewerBulk(prisma, ids, dosenId, actorUserId, stage = 'KP') {
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => assignBulk(prisma, ids, dosenId, actorUserId, stage),
     (result) => result.items.filter((item) => item.result === 'created').map((item) => item.pengajuan_id));
 }
 
-export function deactivateKpReviewer(prisma, id, reason, actorUserId, stage = 'KP') {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+export function deactivateReviewerAssignment(prisma, id, reason, actorUserId, stage = 'KP') {
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => deactivateReviewer(prisma, id, reason, actorUserId, stage), async () => {
       const row = await prisma.penugasanDosen.findUnique({ where: { id }, select: { pengajuan_id: true } });
       return row ? [row.pengajuan_id] : [];
     });
 }
 
-export function replaceKpReviewer(prisma, id, newDosenId, reason, actorUserId, stage = 'KP') {
-  return afterKpChange(prisma, 'pengajuan.assignment.updated',
+export function replaceReviewerAssignment(prisma, id, newDosenId, reason, actorUserId, stage = 'KP') {
+  return afterApplicationChange(prisma, 'pengajuan.assignment.updated',
     () => replaceReviewer(prisma, id, newDosenId, reason, actorUserId, stage), (result) => [result.pengajuan_id]);
 }
 
 async function assignReviewers(prisma, id, dosenIds, actorUserId, stage = 'KP') {
-  return serializable(prisma, async (tx) => {
+  return reviewerAssignmentTransaction(prisma, async (tx) => {
     const prodiId = await scope(tx);
     return createAssignments(tx, [id], dosenIds, actorUserId, prodiId, stage);
   });
 }
 
 async function assignBulk(prisma, ids, dosenId, actorUserId, stage = 'KP') {
-  return serializable(prisma, async (tx) => {
+  return reviewerAssignmentTransaction(prisma, async (tx) => {
     const prodiId = await scope(tx);
     return createAssignments(tx, [...ids].sort((a, b) => a - b), [dosenId], actorUserId, prodiId, stage);
   });
@@ -480,31 +481,32 @@ async function deactivateReviewer(prisma, id, reason, actorUserId, stage = 'KP')
   return serializable(prisma, async (tx) => {
     const prodiId = await scope(tx);
     const initial = await activeAssignment(tx, id, prodiId, stage);
-    await lockKpApplication(tx, initial.pengajuan_id);
+    await lockApplication(tx, initial.pengajuan_id);
     await requireReviewerMutable(tx, initial.pengajuan_id);
     const row = await activeAssignment(tx, id, prodiId, stage);
-    if (stage === 'ISCP' && !assignable(await application(tx, row.pengajuan_id, prodiId, stage), stage)) {
+    if (stage !== 'KP' && !assignable(await application(tx, row.pengajuan_id, prodiId, stage), stage)) {
       throw new PenugasanReviewerKpError(409, 'APPLICATION_NOT_ASSIGNABLE', 'Penugasan Reviewer ISCP sudah terkunci.');
     }
     await endAssignment(tx, row, reason, actorUserId, stage);
     await clearReviewerDraft(tx, row.pengajuan_id);
-    if (stage === 'ISCP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
+    if (stage !== 'KP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
+    if (stage === 'TA') await reconcileIscpSupervisor(tx, row.pengajuan_id, actorUserId, stage);
     return { id: row.id, status_penugasan: NONAKTIF };
   });
 }
 
 async function replaceReviewer(prisma, id, newDosenId, reason, actorUserId, stage = 'KP') {
-  return serializable(prisma, async (tx) => {
+  return reviewerAssignmentTransaction(prisma, async (tx) => {
     const prodiId = await scope(tx);
     const initial = await activeAssignment(tx, id, prodiId, stage);
-    await lockKpApplication(tx, initial.pengajuan_id);
+    await lockApplication(tx, initial.pengajuan_id);
     await requireReviewerMutable(tx, initial.pengajuan_id);
     const row = await activeAssignment(tx, id, prodiId, stage);
     await requireStageEnabled(tx, stage);
     const item = await application(tx, row.pengajuan_id, prodiId, stage);
     if (!assignable(item, stage)) throw new PenugasanReviewerKpError(409, 'APPLICATION_NOT_ASSIGNABLE',
       'Pengajuan tidak menerima Reviewer baru.');
-    if (stage === 'ISCP' && !(await reviewProposalIds(tx, [row.pengajuan_id], stage)).length) {
+    if (stage !== 'KP' && !(await reviewProposalIds(tx, [row.pengajuan_id], stage)).length) {
       throw new PenugasanReviewerKpError(409, 'PROPOSAL_UNAVAILABLE', 'Proposal ISCP terkini tidak tersedia.');
     }
     if (row.dosen_id === newDosenId) throw new PenugasanReviewerKpError(409,
@@ -517,8 +519,9 @@ async function replaceReviewer(prisma, id, newDosenId, reason, actorUserId, stag
       'Reviewer pengganti sudah aktif pada pengajuan ini.');
     await endAssignment(tx, row, reason, actorUserId, stage);
     const created = await createAssignment(tx, row.pengajuan_id, reviewer, actorUserId, stage, row, reason);
+
     await clearReviewerDraft(tx, row.pengajuan_id);
-    if (stage === 'ISCP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
+    if (stage !== 'KP') await tx.pengajuan.update({ where: { id: row.pengajuan_id }, data: { updated_at: new Date() } });
     return { penugasan_lama_id: row.id, penugasan_baru_id: created.id,
       pengajuan_id: row.pengajuan_id, dosen_id_baru: newDosenId };
   });

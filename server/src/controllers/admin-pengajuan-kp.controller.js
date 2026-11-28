@@ -68,7 +68,7 @@ function parseQuery(query) {
     status_nilai: query.status_nilai || null, status_pengajuan: query.status_pengajuan || null };
 }
 
-export function listAdminKpController(prisma) {
+export function listAdminKpApplicationsController(prisma) {
   return async (request, response, next) => {
     const query = parseQuery(request.query);
     if (!query) return invalid(response);
@@ -78,7 +78,7 @@ export function listAdminKpController(prisma) {
   };
 }
 
-export function getAdminKpController(prisma) {
+export function getAdminKpApplicationController(prisma) {
   return async (request, response, next) => {
     const id = positiveId(request.params.id);
     if (!id) return invalid(response);
@@ -87,7 +87,7 @@ export function getAdminKpController(prisma) {
   };
 }
 
-export function downloadAdminKpController(prisma) {
+export function downloadAdminKpDocumentController(prisma) {
   return async (request, response, next) => {
     const id = positiveId(request.params.id);
     const documentId = positiveId(request.params.dokumenId);
@@ -102,7 +102,7 @@ export function downloadAdminKpController(prisma) {
   };
 }
 
-export function examineAdminKpController(prisma, category) {
+export function examineAdminKpCategoryController(prisma, category) {
   return async (request, response, next) => {
     const id = positiveId(request.params.id);
     const body = parseBody(request.body, 'category');
@@ -115,7 +115,7 @@ export function examineAdminKpController(prisma, category) {
   };
 }
 
-export function decideAdminKpController(prisma) {
+export function decideAdminKpApplicationController(prisma) {
   return async (request, response, next) => {
     const id = positiveId(request.params.id);
     const body = parseBody(request.body, 'decision');

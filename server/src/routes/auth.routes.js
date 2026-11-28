@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { activeRoleController, loginController, logoutController, meController, refreshController } from '../controllers/auth.controller.js';
+import { selectActiveRoleController, loginController, logoutController, getCurrentUserController, refreshController } from '../controllers/auth.controller.js';
 import { forgotPasswordController, resetPasswordController } from '../controllers/password-reset.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { createHash } from 'node:crypto';
@@ -366,7 +366,7 @@ export function createAuthRoutes({ prisma, mailService }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.post('/active-role', authenticate(prisma), activeRoleController(prisma));
+  router.post('/active-role', authenticate(prisma), selectActiveRoleController(prisma));
 
   /**
    * @openapi
@@ -401,6 +401,6 @@ export function createAuthRoutes({ prisma, mailService }) {
    *             schema:
    *               $ref: '#/components/schemas/ApiResponseError'
    */
-  router.get('/me', authenticate(prisma), meController);
+  router.get('/me', authenticate(prisma), getCurrentUserController);
   return router;
 }

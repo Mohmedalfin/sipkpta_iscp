@@ -8,19 +8,19 @@ import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
-import { parseOwnProfile } from '../src/controllers/data-diri.controller.js';
+import { parseOwnProfileUpdate } from '../src/controllers/data-diri.controller.js';
 import { REQUIRED_DOCUMENT_CODES } from '../src/services/data-diri.service.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { hashPassword } from '../src/security/password.js';
 
 test('profil opsional hanya menerima dua field dan menormalisasi nilai', () => {
-  assert.deepEqual(parseOwnProfile({ no_telepon: ' 0812-3456 7890 ', alamat: '  Jalan Kampus  ' }), {
+  assert.deepEqual(parseOwnProfileUpdate({ no_telepon: ' 0812-3456 7890 ', alamat: '  Jalan Kampus  ' }), {
     no_telepon: '081234567890', alamat: 'Jalan Kampus',
   });
-  assert.deepEqual(parseOwnProfile({ no_telepon: '', alamat: null }), { no_telepon: null, alamat: null });
+  assert.deepEqual(parseOwnProfileUpdate({ no_telepon: '', alamat: null }), { no_telepon: null, alamat: null });
   for (const body of [{}, { nim: '00000001' }, { alamat: '<script>' }, { no_telepon: 'abc' },
     { no_telepon: 8123 }, { no_telepon: `+${'1'.repeat(20)}` }, { alamat: 'x'.repeat(5001) }]) {
-    assert.equal(parseOwnProfile(body), null);
+    assert.equal(parseOwnProfileUpdate(body), null);
   }
 });
 
@@ -60,10 +60,11 @@ async function request(base, token, path, { method = 'GET', body, file, filename
 
 test('data diri: HTTP, versi, otorisasi, storage dan PostgreSQL terisolasi',
   { skip: process.env.SIPKITA_DATA_DIRI_REAL_DB !== '1' }, async () => {
-    const source = new URL(process.env.DATABASE_URL);
-    assert.equal(source.pathname, '/sipkita_dev');
-    source.pathname = '/sipkita_master_import_test';
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: source.toString() }) });
+    const testUrl = new URL(process.env.DATABASE_URL);
+    const expectedDatabase = 'sipkita_master_import_test';
+    assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(testUrl.hostname));
+    assert.equal(testUrl.pathname, '/' + expectedDatabase);
+    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl.toString() }) });
     const storageRoot = await mkdtemp(join(tmpdir(), 'sipkita-data-diri-'));
     const oldStorageRoot = process.env.SIPKITA_PRIVATE_STORAGE_DIR;
     process.env.SIPKITA_PRIVATE_STORAGE_DIR = storageRoot;
@@ -73,6 +74,8 @@ test('data diri: HTTP, versi, otorisasi, storage dan PostgreSQL terisolasi',
     let safeToClean = false;
     const ids = { users: [], profiles: [], types: [], roles: [], prodi: null };
     try {
+      const [{ name }] = await prisma.$queryRaw`SELECT current_database() AS name`;
+      assert.equal(name, expectedDatabase);
       const counts = await Promise.all([
         prisma.user.count(), prisma.mahasiswa.count(), prisma.verifikasiDataDiri.count(),
         prisma.dokumen.count(), prisma.dokumenDataDiri.count(), prisma.role.count(),

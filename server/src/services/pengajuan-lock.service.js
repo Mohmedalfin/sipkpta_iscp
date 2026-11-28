@@ -1,5 +1,5 @@
 // Fase H, I, and J use this lock before reading or changing an application's execution state.
-export async function lockKpApplication(tx, id) {
+export async function lockApplication(tx, id) {
   try {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261108, ${id}::int) IS NULL AS locked`;
     // At Serializable, a locking read rejects a snapshot that predates a committed status change.

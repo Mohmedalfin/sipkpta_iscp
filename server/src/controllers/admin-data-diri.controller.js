@@ -55,7 +55,7 @@ function parseNote(value) {
   return note || null;
 }
 
-export function parseDecisionBody(body) {
+export function parseDataDiriDecisionBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const keys = Object.keys(body);
   if (!keys.length || keys.some((key) => !['status', 'catatan', 'expectedVersion'].includes(key)) ||
@@ -67,7 +67,7 @@ export function parseDecisionBody(body) {
   return { status: body.status, note, expectedVersion: body.expectedVersion };
 }
 
-export function parseVerifyAllBody(body) {
+export function parseVerifyAllDataDiriBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).length !== 1 || !Object.hasOwn(body, 'expectedVersions')) return null;
   const versions = body.expectedVersions;
@@ -124,7 +124,7 @@ export function downloadAdminDataDiriDocumentController(prisma) {
 export function decideAdminDataDiriDocumentController(prisma) {
   return async (request, response, next) => {
     const mahasiswaId = parsePositiveId(request.params.mahasiswaId);
-    const input = parseDecisionBody(request.body);
+    const input = parseDataDiriDecisionBody(request.body);
     if (!mahasiswaId || !input) return invalid(response);
     try {
       const data = await decideAdminDataDiriDocument(prisma, {
@@ -141,7 +141,7 @@ export function decideAdminDataDiriDocumentController(prisma) {
 export function verifyAllAdminDataDiriController(prisma) {
   return async (request, response, next) => {
     const mahasiswaId = parsePositiveId(request.params.mahasiswaId);
-    const input = parseVerifyAllBody(request.body);
+    const input = parseVerifyAllDataDiriBody(request.body);
     if (!mahasiswaId || !input) return invalid(response);
     try {
       const data = await verifyAllAdminDataDiri(prisma, {

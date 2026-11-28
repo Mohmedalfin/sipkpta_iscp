@@ -1,5 +1,5 @@
 import { hashPassword } from '../security/password.js';
-import { createPasswordResetToken, hashPasswordResetToken } from '../security/resetToken.js';
+import { createPasswordResetToken, hashPasswordResetToken } from '../security/password-reset-token.js';
 
 const ACTIVE_STATUS = 'AKTIF';
 const DEFAULT_EXPIRES_MINUTES = 15;

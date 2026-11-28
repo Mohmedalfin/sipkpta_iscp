@@ -1,6 +1,6 @@
 import { createNotifikasi, studentRecipient } from './notifikasi.service.js';
 import { createHash } from 'node:crypto';
-import { afterKpChange } from './realtime.service.js';
+import { afterApplicationChange } from './realtime.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
 import { readPrivateDocument, REQUIRED_DOCUMENT_CODES } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
@@ -196,15 +196,15 @@ async function history(prisma, item, category, before, after, actorUserId, note,
 }
 
 export function examineAdminKpCategory(prisma, input) {
-  return afterKpChange(prisma, 'pengajuan.administration.updated', () => examineCategory(prisma, input), [input.id]);
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated', () => examineCategory(prisma, input), [input.id]);
 }
 
 export function decideAdminKpApplication(prisma, input) {
-  return afterKpChange(prisma, 'pengajuan.administration.updated', () => decideApplication(prisma, input), [input.id]);
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated', () => decideApplication(prisma, input), [input.id]);
 }
 
 export function approveAllAdminKp(prisma, input) {
-  return afterKpChange(prisma, 'pengajuan.administration.updated', () => approveAll(prisma, input), [input.id]);
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated', () => approveAll(prisma, input), [input.id]);
 }
 
 async function examineCategory(prisma, { id, category, status, note, expectedSnapshot, actorUserId }) {
