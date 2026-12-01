@@ -29,8 +29,18 @@ function routeInventory(stack, scope = [], routes = []) {
 
 test('modularisasi mempertahankan semua method/path dan alias baseline R0', () => {
   const routes = routeInventory(createApp({ prisma: {} })._router.stack);
-  assert.equal(routes.length, baseline.routeCount);
-  assert.equal(hash(routes.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
+  const addedPaths = new Set([
+    '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan',
+    '/akademik/penugasan-reviewer/kuota/:periodeId/dosen/:dosenId/penugasan',
+  ]);
+  for (const detailPath of addedPaths) {
+    const matches = routes.filter(({ path }) => path === detailPath);
+    assert.equal(matches.length, 1);
+    assert.deepEqual({ ...matches[0].methods }, { get: true });
+  }
+  const existing = routes.filter(({ path }) => !addedPaths.has(path));
+  assert.equal(existing.length, baseline.routeCount);
+  assert.equal(hash(existing.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
 });
 
 test('modularisasi mempertahankan spesifikasi OpenAPI publik', () => {

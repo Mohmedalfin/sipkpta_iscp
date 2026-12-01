@@ -207,6 +207,28 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       if (code) assert.equal(result.error?.code, code);
       return result.data;
     }
+    await t.test('detail bimbingan dosen memakai penugasan aktif dan konteks kuota', async () => {
+      const path = (period, lecturer) => SUPERVISORS + '/kuota/' + period + '/dosen/' + lecturer + '/bimbingan';
+      const endpoint = path(closed, previousMentor.profileId);
+      expect(await req(endpoint + '?cakupan=KP', null), 401);
+      expect(await req(endpoint + '?cakupan=KP', admin), 403);
+      expect(await req(endpoint + '?cakupan=INVALID', kaprodi), 400, 'VALIDATION_ERROR');
+      expect(await req(path(closed, reviewer.profileId) + '?cakupan=KP', kaprodi), 404, 'SUPERVISOR_NOT_FOUND');
+      const detail = expect(await req(endpoint + '?cakupan=KP', kaprodi), 200);
+      assert.equal(detail.dosen.id, previousMentor.profileId);
+      assert.equal(detail.periode.id, closed);
+      assert.equal(detail.pagination.total, 1);
+      assert.equal(detail.items[0].id, currentKpMentor.id);
+      assert.equal(detail.items[0].sumber_penugasan, 'KAPRODI');
+      assert.equal(detail.items[0].pengajuan.versi_topik.judul_penelitian, 'Judul KP');
+      const nim = detail.items[0].pengajuan.mahasiswa.nim;
+      assert.equal(expect(await req(endpoint + '?cakupan=GABUNGAN&q=' + encodeURIComponent(nim), kaprodi), 200).pagination.total, 1);
+      assert.equal(expect(await req(endpoint + '?cakupan=KP&q=unknown-' + tag, kaprodi), 200).pagination.total, 0);
+      assert.equal(expect(await req(endpoint + '?cakupan=ISCP', kaprodi), 200).pagination.total, 0);
+      assert.equal(expect(await req(path(closed, completionMentor.profileId) + '?cakupan=KP', kaprodi), 200).pagination.total, 0);
+      assert.equal(expect(await req(path(current, previousMentor.profileId) + '?cakupan=KP', kaprodi), 200).pagination.total, 0);
+    });
+
     const form = { periode_akademik_id: current, pilihan_topik: 'BARU', tema_penelitian_id: theme.id,
       judul_penelitian: 'Riset ISCP', objek_penelitian: 'Objek ISCP', lokasi_penelitian: 'Lokasi ISCP' };
     let proposalRule;
@@ -795,6 +817,25 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       expect(await setQuota('GABUNGAN', 2), 200);
       expect(await assignIscp(), 200);
       assert.equal((await read('GABUNGAN')).sisa, 0);
+
+      const detail = (dosenId) => quota + '/dosen/' + dosenId + '/penugasan';
+      expect(await req(detail(lecturer) + '?cakupan=GABUNGAN', null), 401);
+      expect(await req(detail(lecturer) + '?cakupan=GABUNGAN', admin), 403);
+      expect(await req(detail(lecturer) + '?cakupan=INVALID', kaprodi), 400, 'VALIDATION_ERROR');
+      expect(await req(detail(newMentor.profileId) + '?cakupan=KP', kaprodi), 404, 'REVIEWER_NOT_FOUND');
+      const combined = expect(await req(detail(lecturer) + '?cakupan=GABUNGAN', kaprodi), 200);
+      assert.equal(combined.dosen.id, lecturer);
+      assert.equal(combined.periode.id, period);
+      assert.equal(combined.pagination.total, 2);
+      assert.deepEqual(combined.items.map(({ pengajuan }) => pengajuan.tahap_akademik.kode_tahap).sort(), ['ISCP', 'KP']);
+      const kpOnly = expect(await req(detail(lecturer) + '?cakupan=KP', kaprodi), 200);
+      const nim = kpOnly.items[0].pengajuan.mahasiswa.nim;
+      assert.equal(kpOnly.pagination.total, 1);
+      assert.equal(expect(await req(detail(lecturer) + '?cakupan=GABUNGAN&q=' + encodeURIComponent(nim), kaprodi), 200).pagination.total, 1);
+      assert.equal(expect(await req(detail(lecturer) + '?cakupan=GABUNGAN&page=2', kaprodi), 200).items.length, 0);
+      await db.penugasanDosen.create({ data: { pengajuan_id: kpApplication.id, dosen_id: replacementReviewer.profileId,
+        jenis_penugasan: 'REVIEWER', sumber_penugasan: 'KAPRODI', status_penugasan: 'NONAKTIF', berakhir_at: new Date() } });
+      assert.equal(expect(await req(detail(replacementReviewer.profileId) + '?cakupan=GABUNGAN', kaprodi), 200).pagination.total, 0);
     });
 
     await t.test('kuota semester baru nol, reservasi bimbingan bersaing atomik dan ACC tidak melepas slot', async () => {

@@ -5,9 +5,9 @@ import {
 import { REGULAR_FINALIZATION_STATUSES as ISCP_FINALIZATION_STATUSES } from '../services/shared/finalisasi-readiness-core.service.js';
 import { publishSupervisorDrafts, saveSupervisorDraft } from '../services/disposisi-pembimbing.service.js';
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
-import { REVIEWER_QUOTA_SCOPES, listReviewerQuotas, saveReviewerQuota } from '../services/kuota-reviewer.service.js';
+import { REVIEWER_QUOTA_SCOPES, getReviewerQuotaAssignments, listReviewerQuotas, saveReviewerQuota } from '../services/kuota-reviewer.service.js';
 import {
-  KUOTA_SCOPES, QUOTA_PAGE_SIZE, listQuotaPeriods, listSupervisorQuotas, saveSupervisorQuota,
+  KUOTA_SCOPES, QUOTA_PAGE_SIZE, getSupervisorGuidance, listQuotaPeriods, listSupervisorQuotas, saveSupervisorQuota,
 } from '../services/kuota-bimbingan.service.js';
 import { assignRegularSupervisorManually as assignIscpSupervisorManually, listRegularSupervisorCandidates as listIscpSupervisorCandidates, replaceRegularSupervisor as replaceIscpSupervisor, retryRegularInheritance as retryIscpInheritance } from '../services/finalisasi-dispatch.service.js';
 
@@ -119,9 +119,17 @@ function quotaSaveInput({ params, body, query }, scopes, defaultScope) {
   return { periodId, lecturerId, scope: cakupan, limit: batas_kuota };
 }
 
+function lecturerQuotaDetailInput(request, scopes) {
+  const filters = quotaListInput(request, scopes);
+  const lecturerId = id(request.params.dosenId);
+  return filters && lecturerId ? { ...filters, lecturerId } : null;
+}
+
 export const supervisorQuotas = handler((request) => quotaListInput(request, KUOTA_SCOPES), listSupervisorQuotas);
+export const supervisorGuidance = handler((request) => lecturerQuotaDetailInput(request, KUOTA_SCOPES), getSupervisorGuidance);
 export const supervisorQuotaSave = handler((request) => quotaSaveInput(request, KUOTA_SCOPES), saveSupervisorQuota);
 export const reviewerQuotas = handler((request) => quotaListInput(request, REVIEWER_QUOTA_SCOPES, 'KP'), listReviewerQuotas);
+export const reviewerQuotaAssignments = handler((request) => lecturerQuotaDetailInput(request, REVIEWER_QUOTA_SCOPES), getReviewerQuotaAssignments);
 export const reviewerQuotaSave = handler((request) => quotaSaveInput(request, REVIEWER_QUOTA_SCOPES, 'KP'), saveReviewerQuota);
 
 function supervisorReason(text) {

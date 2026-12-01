@@ -49,6 +49,47 @@ export async function listReviewerQuotas(db, _actorId, { periodId, page, q, scop
   };
 }
 
+export async function getReviewerQuotaAssignments(db, _actorId, { periodId, lecturerId, scope, page, q }) {
+  const prodiId = await authorizedProdiId(db);
+  const [dosen, periode] = await Promise.all([
+    db.dosen.findFirst({
+      where: { id: lecturerId, ...reviewerCandidateWhere(prodiId) },
+      select: { id: true, kode_dosen: true, nama_lengkap: true },
+    }),
+    db.periodeAkademik.findUnique({ where: { id: periodId },
+      select: { id: true, tahun_ajaran: true, semester: true } }),
+  ]);
+  if (!periode) throw error(404, 'PERIOD_NOT_FOUND', 'Periode akademik tidak ditemukan.');
+  if (!dosen) throw error(404, 'REVIEWER_NOT_FOUND', 'Dosen Reviewer tidak ditemukan.');
+
+  const search = { contains: q, mode: 'insensitive' };
+  const where = {
+    dosen_id: lecturerId, jenis_penugasan: 'REVIEWER', status_penugasan: 'AKTIF',
+    pengajuan: {
+      periode_akademik_id: periodId,
+      OR: (scope === 'GABUNGAN' ? REVIEW_STAGES : [scope]).map(reviewerApplicationScope),
+      mahasiswa: { program_studi_id: prodiId, ...(q && {
+        OR: [{ nama_lengkap: search }, { nim: search }],
+      }) },
+    },
+  };
+  const limit = QUOTA_PAGE_SIZE;
+  const [items, total] = await db.$transaction([
+    db.penugasanDosen.findMany({
+      where, skip: (page - 1) * limit, take: limit,
+      orderBy: [{ pengajuan: { mahasiswa: { nama_lengkap: 'asc' } } }, { id: 'asc' }],
+      select: { id: true, status_penugasan: true, pengajuan: { select: {
+        mahasiswa: { select: { nama_lengkap: true, nim: true } },
+        tahap_akademik: { select: { kode_tahap: true } },
+        versi_topik: { select: { judul_penelitian: true } },
+      } } },
+    }),
+    db.penugasanDosen.count({ where }),
+  ]);
+  return { dosen, periode, cakupan: scope, items,
+    pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } };
+}
+
 export function saveReviewerQuota(db, actorId, { periodId, lecturerId, limit, scope }) {
   return transactionWithRetry(db, async (tx) => {
     const prodiId = await authorizedProdiId(tx);

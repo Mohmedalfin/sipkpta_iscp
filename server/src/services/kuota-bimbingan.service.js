@@ -43,6 +43,49 @@ async function quotaScope(db, periodId, scope) {
   return { periode_akademik_id: period.id, tahap_akademik_id: stage?.id ?? null };
 }
 
+export async function getSupervisorGuidance(db, actorId, { periodId, lecturerId, scope, page, q }) {
+  const prodiId = await resolveFinalisasiKpProdi(db, actorId);
+  const [filters, lecturer, period] = await Promise.all([
+    quotaScope(db, periodId, scope),
+    db.dosen.findFirst({
+      where: { id: lecturerId, ...supervisorCandidateWhere(prodiId) },
+      select: { id: true, kode_dosen: true, nama_lengkap: true },
+    }),
+    db.periodeAkademik.findUnique({ where: { id: periodId },
+      select: { id: true, tahun_ajaran: true, semester: true } }),
+  ]);
+  if (!lecturer) throw new FinalisasiKpError(404, 'SUPERVISOR_NOT_FOUND', 'Dosen pembimbing tidak ditemukan.');
+
+  const matchesSearch = { contains: q, mode: 'insensitive' };
+  const where = {
+    dosen_id: lecturerId, jenis_penugasan: 'PEMBIMBING', status_penugasan: 'AKTIF',
+    pengajuan: {
+      periode_akademik_id: filters.periode_akademik_id,
+      ...(filters.tahap_akademik_id !== null && { tahap_akademik_id: filters.tahap_akademik_id }),
+      mahasiswa: { program_studi_id: prodiId, ...(q && {
+        OR: [{ nama_lengkap: matchesSearch }, { nim: matchesSearch }],
+      }) },
+    },
+  };
+  const limit = QUOTA_PAGE_SIZE;
+  const [items, total] = await db.$transaction([
+    db.penugasanDosen.findMany({
+      where, skip: (page - 1) * limit, take: limit,
+      orderBy: [{ pengajuan: { mahasiswa: { nama_lengkap: 'asc' } } }, { id: 'asc' }],
+      select: { id: true, status_penugasan: true, sumber_penugasan: true,
+        pengajuan: { select: {
+          mahasiswa: { select: { nama_lengkap: true, nim: true } },
+          tahap_akademik: { select: { kode_tahap: true } },
+          versi_topik: { select: { judul_penelitian: true } },
+        } },
+      },
+    }),
+    db.penugasanDosen.count({ where }),
+  ]);
+  return { dosen: lecturer, periode: period, cakupan: scope, items,
+    pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } };
+}
+
 export async function listSupervisorQuotas(db, actorId, { periodId, scope, page, q }) {
   const prodiId = await resolveFinalisasiKpProdi(db, actorId);
   const scopeFilter = await quotaScope(db, periodId, scope);
