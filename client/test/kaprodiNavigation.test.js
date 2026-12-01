@@ -46,25 +46,15 @@ const code = bundled.outputFiles[0].text;
 const encoded = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 const { KAPRODI_NAVIGATION, getBreadcrumb } = await import(encoded);
 
-test('KAPRODI_NAVIGATION memisahkan grup Pengajuan Akademik dan Penugasan Dosen', () => {
+test('KAPRODI_NAVIGATION menyediakan akses langsung ke penugasan dosen', () => {
   const groupNames = KAPRODI_NAVIGATION.map((g) => g.group);
   assert.deepEqual(groupNames, [
     'Menu Utama',
-    'Pengajuan Akademik',
     'Penugasan Dosen',
     'Monitoring & Akademik',
   ]);
 
-  const pengajuanGroup = KAPRODI_NAVIGATION.find((g) => g.group === 'Pengajuan Akademik');
-  assert.ok(pengajuanGroup, 'Grup Pengajuan Akademik harus ada');
-  assert.deepEqual(
-    pengajuanGroup.items.map((i) => ({ label: i.label, to: i.to })),
-    [
-      { label: 'Pengajuan KP', to: '/kaprodi/kp' },
-      { label: 'Pengajuan ISCP', to: '/kaprodi/iscp' },
-      { label: 'Pengajuan Tugas Akhir', to: '/kaprodi/ta' },
-    ]
-  );
+  assert.equal(KAPRODI_NAVIGATION.some((group) => group.group === 'Pengajuan Akademik'), false);
 
   const penugasanGroup = KAPRODI_NAVIGATION.find((g) => g.group === 'Penugasan Dosen');
   assert.ok(penugasanGroup, 'Grup Penugasan Dosen harus ada');
@@ -78,18 +68,6 @@ test('KAPRODI_NAVIGATION memisahkan grup Pengajuan Akademik dan Penugasan Dosen'
 });
 
 test('getBreadcrumb menghasilkan label hierarki yang benar untuk rute Kaprodi', () => {
-  assert.deepEqual(getBreadcrumb('/kaprodi/kp'), [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan KP' },
-  ]);
-  assert.deepEqual(getBreadcrumb('/kaprodi/iscp'), [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan ISCP' },
-  ]);
-  assert.deepEqual(getBreadcrumb('/kaprodi/ta'), [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan Tugas Akhir' },
-  ]);
   assert.deepEqual(getBreadcrumb('/kaprodi/penugasan-reviewer'), [
     { label: 'Penugasan Dosen' },
     { label: 'Penugasan Reviewer' },

@@ -1,6 +1,9 @@
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import StudentPageLoadError from '../../components/mahasiswa/StudentPageLoadError.jsx';
+import StudentPageSkeleton from '../../components/mahasiswa/StudentPageSkeleton.jsx';
 import useKpReviews from '../../hooks/useKpReviews.js';
 import useLiveKpDetail from '../../hooks/useLiveKpDetail.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -9,8 +12,6 @@ import {
   IconArrowLeft,
   IconCheckCircle,
   IconClipboardCheck,
-  IconExclamationCircle,
-  IconRefresh,
   IconSpinner,
 } from '../../components/common/Icons.jsx';
 import {
@@ -54,29 +55,51 @@ const INITIAL_FORM_STATE = Object.freeze({
  * Halaman Orkestrator Pengajuan Kerja Praktik (KP) Mahasiswa - SIPKITA
  * Mengatur siklus hidup formulir pengajuan: Draf, Validasi, Unggah Berkas, Submit, dan Pelacakan
  */
+const KP_PAGE_KEY = ['student-kp-page'];
+
+function formFromKpDetail(detail) {
+  if (detail?.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT) return INITIAL_FORM_STATE;
+  return {
+    objek_penelitian: detail.versi_topik?.objek_penelitian || '',
+    lokasi_penelitian: detail.versi_topik?.lokasi_penelitian || '',
+    tema_penelitian_id: detail.topik_penelitian?.tema_penelitian?.id || '',
+    judul_penelitian: detail.versi_topik?.judul_penelitian || '',
+    usulan_pembimbing_id: detail.usulan_pembimbing?.id || '',
+    ipk_saat_pengajuan: detail.ipk_saat_pengajuan ?? '',
+    jumlah_sks_saat_pengajuan: detail.jumlah_sks_saat_pengajuan ?? '',
+    memiliki_nilai_de: detail.memiliki_nilai_de,
+    daftar_mk_nilai_de: detail.daftar_mk_nilai_de || '',
+    sudah_bayar_spp_variabel: detail.sudah_bayar_spp_variabel,
+  };
+}
+
 export default function PengajuanKpPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
 
   // State Utama Halaman
-  const [loading, setLoading] = useState(true);
+  const [cachedPage] = useState(() => queryClient.getQueryData(KP_PAGE_KEY));
+  const [loading, setLoading] = useState(!cachedPage);
+  const draftIsDirty = useRef(false);
+  const loadedHistoryId = useRef(null);
   const [error, setError] = useState(null);
+  const [trackingError, setTrackingError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
 
   // Data Master & Opsi Form dari Backend
-  const [opsiForm, setOpsiForm] = useState(null);
+  const [opsiForm, setOpsiForm] = useState(cachedPage?.options ?? null);
 
   // Detail Pengajuan Aktif Mahasiswa (bila ada)
-  const [activePengajuan, setActivePengajuan] = useState(null);
+  const [activePengajuan, setActivePengajuan] = useState(cachedPage?.detail ?? null);
   useLiveKpDetail(activePengajuan, setActivePengajuan);
   const { reviews, reviewError } = useKpReviews(activePengajuan);
-  const [historyItems, setHistoryItems] = useState([]);
+  const [historyItems, setHistoryItems] = useState(cachedPage?.history ?? []);
   const [selectedHistoryId, setSelectedHistoryId] = useState(null);
   const loadSequence = useRef(0);
 
   // State Formulir Pengajuan
-  const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const [formData, setFormData] = useState(() => formFromKpDetail(cachedPage?.detail));
   const [formErrors, setFormErrors] = useState({});
   const [setujuPernyataan, setSetujuPernyataan] = useState(false);
 
@@ -90,11 +113,11 @@ export default function PengajuanKpPage() {
    */
   const loadPageData = async () => {
     const sequence = ++loadSequence.current;
-    setLoading(true);
+    const changingHistory = loadedHistoryId.current !== selectedHistoryId;
+    if (changingHistory || (!opsiForm && !activePengajuan)) setLoading(true);
+    if (changingHistory) setActivePengajuan(null);
     setError(null);
-    setOpsiForm(null);
-    setActivePengajuan(null);
-    void queryClient.invalidateQueries({ queryKey: ['kp-reviews'], refetchType: 'none' });
+    setTrackingError('');
 
     try {
       const [applicationsResult, optionsResult] = await Promise.allSettled([
@@ -116,35 +139,25 @@ export default function PengajuanKpPage() {
           semester: optionsRes.periode.semester,
         },
       };
-      setOpsiForm(normalizedOptions);
+      if (normalizedOptions) setOpsiForm(normalizedOptions);
       const { selected, history } = selectKpApplication(
-        applications, optionsRes?.periode?.id ?? null, selectedHistoryId,
+        applications, optionsRes?.periode?.id ?? opsiForm?.periode?.id ?? null, selectedHistoryId,
       );
+      const detail = selected ? await getKpApplicationDetail(selected.id) : null;
+      if (sequence !== loadSequence.current) return;
+      loadedHistoryId.current = selectedHistoryId;
       setHistoryItems(history);
-
-      if (selected) {
-        const detail = await getKpApplicationDetail(selected.id);
-        if (sequence !== loadSequence.current) return;
-        queryClient.setQueryData(['kp-detail', detail.id], detail);
-        setActivePengajuan(detail);
-
-        if (detail.status_pengajuan === KP_STATUS_PENGAJUAN.DRAFT &&
-            optionsRes && !selectedHistoryId) {
-          setFormData({
-            objek_penelitian: detail.versi_topik?.objek_penelitian || '',
-            lokasi_penelitian: detail.versi_topik?.lokasi_penelitian || '',
-            tema_penelitian_id: detail.topik_penelitian?.tema_penelitian?.id || '',
-            judul_penelitian: detail.versi_topik?.judul_penelitian || '',
-            usulan_pembimbing_id: detail.usulan_pembimbing?.id || '',
-            ipk_saat_pengajuan: detail.ipk_saat_pengajuan ?? '',
-            jumlah_sks_saat_pengajuan: detail.jumlah_sks_saat_pengajuan ?? '',
-            memiliki_nilai_de: detail.memiliki_nilai_de,
-            daftar_mk_nilai_de: detail.daftar_mk_nilai_de || '',
-            sudah_bayar_spp_variabel: detail.sudah_bayar_spp_variabel,
-          });
-        }
-      } else {
-        setFormData(INITIAL_FORM_STATE);
+      setActivePengajuan(detail);
+      if (detail) queryClient.setQueryData(['kp-detail', detail.id], detail);
+      if (!selectedHistoryId && optionsRes) {
+        queryClient.setQueryData(KP_PAGE_KEY, { options: normalizedOptions, detail, history });
+      }
+      const canKeepDraft = !changingHistory && draftIsDirty.current &&
+        (!activePengajuan || detail?.id === activePengajuan.id) &&
+        (!detail || detail.status_pengajuan === KP_STATUS_PENGAJUAN.DRAFT);
+      if (!canKeepDraft) {
+        draftIsDirty.current = false;
+        setFormData(formFromKpDetail(detail));
       }
       if (!optionsRes) {
         setError(pengajuanKpErrorMessage(optionsResult.reason, 'Jadwal KP belum tersedia.'));
@@ -153,7 +166,6 @@ export default function PengajuanKpPage() {
       if (sequence !== loadSequence.current) return;
       const msg = pengajuanKpErrorMessage(err, 'Gagal memuat formulir pengajuan KP.');
       setError(msg);
-      toast.error(msg);
     } finally {
       if (sequence === loadSequence.current) setLoading(false);
     }
@@ -168,6 +180,7 @@ export default function PengajuanKpPage() {
    * Handler perubahan nilai input formulir
    */
   const handleFormChange = (fieldName, value) => {
+    draftIsDirty.current = true;
     setFormData((prev) => ({
       ...prev,
       [fieldName]: value,
@@ -208,6 +221,7 @@ export default function PengajuanKpPage() {
       return;
     }
 
+    loadSequence.current += 1;
     setIsSavingDraft(true);
     try {
       const payload = buildKpFormPayload(formData);
@@ -226,6 +240,8 @@ export default function PengajuanKpPage() {
       // Muat ulang detail pengajuan terbaru agar ID dan relasi tersinkron
       const detail = await getKpApplicationDetail(resultApp.id);
       setActivePengajuan(detail);
+      draftIsDirty.current = false;
+      queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
     } catch (err) {
       const msg = pengajuanKpErrorMessage(err, 'Gagal menyimpan draf pengajuan KP.');
       toast.error(msg);
@@ -239,9 +255,11 @@ export default function PengajuanKpPage() {
    */
   const handleDocumentUploaded = async () => {
     if (!activePengajuan?.id) return;
+    loadSequence.current += 1;
     try {
       const detail = await getKpApplicationDetail(activePengajuan.id);
       setActivePengajuan(detail);
+      queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
     } catch {
       // Abaikan jika background refresh gagal sesaat
     }
@@ -269,6 +287,7 @@ export default function PengajuanKpPage() {
       return;
     }
 
+    loadSequence.current += 1;
     setIsSubmitting(true);
     try {
       // 1. Simpan perubahan form terakhir terlebih dahulu
@@ -299,6 +318,7 @@ export default function PengajuanKpPage() {
     if (isEditingApplication || refreshInFlight.current || isSavingDraft || isSubmitting) return;
     refreshInFlight.current = true;
     setRefreshing(true);
+    setTrackingError('');
     const id = activePengajuan.id;
     const sequence = loadSequence.current;
     try {
@@ -308,9 +328,14 @@ export default function PengajuanKpPage() {
         queryClient.fetchQuery({ queryKey: ['kp-reviews', id], staleTime: 0,
           queryFn: ({ signal }) => getKpReviews(id, { signal }) }),
       ]);
-      if (sequence === loadSequence.current) setActivePengajuan(detail);
+      if (sequence === loadSequence.current) {
+        setActivePengajuan(detail);
+        if (!selectedHistoryId) queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
+      }
     } catch (err) {
-      toast.error(pengajuanKpErrorMessage(err, 'Gagal menyegarkan pengajuan.'));
+      if (sequence === loadSequence.current) {
+        setTrackingError(pengajuanKpErrorMessage(err, 'Gagal menyegarkan pengajuan.'));
+      }
     } finally {
       refreshInFlight.current = false;
       setRefreshing(false);
@@ -318,55 +343,46 @@ export default function PengajuanKpPage() {
   }
 
   // =========================================================================
+  const header = (
+    <div className="border-b border-line pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+            Portal Akademik Mahasiswa
+          </span>
+          <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+            Pengajuan Kerja Praktik (KP)
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-secondary">
+            Formulir usulan instansi mitra, topik perancangan sistem, kelayakan akademik, dan pelacakan verifikasi Program Studi.
+          </p>
+        </div>
+
+        {!isEditingApplication && (
+        <div className="flex items-center gap-2">
+          <RefreshButton onRefresh={refreshTracking} refreshing={refreshing}
+            disabled={isSavingDraft || isSubmitting} title="Segarkan data pengajuan" />
+        </div>
+        )}
+      </div>
+    </div>
+  );
+
   // RENDER: Loading Skeleton
   // =========================================================================
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6 animate-pulse" role="status">
-        <div className="border-b border-line pb-5">
-          <div className="h-3 w-32 rounded bg-subtle" />
-          <div className="mt-2 h-7 w-64 rounded bg-subtle" />
-          <div className="mt-2 h-4 w-96 rounded bg-subtle" />
-        </div>
-        <div className="h-24 w-full rounded-xl bg-subtle" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-8 space-y-5">
-            <div className="h-60 rounded-xl bg-subtle" />
-            <div className="h-60 rounded-xl bg-subtle" />
-          </div>
-          <div className="lg:col-span-4">
-            <div className="h-80 rounded-xl bg-subtle" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <StudentPageSkeleton header={header} page="pengajuan" label="Memuat pengajuan KP" />;
 
   // =========================================================================
   // RENDER: Error State
   // =========================================================================
-  if (error && !activePengajuan) {
-    return (
-      <div className="mx-auto w-full max-w-2xl py-12 text-center" role="alert">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-red-200 bg-red-50 text-danger shadow-xs">
-          <IconExclamationCircle className="size-8" />
-        </div>
-        <h2 className="mt-4 text-lg font-bold text-ink">
-          Gagal Memuat Formulir Pengajuan KP
-        </h2>
-        <p className="mt-1 text-sm text-secondary leading-relaxed">
-          {error}
-        </p>
-        <button
-          type="button"
-          onClick={loadPageData}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover focus:outline-hidden"
-        >
-          <IconRefresh className="size-3.5" />
-          Coba Lagi
-        </button>
-      </div>
-    );
+  if (error && !activePengajuan && (!opsiForm || loadedHistoryId.current !== selectedHistoryId)) {
+    return <StudentPageLoadError
+      header={header}
+      title="Gagal Memuat Pengajuan KP"
+      description={error}
+      onRetry={loadPageData}
+      retrying={loading}
+    />;
   }
 
   const isScheduleOpen = Boolean(opsiForm?.jadwal?.is_open);
@@ -382,28 +398,7 @@ export default function PengajuanKpPage() {
       {/* ============================================================ */}
       {/* Header Halaman                                               */}
       {/* ============================================================ */}
-      <div className="border-b border-line pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Portal Akademik Mahasiswa
-            </span>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-              Pengajuan Kerja Praktik (KP)
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-secondary">
-              Formulir usulan instansi mitra, topik perancangan sistem, kelayakan akademik, dan pelacakan verifikasi Program Studi.
-            </p>
-          </div>
-
-          {!isEditingApplication && (
-          <div className="flex items-center gap-2">
-            <RefreshButton onRefresh={refreshTracking} refreshing={refreshing}
-              disabled={isSavingDraft || isSubmitting} title="Segarkan data pengajuan" />
-          </div>
-          )}
-        </div>
-      </div>
+      {header}
 
       {/* ============================================================ */}
       {/* 1. Banner Jadwal Akademik & Prasyarat Data Diri              */}
@@ -417,12 +412,21 @@ export default function PengajuanKpPage() {
         />
       )}
 
-      {error && activePengajuan && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-        {error} Pengajuan yang sudah tersimpan tetap dapat dilihat di bawah.
-      </p>}
+      <ErrorBanner
+        title="Gagal Menyegarkan Pengajuan KP"
+        message={error || trackingError}
+        onRetry={error ? loadPageData : refreshTracking}
+        retrying={refreshing}
+      />
 
-      <KpApplicationHistory items={historyItems} selectedId={selectedHistoryId}
-        onSelect={setSelectedHistoryId} onReturn={() => setSelectedHistoryId(null)} />
+      {(historyItems.length > 0 || selectedHistoryId !== null) && (
+        <KpApplicationHistory
+          items={historyItems}
+          selectedId={selectedHistoryId}
+          onSelect={setSelectedHistoryId}
+          onReturn={() => setSelectedHistoryId(null)}
+        />
+      )}
 
       {/* ============================================================ */}
       {/* KONDISI A: Pengajuan Sudah Terkirim (Tracking State)         */}

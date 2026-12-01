@@ -11,6 +11,8 @@ import {
   triggerBlobDownload,
 } from '../../../services/bimbinganMahasiswa.js';
 import BimbinganStatusBadge from './BimbinganStatusBadge.jsx';
+import ContentState from '../../common/ContentState.jsx';
+import ErrorBanner from '../../common/ErrorBanner.jsx';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
@@ -22,7 +24,6 @@ import {
   IconDocumentText,
   IconExclamationTriangle,
   IconPaperClip,
-  IconRefresh,
   IconSpinner,
 } from '../../common/Icons.jsx';
 
@@ -133,6 +134,7 @@ export default function BimbinganDetailModal({
   const detail = query.data;
   const loading = query.isPending;
   const error = query.error ? bimbinganErrorMessage(query.error, 'Gagal memuat rincian bimbingan.', stage) : '';
+  const retry = () => query.refetch({ cancelRefetch: false });
   const [downloadingId, setDownloadingId] = useState(null);
 
   const supervisorData = supervisor?.dosen || supervisor || {};
@@ -200,25 +202,15 @@ export default function BimbinganDetailModal({
 
         {/* ================= 2. BODY MODAL (SCROLLABLE) ================= */}
         <div className="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
+          {query.isRefetchError && <ErrorBanner title="Gagal Menyegarkan Rincian Bimbingan" message={error} onRetry={retry} retrying={query.isFetching} />}
           {loading ? (
             <div className="space-y-3 py-6 animate-pulse">
               <div className="h-12 rounded-xl bg-slate-100" />
               <div className="h-28 rounded-xl bg-slate-100" />
               <div className="h-36 rounded-xl bg-slate-100" />
             </div>
-          ) : error ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-5 text-center space-y-2.5">
-              <IconExclamationTriangle className="size-6 text-rose-600 mx-auto" />
-              <p className="text-xs font-semibold text-rose-900">{error}</p>
-              <button
-                type="button"
-                onClick={() => query.refetch({ cancelRefetch: false })}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 shadow-2xs transition-colors cursor-pointer"
-              >
-                <IconRefresh className="size-3" />
-                <span>Coba Muat Ulang</span>
-              </button>
-            </div>
+          ) : query.isLoadingError ? (
+            <div className="py-6"><ContentState error title="Gagal Memuat Rincian Bimbingan" description={error} onAction={retry} busy={query.isFetching} /></div>
           ) : detail ? (
             <>
               {/* ================= METADATA STRIP: COMPACT & CLEAN ================= */}
@@ -268,7 +260,7 @@ export default function BimbinganDetailModal({
 
               {/* ================= STATUS CALLOUT / FEEDBACK DOSEN ================= */}
               {detail.status_bimbingan === 'PERLU_PERBAIKAN' && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5">
+                <div className="rounded-xl border border-line bg-amber-50/60 p-4 space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-start gap-2.5">
                       <IconExclamationTriangle className="size-4.5 text-amber-600 shrink-0 mt-0.5" />
@@ -298,7 +290,7 @@ export default function BimbinganDetailModal({
                   </div>
 
                   {detail.catatan_pembimbing_terakhir && (
-                    <div className="rounded-lg bg-white/90 border border-amber-200/80 p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
+                    <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
                       {detail.catatan_pembimbing_terakhir}
                     </div>
                   )}
@@ -306,7 +298,7 @@ export default function BimbinganDetailModal({
               )}
 
               {detail.status_bimbingan === 'TERVALIDASI' && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2">
+                <div className="rounded-xl border border-line bg-emerald-50/50 p-4 space-y-2">
                   <div className="flex items-start gap-2.5">
                     <IconCheckCircle className="size-4.5 text-emerald-600 shrink-0 mt-0.5" />
                     <div className="flex-1">
@@ -322,7 +314,7 @@ export default function BimbinganDetailModal({
                   </div>
 
                   {detail.catatan_pembimbing_terakhir && (
-                    <div className="rounded-lg bg-white/90 border border-emerald-200/80 p-3 text-xs leading-relaxed text-emerald-950 whitespace-pre-wrap">
+                    <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-emerald-950 whitespace-pre-wrap">
                       <span className="font-semibold block text-emerald-900 mb-0.5 text-[11px]">
                         Catatan Pembimbing:
                       </span>
@@ -333,7 +325,7 @@ export default function BimbinganDetailModal({
               )}
 
               {detail.status_bimbingan === 'DITOLAK' && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
+                <div className="rounded-xl border border-line bg-rose-50/50 p-4 space-y-2">
                   <div className="flex items-start gap-2.5">
                     <IconClose className="size-4.5 text-rose-600 shrink-0 mt-0.5" />
                     <div className="flex-1">
@@ -348,7 +340,7 @@ export default function BimbinganDetailModal({
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-white/90 border border-rose-200/80 p-3 text-xs leading-relaxed text-rose-950 whitespace-pre-wrap">
+                  <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-rose-950 whitespace-pre-wrap">
                     <span className="font-semibold block text-rose-900 mb-0.5 text-[11px]">
                       Alasan Penolakan:
                     </span>
@@ -360,7 +352,7 @@ export default function BimbinganDetailModal({
               )}
 
               {detail.status_bimbingan === 'MENUNGGU_VALIDASI' && (
-                <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-3.5 flex items-start gap-2.5 text-xs text-blue-950">
+                <div className="rounded-xl border border-line bg-blue-50/40 p-3.5 flex items-start gap-2.5 text-xs text-blue-950">
                   <IconClock className="size-4 text-brand shrink-0 mt-0.5" />
                   <div>
                     <h3 className="font-bold text-ink">Menunggu Pemeriksaan Dosen Pembimbing</h3>

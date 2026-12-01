@@ -40,20 +40,29 @@ export default function RequirementsPanel() {
     page: 1,
     limit: 20,
     periode: '',
-    tahap: '',
-    jenis_pengajuan: '',
     pilihan_topik: '',
+    is_wajib: '',
   });
 
+  const stages = useAcademicSettingsList('stages');
+  const kp = stages.data.find((row) => row.kode_tahap === 'KP');
+
   const query = Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value !== '')
+    Object.entries(filters).filter(([key, value]) => value !== '' && key !== 'is_wajib')
   );
+  if (kp?.id) {
+    query.tahap = kp.id;
+  }
 
   const list = useAcademicSettingsList('requirements', query);
   const periods = useAcademicSettingsList('periods', { page: 1, limit: 100 });
-  const stages = useAcademicSettingsList('stages');
   const documents = useAcademicSettingsList('documents', { page: 1, limit: 100 });
   const form = useAcademicSettingsEditor('requirements', list.refresh, toast);
+
+  // Filter client-side untuk keharusan (wajib/opsional) jika dipilih
+  const displayItems = filters.is_wajib !== ''
+    ? list.data.filter((item) => (filters.is_wajib === 'WAJIB' ? item.is_wajib : !item.is_wajib))
+    : list.data;
 
   const filter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1 }));
@@ -63,17 +72,15 @@ export default function RequirementsPanel() {
       page: 1,
       limit: 20,
       periode: '',
-      tahap: '',
-      jenis_pengajuan: '',
       pilihan_topik: '',
+      is_wajib: '',
     });
   };
 
   const hasActiveFilters = Boolean(
-    filters.periode || filters.tahap || filters.pilihan_topik
+    filters.periode || filters.pilihan_topik || filters.is_wajib
   );
 
-  const kp = stages.data.find((row) => row.kode_tahap === 'KP');
   const eligible = documents.data.filter(
     (row) => row.is_aktif && kpCodes.has(row.kode_jenis)
   );
@@ -146,14 +153,14 @@ export default function RequirementsPanel() {
     <div className="space-y-5">
       {/* ================= 1. SECTION HEADER ================= */}
       <SectionHeader
-        title="Persyaratan Dokumen Pengajuan"
-        description="Kelola ketentuan berkas wajib dan opsional per tahap pengajuan akademik."
+        title="Persyaratan Dokumen Kerja Praktik (KP)"
+        description="Kelola ketentuan berkas wajib dan opsional pengajuan Kerja Praktik (KP)."
         onAdd={kp && eligible.length ? openCreate : undefined}
         addLabel="Tambah Persyaratan KP"
         onRefresh={list.refresh}
         refreshing={list.refreshing}
-        badgeCount={list.pagination?.total_items ?? list.data.length}
-        kicker="PERSYARATAN BERKAS"
+        badgeCount={list.pagination?.total_items ?? displayItems.length}
+        kicker="PERSYARATAN KP"
       />
 
       {(periods.error || stages.error || documents.error) && (
@@ -183,22 +190,6 @@ export default function RequirementsPanel() {
               ]}
             />
 
-            {/* Filter Dropdown Tahap */}
-            <SettingsDropdownFilter
-              value={filters.tahap}
-              onChange={(val) => filter('tahap', val)}
-              icon={IconAcademicCap}
-              placeholder="Semua Tahap"
-              minWidth="w-full sm:w-36"
-              options={[
-                { value: '', label: 'Semua Tahap' },
-                ...stages.data.map((row) => ({
-                  value: row.id,
-                  label: `${row.nama_tahap} (${row.kode_tahap})`,
-                })),
-              ]}
-            />
-
             {/* Filter Dropdown Jalur Topik */}
             <SettingsDropdownFilter
               value={filters.pilihan_topik}
@@ -210,6 +201,20 @@ export default function RequirementsPanel() {
                 { value: '', label: 'Semua Jalur Topik' },
                 { value: 'BARU', label: 'Jalur Baru' },
                 { value: 'LANJUT', label: 'Jalur Lanjut' },
+              ]}
+            />
+
+            {/* Filter Dropdown Keharusan Dokumen */}
+            <SettingsDropdownFilter
+              value={filters.is_wajib}
+              onChange={(val) => filter('is_wajib', val)}
+              icon={IconDocumentText}
+              placeholder="Semua Keharusan"
+              minWidth="w-full sm:w-40"
+              options={[
+                { value: '', label: 'Semua Keharusan' },
+                { value: 'WAJIB', label: 'Dokumen Wajib' },
+                { value: 'OPSIONAL', label: 'Dokumen Opsional' },
               ]}
             />
           </div>
@@ -235,7 +240,7 @@ export default function RequirementsPanel() {
           <div>
             <span>Menampilkan hasil: </span>
             <strong className="text-ink font-semibold">
-              {list.pagination?.total_items ?? list.data.length} persyaratan
+              {displayItems.length} persyaratan KP
             </strong>
             {hasActiveFilters && (
               <span className="text-slate-500 ml-1">
@@ -252,14 +257,14 @@ export default function RequirementsPanel() {
                   Periode: {periods.data.find((p) => p.id === filters.periode)?.tahun_ajaran || 'Terpilih'}
                 </span>
               )}
-              {filters.tahap && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-soft text-brand font-medium">
-                  Tahap: {stages.data.find((s) => s.id === filters.tahap)?.kode_tahap || 'Terpilih'}
-                </span>
-              )}
               {filters.pilihan_topik && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-soft text-brand font-medium">
                   Topik: {filters.pilihan_topik === 'BARU' ? 'Jalur Baru' : 'Jalur Lanjut'}
+                </span>
+              )}
+              {filters.is_wajib && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-soft text-brand font-medium">
+                  Keharusan: {filters.is_wajib === 'WAJIB' ? 'Wajib' : 'Opsional'}
                 </span>
               )}
             </div>
@@ -271,14 +276,14 @@ export default function RequirementsPanel() {
       <ListState
         loading={list.loading}
         error={list.error}
-        empty={!list.data.length}
-        emptyTitle="Tidak Ada Persyaratan Pengajuan"
-        emptyMessage="Belum ada data persyaratan yang sesuai dengan filter yang dipilih."
+        empty={!displayItems.length}
+        emptyTitle="Tidak Ada Persyaratan KP"
+        emptyMessage="Belum ada data persyaratan Kerja Praktik yang sesuai dengan filter yang dipilih."
         onRetry={list.refresh}
       />
 
       {/* ================= 5. TABEL DAFTAR PERSYARATAN ================= */}
-      {!list.loading && !list.error && list.data.length > 0 && (
+      {!list.loading && !list.error && displayItems.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -293,7 +298,7 @@ export default function RequirementsPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {list.data.map((row) => (
+                {displayItems.map((row) => (
                   <tr
                     key={row.id}
                     className="hover:bg-slate-50/70 transition-colors duration-150"

@@ -260,7 +260,6 @@ export default function KpScheduleBanner({
                   Berkas Data Diri Belum Lengkap ({dataDiri?.jumlah_terunggah || 0}/{dataDiri?.jumlah_wajib || 6})
                 </h3>
                 <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  Lengkapi seluruh berkas wajib data diri Anda pada menu Dokumen agar verifikasi administrasi pengajuan Kerja Praktik dapat diproses oleh Admin Program Studi.
                   {missingCodes.length > 0 && (
                     <span className="block mt-0.5 text-amber-900 font-medium">
                       Belum terunggah: {missingCodes.map((c) => DOKUMEN_NAMES[c] || c).join(', ')}
@@ -274,7 +273,7 @@ export default function KpScheduleBanner({
               className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
             >
               Lengkapi Dokumen
-              <IconArrowRight className="size-3.5" />
+              <IconArrowRight className="size-3" />
             </Link>
           </>
         )}

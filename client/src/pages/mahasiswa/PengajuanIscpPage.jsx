@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
-import {
-  IconExclamationCircle,
-  IconRefresh,
-} from '../../components/common/Icons.jsx';
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import ErrorBanner from "../../components/common/ErrorBanner.jsx";
+import StudentPageLoadError from "../../components/mahasiswa/StudentPageLoadError.jsx";
+import StudentPageSkeleton from "../../components/mahasiswa/StudentPageSkeleton.jsx";
+import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import {
   IscpAdministrativeRevision,
   IscpApplicationHistory,
@@ -14,14 +14,14 @@ import {
   IscpPrerequisiteCheck,
   IscpProposalRevisionModal,
   IscpScheduleBanner,
-} from '../../components/mahasiswa/pengajuan-iscp/index.js';
+} from "../../components/mahasiswa/pengajuan-iscp/index.js";
 import {
   buildIscpDraftPayload,
   buildIscpUpdatePayload,
   selectIscpApplication,
   selectIscpPeriod,
   validateIscpDraftNumbers,
-} from '../../utils/iscpForm.js';
+} from "../../utils/iscpForm.js";
 import {
   createIscpDraft,
   downloadIscpDocument,
@@ -32,40 +32,63 @@ import {
   submitIscpApplication,
   updateIscpDraft,
   uploadIscpDocument,
-} from '../../services/pengajuanIscp.js';
-import { useToast } from '../../context/ToastContext.jsx';
+} from "../../services/pengajuanIscp.js";
+import { useToast } from "../../context/ToastContext.jsx";
 
 const INITIAL_FORM_STATE = Object.freeze({
-  judul_penelitian: '',
-  objek_penelitian: '',
-  lokasi_penelitian: '',
-  tema_penelitian_id: '',
-  ipk_saat_pengajuan: '',
-  jumlah_sks_saat_pengajuan: '',
+  judul_penelitian: "",
+  objek_penelitian: "",
+  lokasi_penelitian: "",
+  tema_penelitian_id: "",
+  ipk_saat_pengajuan: "",
+  jumlah_sks_saat_pengajuan: "",
   memiliki_nilai_de: null,
-  daftar_mk_nilai_de: '',
+  daftar_mk_nilai_de: "",
 });
 
 /**
  * Halaman Orkestrator Pengajuan Information Systems Capstone Project (ISCP) Mahasiswa
  * Menangani siklus hidup: Prasyarat KP, Jalur LANJUT vs BARU, Draf, Unggah Berkas, Submit, dan Pelacakan 4 Gerbang
  */
+const ISCP_PAGE_KEY = ["student-iscp-page"];
+
+function iscpDraftForm(eligibility, detail) {
+  const prefill = eligibility?.prefill_lanjut;
+  const topic = detail ? detail.versi_topik : prefill;
+  const themeId = detail ? detail.topik_penelitian?.tema_penelitian_id : prefill?.tema_penelitian_id;
+  return {
+    ...INITIAL_FORM_STATE,
+    judul_penelitian: topic?.judul_penelitian || "",
+    objek_penelitian: topic?.objek_penelitian || "",
+    lokasi_penelitian: topic?.lokasi_penelitian || "",
+    tema_penelitian_id: themeId ? String(themeId) : "",
+    ipk_saat_pengajuan: detail?.ipk_saat_pengajuan ?? "",
+    jumlah_sks_saat_pengajuan: detail?.jumlah_sks_saat_pengajuan ?? "",
+    memiliki_nilai_de: detail?.memiliki_nilai_de ?? null,
+    daftar_mk_nilai_de: detail?.daftar_mk_nilai_de || "",
+  };
+}
+
 export default function PengajuanIscpPage() {
   const toast = useToast();
 
   // State Halaman
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const [cachedPage] = useState(() => queryClient.getQueryData(ISCP_PAGE_KEY));
+  const [loading, setLoading] = useState(!cachedPage);
   const [error, setError] = useState(null);
   const pageRequest = useRef(null);
   const draftIsDirty = useRef(false);
 
   // Data Master & Kelayakan
-  const [eligibility, setEligibility] = useState(null);
-  const [activePengajuan, setActivePengajuan] = useState(null);
+  const [eligibility, setEligibility] = useState(cachedPage?.eligibility ?? null);
+  const [activePengajuan, setActivePengajuan] = useState(cachedPage?.detail ?? null);
 
   // State Formulir
-  const [pilihanTopik, setPilihanTopik] = useState('LANJUT');
-  const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const [pilihanTopik, setPilihanTopik] = useState(() =>
+    cachedPage?.detail?.pilihan_topik ?? (cachedPage && !cachedPage.eligibility?.prefill_lanjut ? "BARU" : "LANJUT"),
+  );
+  const [formData, setFormData] = useState(() => iscpDraftForm(cachedPage?.eligibility, cachedPage?.detail));
   const [formErrors, setFormErrors] = useState({});
   const [setujuPernyataan, setSetujuPernyataan] = useState(false);
 
@@ -73,7 +96,8 @@ export default function PengajuanIscpPage() {
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-  const [proposalRevisionModalOpen, setProposalRevisionModalOpen] = useState(false);
+  const [proposalRevisionModalOpen, setProposalRevisionModalOpen] =
+    useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
   /**
@@ -84,7 +108,7 @@ export default function PengajuanIscpPage() {
     const request = new AbortController();
     pageRequest.current = request;
     const { signal } = request;
-    setLoading(true);
+    if (!eligibility && !activePengajuan) setLoading(true);
     setError(null);
 
     try {
@@ -95,7 +119,6 @@ export default function PengajuanIscpPage() {
 
       if (signal.aborted) return;
 
-      setEligibility(eligibilityRes);
 
       // Tentukan periode aktif
       const activePeriod = selectIscpPeriod(eligibilityRes?.periode_iscp);
@@ -103,46 +126,18 @@ export default function PengajuanIscpPage() {
 
       const { selected } = selectIscpApplication(applicationsRes, periodId);
 
-      if (selected) {
-        // Ambil detail lengkap pengajuan
-        const detail = await getIscpApplicationDetail(selected.id, { signal });
-        if (signal.aborted) return;
+      const detail = selected ? await getIscpApplicationDetail(selected.id, { signal }) : null;
+      if (signal.aborted) return;
 
-        setActivePengajuan(detail);
-        if (draftIsDirty.current && detail.status_pengajuan === 'DRAFT') return;
-        draftIsDirty.current = false;
-        setPilihanTopik(detail.pilihan_topik || 'LANJUT');
-        setFormData({
-          judul_penelitian: detail.versi_topik?.judul_penelitian || '',
-          objek_penelitian: detail.versi_topik?.objek_penelitian || '',
-          lokasi_penelitian: detail.versi_topik?.lokasi_penelitian || '',
-          tema_penelitian_id: detail.topik_penelitian?.tema_penelitian_id
-            ? String(detail.topik_penelitian.tema_penelitian_id)
-            : '',
-          ipk_saat_pengajuan: detail.ipk_saat_pengajuan ?? '',
-          jumlah_sks_saat_pengajuan: detail.jumlah_sks_saat_pengajuan ?? '',
-          memiliki_nilai_de: detail.memiliki_nilai_de ?? null,
-          daftar_mk_nilai_de: detail.daftar_mk_nilai_de || '',
-        });
-      } else {
-        // Belum ada pengajuan untuk periode ini: siapkan draf baru
-        setActivePengajuan(null);
-        if (draftIsDirty.current) return;
-        const prefill = eligibilityRes?.prefill_lanjut;
-        if (prefill) {
-          setPilihanTopik('LANJUT');
-          setFormData({
-            ...INITIAL_FORM_STATE,
-            judul_penelitian: prefill.judul_penelitian || '',
-            objek_penelitian: prefill.objek_penelitian || '',
-            lokasi_penelitian: prefill.lokasi_penelitian || '',
-            tema_penelitian_id: prefill.tema_penelitian_id ? String(prefill.tema_penelitian_id) : '',
-          });
-        } else {
-          setPilihanTopik('BARU');
-          setFormData(INITIAL_FORM_STATE);
-        }
-      }
+      setEligibility(eligibilityRes);
+      setActivePengajuan(detail);
+      queryClient.setQueryData(ISCP_PAGE_KEY, { eligibility: eligibilityRes, detail });
+
+      const sameDraft = !activePengajuan || detail?.id === activePengajuan.id;
+      if (draftIsDirty.current && sameDraft && (!detail || detail.status_pengajuan === "DRAFT")) return;
+      draftIsDirty.current = false;
+      setPilihanTopik(detail?.pilihan_topik ?? (eligibilityRes?.prefill_lanjut ? "LANJUT" : "BARU"));
+      setFormData(iscpDraftForm(eligibilityRes, detail));
     } catch (err) {
       if (!signal.aborted) {
         setError(pengajuanIscpErrorMessage(err));
@@ -172,12 +167,12 @@ export default function PengajuanIscpPage() {
   const handleSelectPilihanTopik = (jalur) => {
     if (jalur === pilihanTopik) return;
     if (activePengajuan?.id) {
-      toast.warning('Jalur pengajuan ISCP sudah ditetapkan saat draf dibuat.');
+      toast.warning("Jalur pengajuan ISCP sudah ditetapkan saat draf dibuat.");
       return;
     }
     draftIsDirty.current = true;
     setPilihanTopik(jalur);
-    if (jalur === 'LANJUT' && eligibility?.prefill_lanjut) {
+    if (jalur === "LANJUT" && eligibility?.prefill_lanjut) {
       const prefill = eligibility.prefill_lanjut;
       setFormData((prev) => ({
         ...prev,
@@ -193,25 +188,44 @@ export default function PengajuanIscpPage() {
 
   // Menentukan periode aktif saat ini
   const activePeriodInfo = selectIscpPeriod(eligibility?.periode_iscp);
-  const isPeriodOpen = Boolean(activePeriodInfo?.is_open ?? activePeriodInfo?.can_create);
+  const isPeriodOpen = Boolean(
+    activePeriodInfo?.is_open ?? activePeriodInfo?.can_create,
+  );
   const activePeriodId = activePeriodInfo?.periode?.id || null;
   const pengajuanPrasyaratId = eligibility?.eligible_kp_pengajuan_id || null;
+
+  // Persyaratan dokumen aktif (dari draf atau dari konfigurasi kelayakan per jalur)
+  const effectiveRequirements =
+    activePengajuan?.persyaratan?.length
+      ? activePengajuan.persyaratan
+      : (eligibility?.persyaratan || [])
+          .filter(
+            (r) =>
+              r.pilihan_topik === pilihanTopik &&
+              (!activePeriodId || r.periode_akademik_id === activePeriodId),
+          )
+          .sort((a, b) => a.urutan_tampil - b.urutan_tampil);
 
   const validateDraft = () => {
     const errors = validateIscpDraftNumbers(formData);
     setFormErrors(errors);
     if (!Object.keys(errors).length) return true;
-    toast.error('Harap periksa kembali isian angka pada formulir.');
+    toast.error("Harap periksa kembali isian angka pada formulir.");
     return false;
   };
 
   const createDraftForActivePeriod = () => {
-    if (!activePeriodId) throw new Error('Jadwal pendaftaran ISCP belum dibuka untuk periode ini.');
-    return createIscpDraft(buildIscpDraftPayload(formData, {
-      pilihanTopik,
-      periodeAkademikId: activePeriodId,
-      pengajuanPrasyaratId,
-    }));
+    if (!activePeriodId)
+      throw new Error(
+        "Jadwal pendaftaran ISCP belum dibuka untuk periode ini.",
+      );
+    return createIscpDraft(
+      buildIscpDraftPayload(formData, {
+        pilihanTopik,
+        periodeAkademikId: activePeriodId,
+        pengajuanPrasyaratId,
+      }),
+    );
   };
 
   const saveDraftChanges = async (id) => {
@@ -222,16 +236,17 @@ export default function PengajuanIscpPage() {
   const handleSaveDraft = async () => {
     if (!validateDraft()) return;
 
+    pageRequest.current?.abort();
     setIsSavingDraft(true);
     try {
       if (activePengajuan?.id) {
         // Update Draf yang ada
         await saveDraftChanges(activePengajuan.id);
-        toast.success('Draf pengajuan ISCP berhasil diperbarui.');
+        toast.success("Draf pengajuan ISCP berhasil diperbarui.");
       } else {
         await createDraftForActivePeriod();
         draftIsDirty.current = false;
-        toast.success('Draf pengajuan ISCP berhasil disimpan.');
+        toast.success("Draf pengajuan ISCP berhasil disimpan.");
       }
       await loadPageData();
     } catch (err) {
@@ -243,6 +258,7 @@ export default function PengajuanIscpPage() {
 
   // Handler Unggah Berkas Persyaratan
   const handleUploadDocument = async (kodeJenis, file) => {
+    pageRequest.current?.abort();
     let currentId = activePengajuan?.id;
 
     // Jika draf belum ada di database, buat draf terlebih dahulu secara otomatis
@@ -252,17 +268,17 @@ export default function PengajuanIscpPage() {
     }
 
     await uploadIscpDocument(currentId, kodeJenis, file);
-    toast.success('Berkas berhasil diunggah.');
+    toast.success("Berkas berhasil diunggah.");
     await loadPageData();
   };
 
   // Handler Unduh Berkas
-  const handleDownloadDocument = async (docId, fileName = 'Dokumen.pdf') => {
+  const handleDownloadDocument = async (docId, fileName = "Dokumen.pdf") => {
     if (!activePengajuan?.id) return;
     try {
       const blob = await downloadIscpDocument(activePengajuan.id, docId);
       const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
       link.download = fileName;
       document.body.appendChild(link);
@@ -270,14 +286,16 @@ export default function PengajuanIscpPage() {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error('Gagal mengunduh berkas. Silakan coba kembali.');
+      toast.error("Gagal mengunduh berkas. Silakan coba kembali.");
     }
   };
 
   // Handler Kirim Pengajuan Resmi
   const handleConfirmSubmit = async () => {
     if (!activePengajuan?.id) {
-      toast.error('Silakan simpan draf terlebih dahulu sebelum mengirim pengajuan.');
+      toast.error(
+        "Silakan simpan draf terlebih dahulu sebelum mengirim pengajuan.",
+      );
       return;
     }
     if (!validateDraft()) {
@@ -285,11 +303,12 @@ export default function PengajuanIscpPage() {
       return;
     }
 
+    pageRequest.current?.abort();
     setIsSubmitting(true);
     try {
       if (draftIsDirty.current) await saveDraftChanges(activePengajuan.id);
       await submitIscpApplication(activePengajuan.id);
-      toast.success('Pengajuan ISCP berhasil dikirim ke Admin Program Studi.');
+      toast.success("Pengajuan ISCP berhasil dikirim ke Admin Program Studi.");
       setConfirmSubmitOpen(false);
       await loadPageData();
     } catch (err) {
@@ -299,87 +318,50 @@ export default function PengajuanIscpPage() {
     }
   };
 
-  // Loading Skeleton State (Selaras dengan Pengajuan KP)
-  if (loading && !activePengajuan) {
-    return (
-      <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6 animate-pulse" role="status">
-        <div className="border-b border-line pb-5">
-          <div className="h-3 w-32 rounded bg-subtle" />
-          <div className="mt-2 h-7 w-64 rounded bg-subtle" />
-          <div className="mt-2 h-4 w-96 rounded bg-subtle" />
-        </div>
-        <div className="h-28 w-full rounded-2xl bg-subtle" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-8">
-            <div className="h-60 rounded-xl bg-subtle" />
-            <div className="h-48 rounded-xl bg-subtle" />
-          </div>
-          <div className="lg:col-span-4">
-            <div className="h-80 rounded-xl bg-subtle" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Error State
-  if (error && !activePengajuan) {
-    return (
-      <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
-        <div className="border-b border-line pb-5">
+  const header = (
+    <div className="border-b border-line pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
             Portal Akademik Mahasiswa
           </span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
             Pengajuan Capstone Project (ISCP)
           </h1>
-        </div>
-        <div className="mx-auto w-full max-w-2xl py-12 text-center" role="alert">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-red-200 bg-red-50 text-danger shadow-xs">
-            <IconExclamationCircle className="size-8" />
-          </div>
-          <h2 className="mt-4 text-lg font-bold text-ink">
-            Gagal Memuat Formulir Pengajuan ISCP
-          </h2>
-          <p className="mt-1 text-sm text-secondary leading-relaxed">
-            {error}
+          <p className="mt-1 text-xs sm:text-sm text-secondary">
+            Formulir usulan Information Systems Capstone Project, pemilihan
+            jalur topik (LANJUT / BARU), kelayakan akademik, dan pelacakan
+            verifikasi Program Studi.
           </p>
-          <button
-            type="button"
-            onClick={loadPageData}
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover focus:outline-hidden"
-          >
-            <IconRefresh className="size-3.5" />
-            Coba Lagi
-          </button>
         </div>
       </div>
-    );
+    </div>
+  );
+
+  // Loading Skeleton State (Selaras dengan Pengajuan KP)
+  if (loading) return <StudentPageSkeleton header={header} page="pengajuan" label="Memuat pengajuan ISCP" />;
+
+  // Error State
+  if (error && !activePengajuan && !eligibility) {
+    return <StudentPageLoadError
+      header={header}
+      title="Gagal Memuat Pengajuan ISCP"
+      description={error}
+      onRetry={loadPageData}
+      retrying={loading}
+    />;
   }
 
   const isSubmittedState =
-    activePengajuan && activePengajuan.status_pengajuan !== 'DRAFT';
+    activePengajuan && activePengajuan.status_pengajuan !== "DRAFT";
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
       {/* ============================================================ */}
       {/* Header Halaman (Konsisten dengan Pengajuan KP)               */}
       {/* ============================================================ */}
-      <div className="border-b border-line pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Portal Akademik Mahasiswa
-            </span>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-              Pengajuan Capstone Project (ISCP)
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-secondary">
-              Formulir usulan Information Systems Capstone Project, pemilihan jalur topik (LANJUT / BARU), kelayakan akademik, dan pelacakan verifikasi Program Studi.
-            </p>
-          </div>
-        </div>
-      </div>
+      {header}
+      <ErrorBanner title="Gagal Menyegarkan Pengajuan ISCP" message={error} onRetry={loadPageData} />
 
       {/* 1. Banner Jadwal Akademik & Prasyarat Terintegrasi (Bento Card) */}
       <IscpScheduleBanner
@@ -419,11 +401,14 @@ export default function PengajuanIscpPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-8">
               <IscpDocumentUploader
+                pengajuanId={activePengajuan?.id || null}
                 requirements={activePengajuan?.persyaratan || []}
                 dokumenList={activePengajuan?.dokumen_pengajuan || []}
                 onUpload={handleUploadDocument}
                 onDownload={handleDownloadDocument}
-                editable={activePengajuan?.status_pemeriksaan_berkas === 'BELUM_OK'}
+                editable={
+                  activePengajuan?.status_pemeriksaan_berkas === "BELUM_OK"
+                }
                 disabled={isSavingDraft || isSubmitting}
               />
             </div>
@@ -462,15 +447,17 @@ export default function PengajuanIscpPage() {
                 temaOptions={eligibility?.tema_penelitian || []}
                 prefillLanjut={eligibility?.prefill_lanjut}
                 canContinuation={Boolean(
-                  activePengajuan?.pilihan_topik === 'LANJUT' ||
-                    (eligibility?.prefill_lanjut && activePeriodInfo?.can_create_jalur?.LANJUT !== false)
+                  activePengajuan?.pilihan_topik === "LANJUT" ||
+                  (eligibility?.prefill_lanjut &&
+                    activePeriodInfo?.can_create_jalur?.LANJUT !== false),
                 )}
                 disabled={isSavingDraft || isSubmitting}
                 readOnly={false}
               />
 
               <IscpDocumentUploader
-                requirements={activePengajuan?.persyaratan || []}
+                pengajuanId={activePengajuan?.id || null}
+                requirements={effectiveRequirements}
                 dokumenList={activePengajuan?.dokumen_pengajuan || []}
                 onUpload={handleUploadDocument}
                 onDownload={handleDownloadDocument}
@@ -484,7 +471,7 @@ export default function PengajuanIscpPage() {
               <IscpChecklistSidebar
                 formData={formData}
                 pilihanTopik={pilihanTopik}
-                requirements={activePengajuan?.persyaratan || []}
+                requirements={effectiveRequirements}
                 dokumenList={activePengajuan?.dokumen_pengajuan || []}
                 isPrasyaratKp={Boolean(eligibility?.is_prasyarat_kp_terpenuhi)}
                 dataDiri={eligibility?.data_diri}
@@ -533,4 +520,3 @@ export default function PengajuanIscpPage() {
     </div>
   );
 }
-

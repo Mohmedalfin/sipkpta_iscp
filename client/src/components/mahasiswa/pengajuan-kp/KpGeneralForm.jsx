@@ -226,7 +226,8 @@ export default function KpGeneralForm({
               options={dosenOptions.map((dosen) => ({
                 value: dosen.id,
                 label: formatDosenName(dosen),
-                subtitle: dosen.nidn ? `NIDN: ${dosen.nidn}` : undefined,
+                disabled: dosen.sisa_kuota === 0 && Number(formData.usulan_pembimbing_id) !== dosen.id,
+                subtitle: dosen.sisa_kuota === 0 ? 'Kuota semester habis' : `${dosen.sisa_kuota ?? 0} slot tersisa`,
               }))}
               onChange={(val) => onChange('usulan_pembimbing_id', val ? Number(val) : '')}
               placeholder="Pilih Usulan Dosen Pembimbing"

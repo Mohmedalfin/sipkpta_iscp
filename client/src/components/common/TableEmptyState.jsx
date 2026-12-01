@@ -1,9 +1,5 @@
-import {
-  IconClose,
-  IconExclamationCircle,
-  IconRefresh,
-  IconSearch,
-} from './Icons.jsx';
+import { IconClose } from './Icons.jsx';
+import ContentState from './ContentState.jsx';
 
 /**
  * Komponen Standar Empty State untuk Seluruh Tabel SIPKITA
@@ -39,31 +35,14 @@ export default function TableEmptyState({
   return (
     <tr>
       <td colSpan={colSpan} className="px-4 py-14 text-center">
-        <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-          <div className="size-12 rounded-full bg-slate-100 flex items-center justify-center text-muted mb-3.5 shrink-0">
-            {hasActiveFilter ? (
-              <IconSearch className="size-6 text-muted" />
-            ) : (
-              icon || <IconSearch className="size-6 text-muted" />
-            )}
-          </div>
-          <h3 className="text-sm font-bold text-ink">
-            {displayTitle}
-          </h3>
-          <p className="mt-1 text-xs text-secondary leading-relaxed">
-            {displayDescription}
-          </p>
-          {hasActiveFilter && onResetFilter && (
-            <button
-              type="button"
-              onClick={onResetFilter}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-1.5 text-xs font-semibold text-secondary hover:text-ink hover:bg-slate-50 transition-colors cursor-pointer shadow-none"
-            >
-              <IconClose className="size-3" />
-              <span>{resetLabel}</span>
-            </button>
-          )}
-        </div>
+        <ContentState
+          title={displayTitle}
+          description={displayDescription}
+          icon={hasActiveFilter ? undefined : icon}
+          onAction={hasActiveFilter ? onResetFilter : undefined}
+          actionLabel={resetLabel}
+          actionIcon={<IconClose className="size-3" aria-hidden="true" />}
+        />
       </td>
     </tr>
   );
@@ -84,31 +63,12 @@ export function TableErrorState({
   title = 'Gagal Memuat Data',
   error = 'Terjadi kesalahan saat memuat data dari server.',
   onRetry,
+  retrying,
 }) {
   return (
     <tr>
       <td colSpan={colSpan} className="px-4 py-14 text-center">
-        <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-          <div className="size-12 rounded-full bg-rose-100/80 flex items-center justify-center text-rose-600 mb-3.5 shrink-0">
-            <IconExclamationCircle className="size-6 text-rose-600" />
-          </div>
-          <h3 className="text-sm font-bold text-ink">
-            {title}
-          </h3>
-          <p className="mt-1 text-xs text-secondary leading-relaxed">
-            {error}
-          </p>
-          {onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-brand text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-brand-hover transition-colors cursor-pointer shadow-xs"
-            >
-              <IconRefresh className="size-3.5" />
-              <span>Coba Lagi</span>
-            </button>
-          )}
-        </div>
+        <ContentState error title={title} description={error} onAction={onRetry} busy={retrying} />
       </td>
     </tr>
   );

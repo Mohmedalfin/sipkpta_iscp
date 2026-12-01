@@ -344,7 +344,7 @@ export default function KpApplicationTracker({
       {/* ============================================================ */}
       <section
         aria-label="Status Pengajuan Kerja Praktik"
-        className="group relative mt-3 sm:mt-4 overflow-visible rounded-[18px] border border-slate-900/[0.08] bg-white/80 backdrop-blur-sm p-4 sm:p-5 shadow-2xs transition-colors duration-150 hover:border-slate-300"
+        className="group relative mt-3 sm:mt-4 overflow-visible rounded-xl border border-line bg-white p-4 sm:p-5 shadow-2xs transition-colors duration-150 hover:border-slate-300"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-1">
           {/* ================= SISI KIRI: PROFIL PEMBIMBING & STATUS PENGAJUAN ================= */}
@@ -459,7 +459,7 @@ export default function KpApplicationTracker({
       {/* ============================================================ */}
       <section
         aria-label="Tahapan Proses Pengajuan"
-        className="rounded-[18px] border border-slate-900/[0.08] bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-2xs"
+        className="rounded-xl border border-line bg-white p-5 sm:p-6 shadow-2xs"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line/60 pb-3.5">
           <div className="min-w-0">
@@ -497,13 +497,13 @@ export default function KpApplicationTracker({
               key={idx}
               className={`relative rounded-xl border p-4 transition-all ${
                 step.status === "COMPLETED"
-                  ? "border-emerald-200 bg-emerald-50/30"
+                  ? "border-line bg-emerald-50/40"
                   : step.status === "IN_PROGRESS"
-                    ? "border-brand/40 bg-blue-50/40 ring-1 ring-brand/20"
+                    ? "border-line bg-blue-50/40"
                     : step.status === "WARNING"
-                      ? "border-amber-300 bg-amber-50/40 ring-1 ring-amber-300"
+                      ? "border-line bg-amber-50/40"
                       : step.status === "REJECTED"
-                        ? "border-rose-300 bg-rose-50/40"
+                        ? "border-line bg-rose-50/40"
                         : "border-line bg-subtle/30 opacity-70"
               }`}
             >
@@ -569,7 +569,7 @@ export default function KpApplicationTracker({
       {reviewError && (
         <p
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+          className="rounded-xl border border-line bg-amber-50 p-3 text-xs text-amber-900"
         >
           {reviewError}
         </p>
@@ -577,7 +577,7 @@ export default function KpApplicationTracker({
       {activeReviews.length > 0 && (
         <section
           aria-label="Catatan Reviewer Proposal"
-          className="rounded-[18px] border border-slate-900/[0.08] bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-2xs"
+          className="rounded-xl border border-line bg-white p-5 sm:p-6 shadow-2xs"
         >
           <div className="flex items-center gap-2 border-b border-line pb-3">
             <IconUsers className="size-5 text-brand" />
@@ -657,7 +657,7 @@ export default function KpApplicationTracker({
       {/* ============================================================ */}
       <section
         aria-label="Rincian Usulan KP"
-        className="rounded-[18px] border border-slate-900/[0.08] bg-white/80 backdrop-blur-sm p-5 sm:p-6 shadow-2xs"
+        className="rounded-xl border border-line bg-white p-5 sm:p-6 shadow-2xs"
       >
         <h3 className="text-sm font-bold text-ink sm:text-base">
           Rincian Data Usulan Kerja Praktik

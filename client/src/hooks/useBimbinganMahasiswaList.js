@@ -27,7 +27,7 @@ export default function useBimbinganMahasiswaList(pengajuanId) {
     queryKey: [BIMBINGAN_QUERY.list, pengajuanId, filters, stage],
     enabled: Boolean(pengajuanId),
     queryFn: ({ signal }) => fetchBimbinganList(pengajuanId, { ...filters, limit: LIMIT }, { signal, stage }),
-    placeholderData: (previous, query) => query?.queryKey[1] === pengajuanId ? previous : undefined,
+    placeholderData: (previous, query) => query?.queryKey[1] === pengajuanId && query.queryKey[3] === stage ? previous : undefined,
   });
 
   const updateFilter = (name, value) => {
@@ -38,10 +38,13 @@ export default function useBimbinganMahasiswaList(pengajuanId) {
     setFilters(initialFilters);
   };
 
+  const error = query.error ? bimbinganErrorMessage(query.error, 'Gagal memuat daftar catatan bimbingan.', stage) : '';
+
   return {
     loading: Boolean(pengajuanId) && (query.isPending || query.isPlaceholderData),
     refreshing: query.isFetching,
-    error: query.error ? bimbinganErrorMessage(query.error, 'Gagal memuat daftar catatan bimbingan.', stage) : '',
+    error: query.data === undefined ? error : '',
+    refreshError: query.isRefetchError ? error : '',
     items: query.data?.items ?? [],
     progres: query.data?.progres ?? null,
     pagination: query.data?.pagination ?? emptyPagination,

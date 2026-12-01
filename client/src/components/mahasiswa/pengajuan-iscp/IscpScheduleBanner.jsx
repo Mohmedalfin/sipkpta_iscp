@@ -1,40 +1,40 @@
-import { Link } from 'react-router-dom';
+import { Link } from "react-router-dom";
 import {
   IconArrowRight,
   IconCalendar,
   IconClock,
   IconCube,
-} from '../../common/Icons.jsx';
+} from "../../common/Icons.jsx";
 
 /**
  * Format tanggal ringkas Indonesia: misal "1 Feb 2027" atau "15 Mar 2027, 23.59 WIB"
  */
 function formatShortDate(isoString, includeTime = false) {
-  if (!isoString) return '-';
+  if (!isoString) return "-";
   try {
     const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return '-';
+    if (Number.isNaN(date.getTime())) return "-";
 
     const dateOptions = {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Asia/Jakarta',
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
     };
 
     if (includeTime) {
       return (
-        new Intl.DateTimeFormat('id-ID', {
+        new Intl.DateTimeFormat("id-ID", {
           ...dateOptions,
-          hour: '2-digit',
-          minute: '2-digit',
-        }).format(date) + ' WIB'
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(date) + " WIB"
       );
     }
 
-    return new Intl.DateTimeFormat('id-ID', dateOptions).format(date);
+    return new Intl.DateTimeFormat("id-ID", dateOptions).format(date);
   } catch {
-    return '-';
+    return "-";
   }
 }
 
@@ -60,7 +60,7 @@ function calculateRemainingDays(tglSelesai) {
  * 1. Baris Atas: Ikon kotak, Judul Periode, Badge ISCP · Capstone Project, Subtitle, & Status Pendaftaran
  * 2. Baris Tengah: Tanggal Mulai, Batas Akhir + Countdown, & Skema/Jalur Topik
  * 3. Baris Bawah: Prasyarat Status Strip (Lulus KP / Berkas Data Diri) + Tombol Aksi Kontras Tinggi
- * 
+ *
  * @param {object} props
  * @param {object|null} props.jadwal - { tahun_ajaran, semester, tgl_mulai, tgl_selesai, is_open }
  * @param {boolean} [props.isPrasyaratKp] - Status kelulusan KP
@@ -104,14 +104,16 @@ export default function IscpScheduleBanner({
   }
 
   const isOpen = Boolean(jadwal?.is_open);
-  const remainingDays = isOpen ? calculateRemainingDays(jadwal?.tgl_selesai) : null;
+  const remainingDays = isOpen
+    ? calculateRemainingDays(jadwal?.tgl_selesai)
+    : null;
   const isDataDiriLengkap = Boolean(dataDiri?.lengkap !== false);
   const isAllPrerequisitesMet = isPrasyaratKp && isDataDiriLengkap;
 
   const periodeTitle =
     jadwal?.tahun_ajaran && jadwal?.semester
       ? `Periode ${jadwal.tahun_ajaran} ${jadwal.semester}`
-      : 'Periode Akademik ISCP';
+      : "Periode Akademik ISCP";
 
   return (
     <aside
@@ -123,7 +125,6 @@ export default function IscpScheduleBanner({
       {/* ============================================================ */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
-
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base sm:text-lg font-bold text-ink tracking-tight">
@@ -161,9 +162,9 @@ export default function IscpScheduleBanner({
         <div className="flex items-center gap-1.5">
           <IconCalendar className="size-3.5 text-slate-400 shrink-0" />
           <span>
-            Mulai:{' '}
+            Mulai:{" "}
             <strong className="font-semibold text-ink">
-              {jadwal?.tgl_mulai ? formatShortDate(jadwal.tgl_mulai) : '-'}
+              {jadwal?.tgl_mulai ? formatShortDate(jadwal.tgl_mulai) : "-"}
             </strong>
           </span>
         </div>
@@ -173,14 +174,18 @@ export default function IscpScheduleBanner({
         <div className="flex items-center gap-1.5">
           <IconClock className="size-3.5 text-slate-400 shrink-0" />
           <span>
-            Batas Akhir:{' '}
+            Batas Akhir:{" "}
             <strong className="font-semibold text-ink">
-              {jadwal?.tgl_selesai ? formatShortDate(jadwal.tgl_selesai, true) : 'Belum Ditentukan'}
+              {jadwal?.tgl_selesai
+                ? formatShortDate(jadwal.tgl_selesai, true)
+                : "Belum Ditentukan"}
             </strong>
           </span>
           {remainingDays !== null && remainingDays >= 0 && (
             <span className="rounded-md border border-line bg-subtle px-2 py-0.5 text-[11px] font-semibold text-slate-700 ml-1">
-              {remainingDays === 0 ? 'Hari Terakhir' : `${remainingDays} hari lagi`}
+              {remainingDays === 0
+                ? "Hari Terakhir"
+                : `${remainingDays} hari lagi`}
             </span>
           )}
         </div>
@@ -190,9 +195,9 @@ export default function IscpScheduleBanner({
         <div className="flex items-center gap-1.5">
           <IconCube className="size-3.5 text-slate-400 shrink-0" />
           <span>
-            Jalur:{' '}
+            Jalur:{" "}
             <strong className="font-semibold text-ink">
-              {prefillLanjut ? 'Lanjut Topik KP / Baru' : 'Lanjut KP atau Baru'}
+              {prefillLanjut ? "Lanjut Topik KP / Baru" : "Lanjut KP atau Baru"}
             </strong>
           </span>
         </div>
@@ -211,7 +216,9 @@ export default function IscpScheduleBanner({
                   Pengajuan Telah Dikirimkan
                 </h3>
                 <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  Berkas pengajuan ISCP Anda telah tercatat dan sedang dalam tahapan verifikasi administrasi serta penelaahan proposal oleh Program Studi.
+                  Berkas pengajuan ISCP Anda telah tercatat dan sedang dalam
+                  tahapan verifikasi administrasi serta penelaahan proposal oleh
+                  Program Studi.
                 </p>
               </div>
             </div>
@@ -232,7 +239,9 @@ export default function IscpScheduleBanner({
                   Prasyarat Terpenuhi — Siap Mendaftar
                 </h3>
                 <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  Status Kerja Praktik (KP) Anda telah dinyatakan lulus. Silakan tentukan jalur topik (LANJUT / BARU) dan unggah proposal awal sebelum batas waktu berakhir.
+                  Status Kerja Praktik (KP) Anda telah dinyatakan lulus. Silakan
+                  tentukan jalur topik (LANJUT / BARU) dan unggah proposal awal
+                  sebelum batas waktu berakhir.
                 </p>
               </div>
             </div>
@@ -268,7 +277,9 @@ export default function IscpScheduleBanner({
               <span className="size-2.5 rounded-full bg-amber-500 mt-1 shrink-0" />
               <div>
                 <h3 className="text-sm font-bold text-amber-950">
-                  Berkas Data Diri Belum Lengkap ({dataDiri?.jumlah_terunggah || 0}/{dataDiri?.jumlah_wajib || 6})
+                  Berkas Data Diri Belum Lengkap (
+                  {dataDiri?.jumlah_terunggah || 0}/
+                  {dataDiri?.jumlah_wajib || 6})
                 </h3>
               </div>
             </div>

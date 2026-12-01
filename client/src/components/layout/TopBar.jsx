@@ -16,6 +16,7 @@ import { getRoleMeta } from '../auth/RolePicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { authErrorMessage } from '../../services/auth.js';
+import useRoleAvailability from '../../hooks/useRoleAvailability.js';
 
 export default function TopBar({
   sidebarCollapsed,
@@ -26,6 +27,7 @@ export default function TopBar({
   signingOut = false,
 }) {
   const { chooseRole } = useAuth();
+  const roleAvailability = useRoleAvailability();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -68,7 +70,7 @@ export default function TopBar({
    * Mengganti peran aktif sesi secara langsung tanpa harus logout
    */
   const handleSwitchRole = async (targetRole) => {
-    if (targetRole === activeRole || switchingRole) return;
+    if (targetRole === activeRole || switchingRole || roleAvailability[targetRole]?.enabled === false) return;
     setSwitchingRole(targetRole);
     try {
       await chooseRole(targetRole);
@@ -221,18 +223,21 @@ export default function TopBar({
                       const ItemIcon = itemMeta.icon;
                       const isActive = roleCode === activeRole;
                       const isSwitchingThis = switchingRole === roleCode;
+                      const unavailable = roleAvailability[roleCode]?.enabled === false;
 
                       return (
                         <button
                           key={roleCode}
                           type="button"
-                          disabled={isActive || Boolean(switchingRole)}
+                          disabled={isActive || Boolean(switchingRole) || unavailable}
                           onClick={() => handleSwitchRole(roleCode)}
                           className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all ${
-                            isActive
+                            unavailable
+                              ? 'border border-line bg-subtle text-muted'
+                              : isActive
                               ? 'bg-blue-50/80 text-brand font-semibold cursor-default border border-blue-200/60'
                               : 'text-ink hover:bg-subtle/80 hover:text-brand cursor-pointer'
-                          } ${switchingRole && !isSwitchingThis ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          } ${(switchingRole && !isSwitchingThis) || unavailable ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
@@ -248,8 +253,8 @@ export default function TopBar({
                               <span className="block text-xs truncate leading-snug">
                                 {itemMeta.label}
                               </span>
-                              <span className="block text-[10px] text-muted truncate">
-                                {itemMeta.shortLabel}
+                              <span className="block text-[10px] text-muted">
+                                {unavailable ? roleAvailability[roleCode].message : itemMeta.shortLabel}
                               </span>
                             </div>
                           </div>
@@ -257,6 +262,8 @@ export default function TopBar({
                           <div className="shrink-0">
                             {isSwitchingThis ? (
                               <IconSpinner className="size-3.5 text-brand animate-spin" />
+                            ) : unavailable ? (
+                              <span className="text-[10px] text-muted">Belum tersedia</span>
                             ) : isActive ? (
                               <span className="inline-flex items-center gap-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 text-[9px] font-bold">
                                 <IconCheckCircle className="size-2.5 text-emerald-600" />

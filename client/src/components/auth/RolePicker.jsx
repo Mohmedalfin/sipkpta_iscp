@@ -1,3 +1,4 @@
+import useRoleAvailability from '../../hooks/useRoleAvailability.js';
 import {
   IconAcademicCap,
   IconArrowRight,
@@ -97,6 +98,7 @@ export function getRoleMeta(roleCode) {
  * @param {Function} props.onSelect - Handler saat pengguna memilih peran
  */
 export default function RolePicker({ roles = [], pendingRole, error, onSelect }) {
+  const roleAvailability = useRoleAvailability();
   return (
     <section aria-labelledby="role-heading" className="w-full space-y-5">
       <div className="space-y-1">
@@ -107,7 +109,7 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
           Pilih Peran untuk Sesi Ini
         </h1>
         <p className="text-xs sm:text-sm leading-relaxed text-secondary">
-          Akun Anda memiliki lebih dari satu peran. Pilih ruang kerja yang ingin Anda buka saat ini. Anda dapat berpindah peran kapan saja melalui menu profil.
+          Pilih ruang kerja yang ingin Anda buka saat ini. Anda dapat berpindah peran melalui menu profil.
         </p>
       </div>
 
@@ -126,7 +128,8 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
           const meta = getRoleMeta(roleCode);
           const Icon = meta.icon;
           const isActivating = pendingRole === roleCode;
-          const isDisabled = Boolean(pendingRole);
+          const unavailable = roleAvailability[roleCode]?.enabled === false;
+          const isDisabled = Boolean(pendingRole) || unavailable;
 
           return (
             <button
@@ -135,7 +138,9 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
               disabled={isDisabled}
               onClick={() => onSelect(roleCode)}
               className={`group w-full rounded-2xl border p-4 text-left transition-all duration-200 cursor-pointer select-none relative focus:outline-hidden ${
-                isActivating
+                unavailable
+                  ? 'border-line bg-subtle'
+                  : isActivating
                   ? 'border-brand bg-blue-50/50 ring-2 ring-brand/20 shadow-xs'
                   : 'border-slate-900/[0.1] bg-white/85 backdrop-blur-sm hover:border-brand hover:bg-white hover:shadow-xs active:scale-[0.995]'
               } ${isDisabled && !isActivating ? 'opacity-60 cursor-not-allowed' : ''}`}
@@ -162,8 +167,8 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
                       </span>
                     </div>
 
-                    <p className="mt-1 text-[11px] leading-relaxed text-secondary line-clamp-2">
-                      {meta.description}
+                    <p className="mt-1 text-[11px] leading-relaxed text-secondary">
+                      {unavailable ? roleAvailability[roleCode].message : meta.description}
                     </p>
                   </div>
                 </div>
@@ -175,6 +180,8 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
                       <IconSpinner className="size-3.5 text-brand animate-spin" />
                       <span>Masuk…</span>
                     </span>
+                  ) : unavailable ? (
+                    <span className="text-xs font-semibold text-muted">Belum tersedia</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.08] bg-white px-2.5 py-1 text-xs font-semibold text-secondary group-hover:border-brand group-hover:text-brand transition-colors shadow-2xs">
                       <span>Buka</span>

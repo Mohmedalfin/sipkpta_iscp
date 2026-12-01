@@ -1,4 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ContentStatePanel } from '../../components/common/ContentState.jsx';
+import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import StudentPageLoadError from '../../components/mahasiswa/StudentPageLoadError.jsx';
+import StudentPageSkeleton from '../../components/mahasiswa/StudentPageSkeleton.jsx';
+import useStudentPersonalData from '../../hooks/useStudentPersonalData.js';
 import ModalHeader from '../../components/common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
@@ -6,7 +11,6 @@ import {
   IconCheckCircle,
   IconClose,
   IconDocumentText,
-  IconExclamationCircle,
   IconExclamationTriangle,
   IconEye,
   IconInformationCircle,
@@ -18,7 +22,6 @@ import { useToast } from '../../context/ToastContext.jsx';
 import {
   dataDiriErrorMessage,
   fetchDocumentBlob,
-  fetchMyDataDiri,
   uploadDocumentFile,
 } from '../../services/dataDiri.js';
 
@@ -54,9 +57,9 @@ const DOCUMENT_METADATA = {
 export default function DokumenMahasiswaPage() {
   const toast = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [data, setData] = useState(null);
+  const { data, error, isPending, isFetching, refetch } = useStudentPersonalData();
+  const loadError = error ? dataDiriErrorMessage(error, 'Gagal memuat dokumen data diri.') : '';
+  const retryLoad = () => refetch({ cancelRefetch: false });
 
   // Uploading state: stores kode_jenis of document currently uploading
   const [uploadingKode, setUploadingKode] = useState(null);
@@ -80,24 +83,6 @@ export default function DokumenMahasiswaPage() {
   useEffect(() => () => {
     previewRequestRef.current += 1;
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-  }, []);
-
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchMyDataDiri();
-      setData(res);
-    } catch (err) {
-      const msg = dataDiriErrorMessage(err, 'Gagal memuat dokumen data diri.');
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
   // Handle triggering file picker
@@ -141,8 +126,7 @@ export default function DokumenMahasiswaPage() {
       toast.success(`Berkas ${namaJenis} berhasil diunggah (Versi ${res.versi})!`);
 
       // Refresh data to keep progress bar and status synchronized
-      const updated = await fetchMyDataDiri();
-      setData(updated);
+      await refetch({ throwOnError: true });
     } catch (err) {
       const msg = dataDiriErrorMessage(err, `Gagal mengunggah berkas ${namaJenis}.`);
       toast.error(msg);
@@ -221,41 +205,31 @@ export default function DokumenMahasiswaPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [previewState.isOpen, previewState.url]);
 
-  // Loading skeleton
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6 animate-pulse">
-        <div className="border-b border-slate-900/[0.06] pb-5">
-          <div className="h-3 w-32 bg-slate-200/60 rounded mb-2" />
-          <div className="h-7 w-60 bg-slate-200/60 rounded mb-2" />
-          <div className="h-3.5 w-96 bg-slate-200/40 rounded" />
-        </div>
-        <div className="h-44 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-        <div className="h-96 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-      </div>
-    );
-  }
+  const header = (
+    <div className="border-b border-slate-900/[0.06] pb-5">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+        Verifikasi Data Diri
+      </span>
+      <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+        Dokumen Data Diri
+      </h1>
+      <p className="mt-1 text-xs sm:text-sm text-secondary">
+        Unggah dan kelola 6 berkas identitas akademik wajib Anda untuk keperluan verifikasi resmi Admin Program Studi.
+      </p>
+    </div>
+  );
 
-  // Error state
-  if (error || !data) {
-    return (
-      <div className="mx-auto w-full max-w-md my-12 text-center">
-        <div className="p-8 rounded-[18px] border border-slate-900/[0.08] bg-white/75 shadow-none flex flex-col items-center">
-          <IconExclamationCircle className="size-8 text-danger mb-3" />
-          <h2 className="text-base font-bold text-ink">Gagal Memuat Dokumen</h2>
-          <p className="mt-2 text-xs text-secondary leading-relaxed">
-            {error || 'Data dokumen identitas tidak dapat ditemukan.'}
-          </p>
-          <button
-            type="button"
-            onClick={loadData}
-            className="mt-5 rounded-xl bg-brand hover:bg-brand-hover text-white px-4 py-2 text-xs font-semibold shadow-none transition-colors cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      </div>
-    );
+  // Loading skeleton
+  if (isPending) return <StudentPageSkeleton header={header} page="dokumen" label="Memuat dokumen data diri" />;
+
+  if (!data) {
+    return <StudentPageLoadError
+      header={header}
+      title="Gagal Memuat Dokumen"
+      description={loadError || 'Data dokumen data diri belum tersedia.'}
+      onRetry={retryLoad}
+      retrying={isFetching}
+    />;
   }
 
   const { dokumen, kelengkapan } = data;
@@ -266,17 +240,8 @@ export default function DokumenMahasiswaPage() {
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
       {/* 1. Header Halaman */}
-      <div className="border-b border-slate-900/[0.06] pb-5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-          Verifikasi Data Diri
-        </span>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
-          Dokumen Data Diri
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-secondary">
-          Unggah dan kelola 6 berkas identitas akademik wajib Anda untuk keperluan verifikasi resmi Admin Program Studi.
-        </p>
-      </div>
+      {header}
+      <ErrorBanner title="Gagal Menyegarkan Data" message={loadError} onRetry={retryLoad} retrying={isFetching} />
 
       {/* 2. Banner Ringkasan Progres Kelengkapan (Translucent Surface) */}
       <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none">
@@ -575,17 +540,8 @@ export default function DokumenMahasiswaPage() {
                   <span>Memuat pratinjau dokumen…</span>
                 </div>
               ) : previewState.error ? (
-                <div className="p-6 max-w-md text-center bg-white rounded-2xl border border-slate-900/[0.08]">
-                  <IconExclamationCircle className="size-8 text-danger mx-auto mb-2" />
-                  <p className="text-xs text-secondary">{previewState.error}</p>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenPreview({ kode_jenis: previewState.kodeJenis, nama_jenis: previewState.namaJenis, versi_terkini: previewState.versi })}
-                    className="mt-4 rounded-xl bg-brand text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    Coba Lagi
-                  </button>
-                </div>
+                <ContentStatePanel error title="Gagal Memuat Pratinjau Dokumen" description={previewState.error}
+                  onAction={() => handleOpenPreview({ kode_jenis: previewState.kodeJenis, nama_jenis: previewState.namaJenis, versi_terkini: previewState.versi })} />
               ) : previewState.url ? (
                 <Suspense fallback={(
                   <div className="flex items-center gap-2 text-xs text-secondary" role="status">

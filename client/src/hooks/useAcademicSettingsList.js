@@ -20,7 +20,11 @@ export function useAcademicSettingsList(resource, params = {}) {
       .then((value) => {
         if (!active) return;
         setLoadedKey(requestKey);
-        setResult(Array.isArray(value) ? { data: value, pagination: null } : value);
+        setResult(
+          Array.isArray(value)
+            ? { data: value, pagination: null }
+            : { data: value.data || value.items || [], pagination: value.pagination || null }
+        );
       })
       .catch((reason) => { if (active) setError(settingsError(reason)); })
       .finally(() => { if (active) setLoading(false); });

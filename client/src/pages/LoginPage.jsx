@@ -76,7 +76,10 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!initializing && session?.user.activeRole) navigate('/', { replace: true });
+    if (!initializing && session?.user.activeRole &&
+        session.user.roleAvailability?.[session.user.activeRole]?.enabled !== false) {
+      navigate('/', { replace: true });
+    }
   }, [initializing, session, navigate]);
 
   async function handleLogin(credentials) {
@@ -113,7 +116,8 @@ export default function LoginPage() {
     }
   }
 
-  const needsRole = session && !session.user.activeRole;
+  const needsRole = session && (!session.user.activeRole ||
+    session.user.roleAvailability?.[session.user.activeRole]?.enabled === false);
 
   return (
     <main className="min-h-dvh h-dvh lg:h-auto overflow-hidden lg:overflow-visible bg-brand flex flex-col justify-between lg:grid lg:grid-cols-[58%_42%] xl:grid-cols-[60%_40%]">

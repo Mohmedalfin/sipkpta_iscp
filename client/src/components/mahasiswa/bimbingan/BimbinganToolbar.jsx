@@ -52,7 +52,7 @@ export default function BimbinganToolbar({
 }) {
   const stage = useAcademicStage();
   return (
-    <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm p-3.5 sm:p-5 shadow-none space-y-3 sm:space-y-3.5 relative z-20">
+    <div className="rounded-xl border border-line bg-white p-3.5 sm:p-5 shadow-2xs space-y-3 sm:space-y-3.5 relative z-20">
       {/* ================= BARIS 1: PENCARIAN & AKSI ================= */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
         {/* Input Pencarian (Dengan Refresh di mobile pada satu baris) */}

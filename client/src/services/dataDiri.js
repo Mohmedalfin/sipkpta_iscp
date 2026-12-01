@@ -5,8 +5,8 @@ export function dataDiriErrorMessage(error, defaultMessage = 'Terjadi kesalahan 
   return apiErrorMessage(error, { fallback: defaultMessage });
 }
 
-export async function fetchMyDataDiri() {
-  const response = await api.get('/api/mahasiswa/me/data-diri');
+export async function fetchMyDataDiri({ signal } = {}) {
+  const response = await api.get('/api/mahasiswa/me/data-diri', { signal });
   return response.data.data;
 }
 

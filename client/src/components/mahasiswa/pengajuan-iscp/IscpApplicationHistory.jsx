@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import ContentState from '../../common/ContentState.jsx';
+import ErrorBanner from '../../common/ErrorBanner.jsx';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconCheckCircle,
@@ -9,7 +11,7 @@ import {
   IconSpinner,
   IconUser,
 } from '../../common/Icons.jsx';
-import { getIscpApplicationHistory } from '../../../services/pengajuanIscp.js';
+import { getIscpApplicationHistory, pengajuanIscpErrorMessage } from '../../../services/pengajuanIscp.js';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '-';
@@ -38,32 +40,14 @@ function formatTimestamp(isoString) {
  * @param {Function} props.onClose - Handler menutup modal
  */
 export default function IscpApplicationHistory({ open, pengajuanId, onClose }) {
-  const [loading, setLoading] = useState(true);
-  const [historyData, setHistoryData] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!open || !pengajuanId) return;
-
-    let mounted = true;
-    setLoading(true);
-    setError('');
-
-    getIscpApplicationHistory(pengajuanId)
-      .then((data) => {
-        if (mounted) setHistoryData(data);
-      })
-      .catch((err) => {
-        if (mounted) setError(err?.message || 'Gagal memuat riwayat status.');
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [open, pengajuanId]);
+  const query = useQuery({
+    queryKey: ['iscp-history', pengajuanId],
+    enabled: Boolean(open && pengajuanId),
+    queryFn: ({ signal }) => getIscpApplicationHistory(pengajuanId, { signal }),
+  });
+  const { data: historyData, isPending: loading, isFetching } = query;
+  const error = query.error ? pengajuanIscpErrorMessage(query.error, 'Gagal memuat riwayat status.') : '';
+  const retry = () => query.refetch({ cancelRefetch: false });
 
   if (!open) return null;
 
@@ -94,15 +78,14 @@ export default function IscpApplicationHistory({ open, pengajuanId, onClose }) {
         />
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {query.isRefetchError && <ErrorBanner title="Gagal Menyegarkan Riwayat" message={error} onRetry={retry} retrying={isFetching} />}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-2 text-secondary text-xs">
               <IconSpinner className="size-6 animate-spin text-brand" />
               <span>Memuat data riwayat...</span>
             </div>
-          ) : error ? (
-            <div className="rounded-lg border border-danger/30 bg-rose-50 p-4 text-xs text-danger text-center font-medium">
-              {error}
-            </div>
+          ) : query.isLoadingError ? (
+            <div className="py-6"><ContentState error title="Gagal Memuat Riwayat" description={error} onAction={retry} busy={isFetching} /></div>
           ) : (
             <>
               {/* Seksi A: Hasil Penilaian Reviewer */}
@@ -180,7 +163,7 @@ export default function IscpApplicationHistory({ open, pengajuanId, onClose }) {
                   Linimasa Perubahan Status
                 </h4>
                 {events.length === 0 ? (
-                  <p className="text-xs text-muted italic">Belum ada riwayat tercatat.</p>
+                  <div className="py-6"><ContentState title="Belum Ada Perubahan Status" description="Riwayat perubahan pengajuan akan muncul di sini." /></div>
                 ) : (
                   <ol className="relative border-l border-line ml-2 space-y-3.5">
                     {events.map((event) => (

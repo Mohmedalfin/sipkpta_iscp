@@ -68,7 +68,7 @@ function extractDocCode(doc) {
 }
 
 /**
- * Metadata dan petunjuk jenis dokumen pengajuan KP
+ * Metadata jenis dokumen pengajuan KP
  */
 const DOCUMENT_SPECS = {
   [KP_DOCUMENT_CODES.PROPOSAL]: {
@@ -127,7 +127,6 @@ export default function KpDocumentUploader({
         nama: configured.nama_jenis,
         maxMb: configured.maks_ukuran_mb,
         required: configured.is_wajib,
-        deskripsi: configured.petunjuk,
       } : {}),
     };
   };
@@ -352,7 +351,7 @@ export default function KpDocumentUploader({
         key={kodeJenis}
         className={`rounded-xl border p-4 transition-all sm:p-5 ${
           isUploaded
-            ? 'border-emerald-300 bg-emerald-50/25 shadow-2xs'
+            ? 'border-line bg-emerald-50/25 shadow-2xs'
             : isRequired
             ? 'border-line bg-white'
             : 'border-dashed border-line bg-subtle/30'
@@ -391,7 +390,7 @@ export default function KpDocumentUploader({
                   </span>
                 ) : (
                   <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-secondary border border-line">
-                    Kondisional / Opsional
+                    Kondisional
                   </span>
                 )}
                 {isUploaded ? (
@@ -405,10 +404,6 @@ export default function KpDocumentUploader({
                   </span>
                 )}
               </div>
-
-              <p className="mt-1 text-xs text-secondary leading-relaxed">
-                {spec.deskripsi}
-              </p>
 
               {/* Tampilan Khusus Saat Sudah Terunggah: Box Detail Berkas Terlampir */}
               {isUploaded ? (
@@ -501,7 +496,7 @@ export default function KpDocumentUploader({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:opacity-50"
                 >
                   <IconArrowUpTray className="size-3.5" />
-                  Unggah Berkas PDF
+                  Unggah Berkas
                 </button>
               )
             )}
@@ -522,13 +517,6 @@ export default function KpDocumentUploader({
           4. Berkas Persyaratan Kerja Praktik
         </h3>
       </div>
-
-      {!pengajuanId && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-subtle/50 px-3 py-2 text-xs text-secondary">
-          <IconInformationCircle className="size-4 shrink-0 text-muted" />
-          <span>Simpan formulir sebagai draf terlebih dahulu untuk mulai mengunggah berkas persyaratan.</span>
-        </div>
-      )}
 
       <div className="mt-5 space-y-4">
         {/* 1. Naskah Proposal KP (Wajib, 10 MB) */}
@@ -551,9 +539,6 @@ export default function KpDocumentUploader({
                 Wajib Salah Satu
               </span>
             </div>
-            <p className="mt-1 text-xs text-secondary">
-              Pilih salah satu jenis bukti sosialisasi yang Anda miliki: Sertifikat Kehadiran Resmi atau Surat Pernyataan.
-            </p>
 
             {/* Selector Tab / Radio Sosialisasi */}
             <div className="mt-3 flex flex-wrap items-center gap-3">

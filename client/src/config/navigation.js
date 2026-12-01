@@ -240,29 +240,6 @@ export const KAPRODI_NAVIGATION = [
     ],
   },
   {
-    group: 'Pengajuan Akademik',
-    items: [
-      {
-        type: 'link',
-        label: 'Pengajuan KP',
-        to: '/kaprodi/kp',
-        icon: IconBriefcase,
-      },
-      {
-        type: 'link',
-        label: 'Pengajuan ISCP',
-        to: '/kaprodi/iscp',
-        icon: IconCube,
-      },
-      {
-        type: 'link',
-        label: 'Pengajuan Tugas Akhir',
-        to: '/kaprodi/ta',
-        icon: IconAcademicCap,
-      },
-    ],
-  },
-  {
     group: 'Penugasan Dosen',
     items: [
       {
@@ -486,18 +463,6 @@ export const ROUTE_BREADCRUMBS = {
   '/mahasiswa/seminar': [
     { label: 'Bimbingan & Seminar' },
     { label: 'Jadwal Seminar' },
-  ],
-  '/kaprodi/kp': [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan KP' },
-  ],
-  '/kaprodi/iscp': [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan ISCP' },
-  ],
-  '/kaprodi/ta': [
-    { label: 'Pengajuan Akademik' },
-    { label: 'Pengajuan Tugas Akhir' },
   ],
   '/kaprodi/penugasan-reviewer': [
     { label: 'Penugasan Dosen' },

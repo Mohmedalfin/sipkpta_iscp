@@ -13,6 +13,7 @@ const resources = Object.freeze({
   stages: 'tahap-akademik',
   documents: 'jenis-dokumen',
   requirements: 'persyaratan-pengajuan',
+  rules: 'aturan-penyelesaian',
 });
 
 function path(resource, id) {

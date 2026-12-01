@@ -10,9 +10,11 @@ import DocumentTypesPanel from '../../components/admin-prodi/academic-settings/D
 import RequirementsPanel from '../../components/admin-prodi/academic-settings/RequirementsPanel.jsx';
 import {
   IconAcademicCap,
+  IconBriefcase,
   IconCalendar,
   IconCalendarClock,
   IconClipboardCheck,
+  IconCube,
   IconDatabase,
   IconDocumentText,
   IconSpinner,
@@ -21,17 +23,16 @@ import {
 const IscpSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/IscpSettingsPanel.jsx'));
 
 const panels = {
-  iscp: IscpSettingsPanel,
   periode: PeriodPanel,
   jadwal: SchedulePanel,
   kurikulum: CurriculumPanel,
   tahap: StagePanel,
   dokumen: DocumentTypesPanel,
   persyaratan: RequirementsPanel,
+  iscp: IscpSettingsPanel,
 };
 
 const tabs = [
-  { key: 'iscp', label: 'Pengaturan ISCP', shortLabel: 'ISCP', icon: IconClipboardCheck, description: 'Persyaratan dan target bimbingan' },
   {
     key: 'periode',
     label: 'Periode Akademik',
@@ -69,10 +70,17 @@ const tabs = [
   },
   {
     key: 'persyaratan',
-    label: 'Persyaratan Pengajuan',
-    shortLabel: 'Persyaratan',
-    icon: IconClipboardCheck,
-    description: 'Ketentuan per tahap & jalur',
+    label: 'Persyaratan KP',
+    shortLabel: 'Syarat KP',
+    icon: IconBriefcase,
+    description: 'Ketentuan berkas Kerja Praktik',
+  },
+  {
+    key: 'iscp',
+    label: 'Persyaratan ISCP',
+    shortLabel: 'Syarat ISCP',
+    icon: IconCube,
+    description: 'Ketentuan berkas Capstone Project',
   },
 ];
 
@@ -150,9 +158,9 @@ export default function AcademicSettingsPage() {
       {/* ================= 2. TAB NAVIGATION ================= */}
       <nav
         aria-label="Bagian pengaturan akademik"
-        className="rounded-2xl bg-slate-100/90 border border-slate-900/[0.08] p-1.5 overflow-x-auto shadow-2xs"
+        className="rounded-2xl bg-slate-100/90 border border-slate-900/[0.08] p-1.5 overflow-x-auto scrollbar-thin shadow-2xs"
       >
-        <div className="flex min-w-max items-center gap-1.5">
+        <div className="flex min-w-max items-center gap-1.5 pb-0.5">
           {tabs.map(({ key, label, shortLabel, icon: Icon, description }) => {
             const isActive = tab === key;
             return (

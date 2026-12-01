@@ -366,7 +366,7 @@ export default function BimbinganFormModal({
 
           {/* Alert Callout Arahan Pembimbing untuk Mode Revisi */}
           {isRevision && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2.5">
+            <div className="rounded-xl border border-line bg-amber-50/60 p-4 space-y-2.5">
               <div className="flex items-start gap-2.5">
                 <IconExclamationTriangle className="size-4.5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
@@ -380,7 +380,7 @@ export default function BimbinganFormModal({
               </div>
 
               {initialData?.catatan_pembimbing_terakhir && (
-                <div className="rounded-lg bg-white/90 border border-amber-200/80 p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
+                <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
                   <span className="font-semibold block text-amber-900 mb-0.5 text-[11px]">Catatan Pembimbing:</span>
                   &ldquo;{initialData.catatan_pembimbing_terakhir}&rdquo;
                 </div>

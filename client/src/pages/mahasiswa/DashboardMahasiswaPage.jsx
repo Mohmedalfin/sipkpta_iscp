@@ -5,7 +5,7 @@ export default function DashboardMahasiswaPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Akademik Mahasiswa
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
           Dashboard
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">

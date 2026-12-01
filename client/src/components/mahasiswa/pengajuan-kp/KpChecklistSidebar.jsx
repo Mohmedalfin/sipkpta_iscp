@@ -219,26 +219,6 @@ export default function KpChecklistSidebar({
               )}
             </button>
 
-            {/* Petunjuk bila submit belum bisa diklik */}
-            {!canSubmit && (
-              <div className="rounded-lg bg-subtle/80 p-2.5 text-xs text-secondary leading-relaxed">
-                {!isOpen ? (
-                  <span className="flex items-center gap-1.5 text-danger font-medium">
-                    <IconLockClosed className="size-3.5 shrink-0" />
-                    Jadwal pengajuan sedang ditutup.
-                  </span>
-                ) : !isAllComplete ? (
-                  <span>
-                    ℹ️ Lengkapi seluruh 5 tahap persyaratan di atas untuk mengaktifkan tombol kirim.
-                  </span>
-                ) : !setujuPernyataan ? (
-                  <span>
-                    ⚠️ Centang kotak pernyataan kebenaran data di atas untuk melanjutkan.
-                  </span>
-                ) : null}
-              </div>
-            )}
-
             {/* Tombol Simpan Draf */}
             <button
               type="button"

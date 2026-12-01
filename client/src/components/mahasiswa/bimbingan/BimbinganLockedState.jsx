@@ -34,8 +34,8 @@ export default function BimbinganLockedState({ reason, application }) {
   }
 
   return (
-    <div className="rounded-[22px] border border-slate-900/[0.08] bg-white/80 backdrop-blur-sm p-8 sm:p-12 text-center max-w-2xl mx-auto my-8 shadow-none">
-      <div className="size-14 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center mx-auto mb-4 text-amber-700">
+    <div className="rounded-xl border border-line bg-white p-8 sm:p-12 text-center max-w-2xl mx-auto my-8 shadow-2xs">
+      <div className="size-14 rounded-2xl bg-amber-50 border border-line flex items-center justify-center mx-auto mb-4 text-amber-700">
         <IconLockClosed className="size-7" />
       </div>
 

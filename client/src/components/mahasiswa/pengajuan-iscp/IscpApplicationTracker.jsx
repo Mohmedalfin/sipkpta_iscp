@@ -130,7 +130,7 @@ export default function IscpApplicationTracker({
           <div
             className={`rounded-xl border p-3.5 transition-all ${
               isSubmitted
-                ? 'border-emerald-200 bg-emerald-50/40'
+                ? 'border-line bg-emerald-50/40'
                 : 'border-line bg-subtle/40'
             }`}
           >
@@ -154,13 +154,13 @@ export default function IscpApplicationTracker({
           <div
             className={`rounded-xl border p-3.5 transition-all ${
               isAcc
-                ? 'border-emerald-200 bg-emerald-50/40'
+                ? 'border-line bg-emerald-50/40'
                 : isNeedsCorrection
-                ? 'border-amber-200 bg-amber-50/50'
+                ? 'border-line bg-amber-50/50'
                 : isRejected
-                ? 'border-rose-200 bg-rose-50/40'
+                ? 'border-line bg-rose-50/40'
                 : isSubmitted
-                ? 'border-blue-200 bg-blue-50/30'
+                ? 'border-line bg-blue-50/30'
                 : 'border-line bg-subtle/40'
             }`}
           >
@@ -192,11 +192,11 @@ export default function IscpApplicationTracker({
           <div
             className={`rounded-xl border p-3.5 transition-all ${
               isAllReviewerLayak
-                ? 'border-emerald-200 bg-emerald-50/40'
+                ? 'border-line bg-emerald-50/40'
                 : isReviewRevisionNeeded
-                ? 'border-amber-200 bg-amber-50/50'
+                ? 'border-line bg-amber-50/50'
                 : reviewerCount > 0
-                ? 'border-blue-200 bg-blue-50/30'
+                ? 'border-line bg-blue-50/30'
                 : 'border-line bg-subtle/40'
             }`}
           >
@@ -224,9 +224,9 @@ export default function IscpApplicationTracker({
           <div
             className={`rounded-xl border p-3.5 transition-all ${
               isBimbinganOpen
-                ? 'border-emerald-200 bg-emerald-50/40'
+                ? 'border-line bg-emerald-50/40'
                 : pembimbing
-                ? 'border-blue-200 bg-blue-50/30'
+                ? 'border-line bg-blue-50/30'
                 : 'border-line bg-subtle/40'
             }`}
           >

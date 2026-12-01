@@ -12,7 +12,9 @@
     "build": "npm run build -w client",
     "prisma:generate": "npm run prisma:generate -w server",
     "prisma:validate": "npm run prisma:validate -w server",
-    "prisma:seed": "npm run db:seed -w server"
+    "prisma:seed": "npm run db:seed -w server",
+    "prisma:seed:pengaturan-iscp": "npm run db:seed:pengaturan-iscp -w server",
+    "prisma:seed:pengaturan-iscp:supabase": "npm run db:seed:pengaturan-iscp:supabase -w server"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

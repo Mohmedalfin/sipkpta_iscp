@@ -29,7 +29,7 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
     : 0;
 
   return (
-    <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm p-4 sm:p-5 shadow-none space-y-4">
+    <div className="rounded-xl border border-line bg-white p-4 sm:p-5 shadow-2xs space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
         {/* Kolom Kiri: Progress Bar & Status Pemenuhan */}
         <div className="lg:col-span-6 xl:col-span-5 space-y-3">
@@ -42,12 +42,12 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
                 {isTargetConfigured ? (
                   <>
                     <span className="text-brand text-lg">{jumlah.tervalidasi}</span>
-                    <span className="text-secondary font-semibold text-sm"> / {minimalTarget} Bimbingan Tervalidasi</span>
+                    <span className="text-secondary font-semibold text-sm"> / {minimalTarget} - Bimbingan Tervalidasi</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-brand text-lg">{jumlah.tervalidasi}</span>
-                    <span className="text-secondary font-semibold text-sm"> Bimbingan Tervalidasi</span>
+                    <span className="text-brand text-2xl">{jumlah.tervalidasi}</span>
+                    <span className="text-secondary font-semibold text-sm"> - Bimbingan Tervalidasi</span>
                   </>
                 )}
               </h3>
@@ -91,7 +91,7 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
         {/* Kolom Kanan: 4 Mini KPI Cards */}
         <div className="lg:col-span-6 xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {/* Card 1: Tervalidasi */}
-          <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 text-left">
+          <div className="rounded-xl border border-line bg-emerald-50/50 p-3 text-left">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
                 Tervalidasi
@@ -104,7 +104,7 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
           </div>
 
           {/* Card 2: Menunggu Review */}
-          <div className="rounded-xl border border-blue-200/70 bg-blue-50/50 p-3 text-left">
+          <div className="rounded-xl border border-line bg-blue-50/50 p-3 text-left">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-brand">
                 Menunggu
@@ -117,7 +117,7 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
           </div>
 
           {/* Card 3: Perlu Revisi */}
-          <div className="rounded-xl border border-amber-200/70 bg-amber-50/50 p-3 text-left">
+          <div className="rounded-xl border border-line bg-amber-50/50 p-3 text-left">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
                 Revisi
@@ -130,7 +130,7 @@ export default function BimbinganProgressCard({ progres, loading = false }) {
           </div>
 
           {/* Card 4: Draf */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left">
+          <div className="rounded-xl border border-line bg-slate-50/70 p-3 text-left">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
                 Draf

@@ -46,6 +46,7 @@ export default function BimbinganTable({
   loading = false,
   error = '',
   onRetry,
+  retrying,
   hasActiveFilter = false,
   onResetFilter,
   pagination = { page: 1, limit: 15, total: 0, total_pages: 1 },
@@ -55,10 +56,10 @@ export default function BimbinganTable({
   onRevise,
 }) {
   return (
-    <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none relative z-0">
+    <div className="rounded-xl border border-line bg-white overflow-hidden shadow-2xs relative z-0">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[920px] text-left text-xs border-collapse">
-          <thead className="border-b border-slate-900/[0.08] bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-secondary">
+          <thead className="border-b border-line bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-secondary">
             <tr>
               <th scope="col" className="px-4 py-3.5 w-16 text-center whitespace-nowrap">
                 Sesi #
@@ -85,13 +86,13 @@ export default function BimbinganTable({
             {loading ? (
               <TableSkeletonRows count={5} columns={6} />
             ) : error ? (
-              <TableErrorState colSpan={6} error={error} onRetry={onRetry} />
+              <TableErrorState colSpan={6} title="Gagal Memuat Catatan Bimbingan" error={error} onRetry={onRetry} retrying={retrying} />
             ) : items.length === 0 ? (
               <TableEmptyState
                 colSpan={6}
                 icon={IconUsers}
                 title="Belum Ada Catatan Bimbingan"
-                description="Mulai catat sesi konsultasi dan bimbingan Kerja Praktik Anda bersama Dosen Pembimbing."
+                description="Catatan sesi konsultasi dengan Dosen Pembimbing akan muncul di sini."
                 filteredTitle="Catatan bimbingan tidak ditemukan"
                 filteredDescription="Tidak ada log bimbingan yang cocok dengan kriteria filter atau pencarian Anda."
                 hasActiveFilter={hasActiveFilter}
@@ -152,9 +153,9 @@ export default function BimbinganTable({
                           <p
                             className={`text-[11px] leading-relaxed line-clamp-2 font-medium ${
                               isRevisionNeeded
-                                ? 'text-amber-900 bg-amber-50/80 p-2 rounded-lg border border-amber-200/80'
+                                ? 'text-amber-900 bg-amber-50/80 p-2 rounded-lg border border-line'
                                 : item.status_bimbingan === 'DITOLAK'
-                                ? 'text-rose-900 bg-rose-50/80 p-2 rounded-lg border border-rose-200/80'
+                                ? 'text-rose-900 bg-rose-50/80 p-2 rounded-lg border border-line'
                                 : 'text-secondary'
                             }`}
                             title={item.catatan_pembimbing_terakhir}

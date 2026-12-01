@@ -7,7 +7,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bimbinganErrorMessage, fetchBimbinganContext } from '../../services/bimbinganMahasiswa.js';
 import { BIMBINGAN_QUERY, isRealtimeQuery } from '../../services/realtimeQueries.js';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
-import TableSkeletonRows from '../../components/common/TableSkeletonRows.jsx';
+import { ContentStatePanel } from '../../components/common/ContentState.jsx';
+import { StudentGuidanceProgressSkeleton, StudentGuidanceSkeleton } from '../../components/mahasiswa/StudentPageSkeleton.jsx';
 import useBimbinganMahasiswaList from '../../hooks/useBimbinganMahasiswaList.js';
 import {
   BimbinganDetailModal,
@@ -33,6 +34,7 @@ export default function BimbinganKpPage() {
   const appError = context.error
     ? bimbinganErrorMessage(context.error, `Gagal memverifikasi status pengajuan ${stage}.`, stage)
     : '';
+  const retryContext = () => context.refetch({ cancelRefetch: false });
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
@@ -40,26 +42,26 @@ export default function BimbinganKpPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Akademik Mahasiswa
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
           Bimbingan {stage === 'ISCP' ? 'ISCP' : 'Kerja Praktik'}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Catat sesi konsultasi tatap muka maupun daring, pantau pemenuhan target minimal bimbingan, dan tinjau arahan Dosen Pembimbing Anda.
         </p>
       </div>
-      {appError && (
+      {context.isRefetchError && (
         <ErrorBanner
-          title="Gagal Memuat Data Bimbingan"
+          title="Gagal Menyegarkan Data Bimbingan"
           message={appError}
-          onRetry={() => context.refetch({ cancelRefetch: false })}
+          onRetry={retryContext}
+          retrying={context.isFetching}
         />
       )}
       {context.isPending ? (
-        <div className="space-y-4 animate-pulse">
-          <div className="h-28 rounded-[18px] bg-white/70 border border-slate-900/[0.06]" />
-          <div className="h-32 rounded-[18px] bg-white/70 border border-slate-900/[0.06]" />
-          <div className="h-64 rounded-[18px] bg-white/70 border border-slate-900/[0.06]" />
-        </div>
+        <StudentGuidanceSkeleton />
+      ) : context.isLoadingError ? (
+        <ContentStatePanel error title="Gagal Memuat Data Bimbingan" description={appError}
+          onAction={retryContext} busy={context.isFetching} />
       ) : pengajuanId ? (
         <ActiveBimbingan
           key={pengajuanId}
@@ -117,7 +119,9 @@ function ActiveBimbingan({ application, context, readOnly }) {
           : 'Prasyarat dasar TA belum terpenuhi.'}</p>}</QueryState>
       </section>}
       <BimbinganSupervisorCard application={application} pembimbing={application.pembimbing} />
-      <BimbinganProgressCard progres={list.progres} loading={list.loading && !list.progres} />
+      {list.loading && !list.progres
+        ? <StudentGuidanceProgressSkeleton />
+        : !list.error && <BimbinganProgressCard progres={list.progres} />}
       <BimbinganToolbar
         search={list.search}
         onSearchChange={list.setSearch}
@@ -131,11 +135,14 @@ function ActiveBimbingan({ application, context, readOnly }) {
         hasActiveFilter={list.hasActiveFilter}
         onOpenCreate={readOnly ? undefined : () => setForm({ mode: 'create' })}
       />
+      <ErrorBanner title="Gagal Menyegarkan Catatan Bimbingan" message={list.refreshError}
+        onRetry={list.reload} retrying={list.refreshing} />
       <BimbinganTable
         items={list.items}
         loading={list.loading}
         error={list.error}
         onRetry={list.reload}
+        retrying={list.refreshing}
         hasActiveFilter={list.hasActiveFilter}
         onResetFilter={list.resetFilters}
         pagination={list.pagination}

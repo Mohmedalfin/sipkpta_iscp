@@ -13,6 +13,7 @@ export default function ErrorBanner({
   title = 'Gagal Memuat Data',
   message,
   onRetry,
+  retrying = false,
 }) {
   if (!message) return null;
 
@@ -30,9 +31,10 @@ export default function ErrorBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="shrink-0 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold px-2.5 py-1 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          disabled={retrying}
+          className="shrink-0 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold px-2.5 py-1 transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
         >
-          <IconRefresh className="size-3" />
+          <IconRefresh className={retrying ? 'size-3 motion-safe:animate-spin' : 'size-3'} aria-hidden="true" />
           <span>Coba Lagi</span>
         </button>
       )}

@@ -84,7 +84,7 @@ export default function IscpAdministrativeRevision({ detail, onSuccess }) {
       {isBerkasRevision && (
         <section
           aria-labelledby="revisi-berkas-heading"
-          className="rounded-xl border border-amber-300 bg-amber-50/70 p-5 shadow-2xs space-y-3.5"
+          className="rounded-xl border border-line bg-amber-50/70 p-5 shadow-2xs space-y-3.5"
         >
           <div className="flex items-start gap-2.5">
             <IconExclamationTriangle className="size-5 shrink-0 text-amber-600 mt-0.5" />

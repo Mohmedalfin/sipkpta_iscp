@@ -105,7 +105,7 @@ export default function AppShell({ children }) {
         <div className="flex-1 min-h-0 bg-brand flex flex-col">
           <main
             id="main-content"
-            className="shell-main bg-grid-canvas flex-1 overflow-y-scroll [scrollbar-gutter:stable] rounded-t-[30px] lg:rounded-tr-none lg:rounded-tl-[42px] focus:outline-none shadow-sm"
+            className={`shell-main ${isMahasiswa ? 'bg-canvas' : 'bg-grid-canvas'} flex-1 overflow-y-auto [scrollbar-gutter:stable] rounded-t-[30px] lg:rounded-tr-none lg:rounded-tl-[42px] focus:outline-none shadow-sm`}
             tabIndex={-1}
           >
             {showDisposition && <SupervisorDispositionNotice role={role} />}

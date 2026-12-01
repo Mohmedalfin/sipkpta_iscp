@@ -92,7 +92,7 @@ export default function IscpGeneralForm({
             onClick={() => onSelectPilihanTopik && onSelectPilihanTopik('LANJUT')}
             className={`text-left rounded-xl border p-4 transition-all relative ${
               isLanjut
-                ? 'border-brand bg-brand/5 ring-1.5 ring-brand/30 shadow-xs'
+                ? 'border-line bg-brand-soft/60 shadow-xs'
                 : 'border-line bg-white hover:border-slate-300 hover:bg-subtle/40'
             } ${!canContinuation ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
           >
@@ -120,7 +120,7 @@ export default function IscpGeneralForm({
             onClick={() => onSelectPilihanTopik && onSelectPilihanTopik('BARU')}
             className={`text-left rounded-xl border p-4 transition-all relative ${
               !isLanjut
-                ? 'border-brand bg-brand/5 ring-1.5 ring-brand/30 shadow-xs'
+                ? 'border-line bg-brand-soft/60 shadow-xs'
                 : 'border-line bg-white hover:border-slate-300 hover:bg-subtle/40'
             } cursor-pointer`}
           >
@@ -144,7 +144,7 @@ export default function IscpGeneralForm({
 
         {/* Tombol Isi Otomatis dari KP bila Jalur LANJUT */}
         {isLanjut && prefillLanjut && !readOnly && (
-          <div className="mt-3.5 flex items-center justify-between rounded-lg border border-brand/20 bg-brand/5 px-3.5 py-2.5 text-xs">
+          <div className="mt-3.5 flex items-center justify-between rounded-lg border border-line bg-brand-soft/50 px-3.5 py-2.5 text-xs">
             <span className="text-secondary">
               Ditemukan data topik dari Kerja Praktik Anda sebelumnya ({prefillLanjut.judul_penelitian}).
             </span>
@@ -247,11 +247,6 @@ export default function IscpGeneralForm({
                 {errors.judul_penelitian}
               </p>
             )}
-            <p className="mt-1 text-[11px] text-muted">
-              {isLanjut
-                ? 'Pada jalur LANJUT, Anda dapat menyempurnakan judul dari KP untuk fokus Capstone Project.'
-                : 'Judul ISCP harus memiliki keterkaitan dengan solusi sistem informasi yang dirancang.'}
-            </p>
           </div>
 
           {/* Objek Penelitian */}

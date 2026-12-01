@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import StudentPageLoadError from '../../components/mahasiswa/StudentPageLoadError.jsx';
+import StudentPageSkeleton from '../../components/mahasiswa/StudentPageSkeleton.jsx';
+import useStudentPersonalData, { STUDENT_PERSONAL_DATA_KEY } from '../../hooks/useStudentPersonalData.js';
 import { Link } from 'react-router-dom';
 import {
   IconAcademicCap,
@@ -17,7 +22,7 @@ import {
   IconUser,
 } from '../../components/common/Icons.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { dataDiriErrorMessage, fetchMyDataDiri, updateMyProfile } from '../../services/dataDiri.js';
+import { dataDiriErrorMessage, updateMyProfile } from '../../services/dataDiri.js';
 import stickFigureImg from '../../assets/Stick Figure Planning with Checklist.png';
 
 function formatIndonesianDate(isoDateString) {
@@ -41,49 +46,20 @@ function formatIndonesianDate(isoDateString) {
 export default function ProfilMahasiswaPage() {
   const toast = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [data, setData] = useState(null);
-
-  const [formData, setFormData] = useState({
-    no_telepon: '',
-    alamat: '',
-  });
+  const queryClient = useQueryClient();
+  const { data, error, isPending, isFetching, refetch } = useStudentPersonalData();
+  const loadError = error ? dataDiriErrorMessage(error, 'Gagal memuat profil mahasiswa.') : '';
+  const retryLoad = () => refetch({ cancelRefetch: false });
+  const [draft, setDraft] = useState(null);
+  const savedForm = { no_telepon: data?.profil?.no_telepon || '', alamat: data?.profil?.alamat || '' };
+  const formData = draft ?? savedForm;
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchMyDataDiri();
-      setData(res);
-      setFormData({
-        no_telepon: res.profil.no_telepon || '',
-        alamat: res.profil.alamat || '',
-      });
-      setFieldErrors({});
-    } catch (err) {
-      const msg = dataDiriErrorMessage(err, 'Gagal memuat profil mahasiswa.');
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const hasChanges = useMemo(() => {
-    if (!data?.profil) return false;
-    const initialPhone = data.profil.no_telepon || '';
-    const initialAddress = data.profil.alamat || '';
-    return formData.no_telepon !== initialPhone || formData.alamat !== initialAddress;
-  }, [data, formData]);
+  const hasChanges = formData.no_telepon !== savedForm.no_telepon || formData.alamat !== savedForm.alamat;
 
   const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setDraft((prev) => ({ ...(prev ?? savedForm), [field]: value }));
     if (fieldErrors[field]) {
       setFieldErrors((prev) => ({ ...prev, [field]: null }));
     }
@@ -124,18 +100,12 @@ export default function ProfilMahasiswaPage() {
         alamat: formData.alamat.trim() || null,
       };
       const updated = await updateMyProfile(payload);
-      setData((prev) => ({
+      await queryClient.cancelQueries({ queryKey: STUDENT_PERSONAL_DATA_KEY });
+      queryClient.setQueryData(STUDENT_PERSONAL_DATA_KEY, (prev) => prev && ({
         ...prev,
-        profil: {
-          ...prev.profil,
-          no_telepon: updated.no_telepon,
-          alamat: updated.alamat,
-        },
+        profil: { ...prev.profil, no_telepon: updated.no_telepon, alamat: updated.alamat },
       }));
-      setFormData({
-        no_telepon: updated.no_telepon || '',
-        alamat: updated.alamat || '',
-      });
+      setDraft(null);
       toast.success('Data kontak dan domisili berhasil diperbarui!');
     } catch (err) {
       const msg = dataDiriErrorMessage(err, 'Gagal menyimpan perubahan profil.');
@@ -147,56 +117,35 @@ export default function ProfilMahasiswaPage() {
 
   const handleResetForm = () => {
     if (!data?.profil) return;
-    setFormData({
-      no_telepon: data.profil.no_telepon || '',
-      alamat: data.profil.alamat || '',
-    });
+    setDraft(null);
     setFieldErrors({});
   };
 
-  // State: Loading Skeleton
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6 animate-pulse">
-        <div className="border-b border-slate-900/[0.06] pb-5">
-          <div className="h-3 w-28 bg-slate-200/60 rounded mb-2" />
-          <div className="h-7 w-48 bg-slate-200/60 rounded mb-2" />
-          <div className="h-3.5 w-80 bg-slate-200/40 rounded" />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-6">
-            <div className="h-64 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-            <div className="h-44 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-          </div>
-          <div className="lg:col-span-8 space-y-6">
-            <div className="h-60 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-            <div className="h-64 rounded-[18px] bg-white/60 border border-slate-900/[0.06]" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const header = (
+    <div className="border-b border-slate-900/[0.06] pb-5">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+        Profil Mahasiswa
+      </span>
+      <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+        Profil Saya
+      </h1>
+      <p className="mt-1 text-xs sm:text-sm text-secondary">
+        Kelola informasi kontak pribadi dan tinjau data identitas akademik resmi Anda.
+      </p>
+    </div>
+  );
 
-  // State: Error
-  if (error || !data?.profil) {
-    return (
-      <div className="mx-auto w-full max-w-md my-12 text-center">
-        <div className="p-8 rounded-[18px] border border-slate-900/[0.08] bg-white/75 shadow-none flex flex-col items-center">
-          <IconExclamationCircle className="size-8 text-danger mb-3" />
-          <h2 className="text-base font-bold text-ink">Gagal Memuat Profil</h2>
-          <p className="mt-2 text-xs text-secondary leading-relaxed">
-            {error || 'Data profil tidak dapat ditemukan.'}
-          </p>
-          <button
-            type="button"
-            onClick={loadData}
-            className="mt-5 rounded-xl bg-brand hover:bg-brand-hover text-white px-4 py-2 text-xs font-semibold shadow-none transition-colors cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      </div>
-    );
+  // State: Loading Skeleton
+  if (isPending) return <StudentPageSkeleton header={header} page="profil" label="Memuat profil mahasiswa" />;
+
+  if (!data?.profil) {
+    return <StudentPageLoadError
+      header={header}
+      title="Gagal Memuat Profil"
+      description={loadError || 'Data profil mahasiswa belum tersedia.'}
+      onRetry={retryLoad}
+      retrying={isFetching}
+    />;
   }
 
   const { profil, kelengkapan } = data;
@@ -210,17 +159,8 @@ export default function ProfilMahasiswaPage() {
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
       {/* 1. Header Halaman */}
-      <div className="border-b border-slate-900/[0.06] pb-5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-          Profil Mahasiswa
-        </span>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
-          Profil Saya
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-secondary">
-          Kelola informasi kontak pribadi dan tinjau data identitas akademik resmi Anda.
-        </p>
-      </div>
+      {header}
+      <ErrorBanner title="Gagal Menyegarkan Data" message={loadError} onRetry={retryLoad} retrying={isFetching} />
 
       {/* 2. Notice Banner - Translucent Flat Surface */}
       <div className="rounded-[16px] border border-slate-900/[0.08] bg-white/65 p-4 flex items-start gap-3 shadow-none">

@@ -111,6 +111,11 @@ const filesToCheck = [
   'client/src/components/admin-prodi/verifikasi-pengajuan-iscp/IscpAdminDecisionDialog.jsx',
   'client/src/components/admin-prodi/verifikasi-pengajuan-iscp/IscpAdminWorkspaceModal.jsx',
   'client/src/components/admin-prodi/verifikasi-pengajuan-iscp/index.js',
+  'client/src/components/common/ContentState.jsx',
+  'client/src/components/mahasiswa/StudentPageSkeleton.jsx',
+  'client/src/components/mahasiswa/StudentPageLoadError.jsx',
+  'client/src/hooks/useStudentPersonalData.js',
+  'client/src/components/mahasiswa/pengajuan-kp/KpApplicationHistory.jsx',
 ];
 
 for (const relPath of filesToCheck) {
