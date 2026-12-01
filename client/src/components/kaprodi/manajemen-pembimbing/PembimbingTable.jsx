@@ -77,7 +77,7 @@ export default function PembimbingTable({
 
   return (
     <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto scrollbar-thin">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-900/[0.08] bg-slate-50/70 text-secondary uppercase font-bold text-[10px] tracking-wider">
@@ -160,6 +160,7 @@ export default function PembimbingTable({
                 const pembimbingKode =
                   item.pembimbing?.kode_dosen || item.pembimbing?.dosen?.kode_dosen;
                 const pembimbingSumber = item.pembimbing?.sumber_penugasan;
+                const showSupervisorSource = pembimbingSumber === 'WARISAN' || pembimbingSumber === 'DIGANTI';
 
                 return (
                   <tr
@@ -254,16 +255,18 @@ export default function PembimbingTable({
                           <p className="font-semibold text-brand truncate max-w-[170px]" title={pembimbingNama}>
                             {pembimbingNama}
                           </p>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {pembimbingKode && (
-                              <span className="font-mono text-[10px] text-secondary">
-                                [{pembimbingKode}]
-                              </span>
-                            )}
-                            {pembimbingSumber && (
-                              <SupervisorSourceBadge source={pembimbingSumber} />
-                            )}
-                          </div>
+                          {(pembimbingKode || showSupervisorSource) && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {pembimbingKode && (
+                                <span className="font-mono text-[10px] text-secondary">
+                                  [{pembimbingKode}]
+                                </span>
+                              )}
+                              {showSupervisorSource && (
+                                <SupervisorSourceBadge source={pembimbingSumber} />
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 font-medium">

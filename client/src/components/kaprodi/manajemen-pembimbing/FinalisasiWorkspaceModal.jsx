@@ -401,6 +401,10 @@ export default function FinalisasiWorkspaceModal({
                   {(canEditDraft || detail.draf_pembimbing?.pilihan) ? (
                     <SupervisorDraftEditor key={detail.id} detail={detail} candidates={candidates}
                       unavailable={candidatesUnavailable} stage={stage} canEdit={canEditDraft}
+                      onInherited={async () => {
+                        onDraftSaved(detail);
+                        await loadDetailAndCandidates();
+                      }}
                       onBusyChange={(busy) => { mutationInFlight.current = busy; setMutating(busy); }}
                       onSaved={(draf_pembimbing) => {
                         const updated = { ...detail, draf_pembimbing };

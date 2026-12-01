@@ -107,3 +107,34 @@ test('getBreadcrumb menghasilkan label hierarki yang benar untuk rute Kaprodi', 
     { label: 'Manajemen Pembimbing' },
   ]);
 });
+
+test('breadcrumb detail bimbingan memulihkan filter kuota tanpa filter mahasiswa', () => {
+  const base = '/kaprodi/manajemen-pembimbing';
+  const search = '?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen&page=2&mahasiswa_q=nim&mahasiswa_page=3';
+  assert.deepEqual(getBreadcrumb(base + '/kuota/8', search), [
+    { label: 'Penugasan Dosen' },
+    { label: 'Manajemen Pembimbing', to: base + '?tahap=ISCP&periode=10' },
+    { label: 'Kuota bimbingan', to: base + '/kuota?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen&page=2' },
+    { label: 'Detail bimbingan' },
+  ]);
+});
+
+test('breadcrumb kuota Reviewer mengembalikan tahap dan periode ke ruang kerja penugasan', () => {
+  const workspace = '/kaprodi/penugasan-reviewer';
+  assert.deepEqual(getBreadcrumb(workspace + '/kuota', '?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen'), [
+    { label: 'Penugasan Dosen' },
+    { label: 'Penugasan Reviewer', to: workspace + '?tahap=ISCP&periode=10' },
+    { label: 'Kuota Reviewer' },
+  ]);
+});
+
+test('breadcrumb detail Reviewer kembali ke filter dosen pada halaman kuota', () => {
+  const workspace = '/kaprodi/penugasan-reviewer';
+  assert.deepEqual(getBreadcrumb(workspace + '/kuota/4',
+    '?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen&page=2&mahasiswa_q=NIM&mahasiswa_page=3'), [
+    { label: 'Penugasan Dosen' },
+    { label: 'Penugasan Reviewer', to: workspace + '?tahap=ISCP&periode=10' },
+    { label: 'Kuota Reviewer', to: workspace + '/kuota?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen&page=2' },
+    { label: 'Detail penugasan' },
+  ]);
+});

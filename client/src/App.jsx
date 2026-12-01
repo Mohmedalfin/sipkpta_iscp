@@ -20,6 +20,10 @@ import RoleUnavailablePage from './pages/RoleUnavailablePage.jsx';
 const PenugasanReviewerPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerPage.jsx'));
 const ManajemenPembimbingPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingPage.jsx'));
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
+const KuotaBimbinganPage = lazy(() => import('./pages/kaprodi/KuotaBimbinganPage.jsx'));
+const KuotaReviewerPage = lazy(() => import('./pages/kaprodi/KuotaReviewerPage.jsx'));
+const DetailPenugasanReviewerPage = lazy(() => import('./pages/kaprodi/DetailPenugasanReviewerPage.jsx'));
+const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbinganDosenPage.jsx'));
 const FinalisasiPembimbingKpPage = ManajemenPembimbingPage;
 const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage.jsx'));
 const VerifikasiPengajuanIscpPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanIscpPage.jsx'));
@@ -269,7 +273,13 @@ export default function App() {
         <Route index element={<Navigate to="/kaprodi/dashboard" replace />} />
         <Route path="dashboard" element={<PlaceholderPage />} />
         <Route path="penugasan-reviewer" element={<AcademicWorkspace kp={PenugasanReviewerPage} iscp={PenugasanReviewerPage} />} />
+        <Route path="penugasan-reviewer/kuota" element={<KuotaReviewerPage />}>
+          <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />
+        </Route>
         <Route path="manajemen-pembimbing" element={<AcademicWorkspace kp={ManajemenPembimbingPage} iscp={ManajemenPembimbingPage} />} />
+        <Route path="manajemen-pembimbing/kuota" element={<KuotaBimbinganPage />}>
+          <Route path=":dosenId" element={<DetailBimbinganDosenPage />} />
+        </Route>
         <Route path="kp/penugasan-reviewer" element={<LegacyKpRedirect to="/kaprodi/penugasan-reviewer" />} />
         <Route path="kp/finalisasi" element={<LegacyKpRedirect to="/kaprodi/manajemen-pembimbing" />} />
         <Route path="kp" element={<KaprodiKpLinks />} />

@@ -22,6 +22,7 @@ import {
  * @param {boolean} [props.searchable] - Tampilkan input pencarian jika opsi banyak (default: true jika opsi > 5)
  * @param {React.ComponentType} [props.icon] - Ikon di sisi kiri tombol
  * @param {string} [props.className] - Kelas tambahan untuk wrapper
+ * @param {import('react').RefObject<HTMLElement>} [props.portalContainerRef] - Tempatkan popup di dalam dialog agar tetap terjangkau focus trap
  */
 export default function CustomSelect({
   id,
@@ -34,6 +35,7 @@ export default function CustomSelect({
   searchable,
   icon: Icon = null,
   className = '',
+  portalContainerRef,
 }) {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -86,7 +88,21 @@ export default function CustomSelect({
 
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
+        if (portalContainerRef) {
+          e.stopPropagation();
+          buttonRef.current?.focus();
+        }
         setOpen(false);
+      } else if (portalContainerRef && menuRef.current?.contains(e.target) &&
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        const options = [...menuRef.current.querySelectorAll('[role="option"]:not([disabled])')];
+        if (!options.length) return;
+        e.preventDefault();
+        const index = options.indexOf(e.target);
+        const direction = e.key === 'ArrowDown' ? 1 : -1;
+        const next = index < 0 ? (direction > 0 ? 0 : options.length - 1)
+          : (index + direction + options.length) % options.length;
+        options[next].focus();
       }
     }
 
@@ -94,15 +110,22 @@ export default function CustomSelect({
     // Gunakan capture phase untuk mendeteksi scroll pada kontainer modal
     window.addEventListener('scroll', updateCoords, true);
     document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, Boolean(portalContainerRef));
 
     return () => {
       window.removeEventListener('resize', updateCoords);
       window.removeEventListener('scroll', updateCoords, true);
       document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, Boolean(portalContainerRef));
     };
-  }, [open]);
+  }, [open, portalContainerRef]);
+
+  useEffect(() => {
+    if (!open || !coords || !portalContainerRef || menuRef.current?.contains(document.activeElement)) return;
+    const option = menuRef.current?.querySelector('[aria-selected="true"]:not([disabled])')
+      ?? menuRef.current?.querySelector('[role="option"]:not([disabled])');
+    (searchInputRef.current ?? option)?.focus();
+  }, [open, coords, portalContainerRef]);
 
   // Fokuskan input pencarian saat dropdown terbuka
   useEffect(() => {
@@ -269,6 +292,7 @@ export default function CustomSelect({
                       if (optDisabled) return;
                       onChange(optVal);
                       setOpen(false);
+                      if (portalContainerRef) buttonRef.current?.focus();
                     }}
                     className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-left transition ${
                       optDisabled
@@ -296,7 +320,7 @@ export default function CustomSelect({
               </div>
             )}
           </div>,
-          document.body
+          portalContainerRef?.current ?? document.body
         )}
     </div>
   );

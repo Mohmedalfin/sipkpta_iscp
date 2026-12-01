@@ -1,42 +1,68 @@
 import { useRef, useState } from 'react';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import { kaprodiFinalisasiKpErrorMessage, saveSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
+import { kaprodiFinalisasiKpErrorMessage, retryIscpInheritance, saveSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
+
+const inheritanceMessages = {
+  SUPERVISOR_DISPOSITION_CLOSED: 'Pewarisan menunggu jadwal disposisi dibuka.',
+  QUOTA_PERIOD_CLOSED: 'Periode akademik belum mengizinkan penugasan.',
+  SUPERVISOR_DRAFT_PENDING: 'Terbitkan atau batalkan draf sebelum melanjutkan pewarisan.',
+  PEMBIMBING_AKTIF_TIDAK_VALID: 'Penugasan pembimbing aktif perlu diperiksa.',
+};
 
 export default function SupervisorDraftEditor({
-  detail, candidates, unavailable, stage, canEdit, onSaved, onBusyChange,
+  detail, candidates, unavailable, stage, canEdit, onSaved, onInherited, onBusyChange,
 }) {
   const draft = detail.draf_pembimbing;
   const inherited = detail.pembimbing_warisan;
   const current = draft.pilihan?.dosen;
-  const [saving, setSaving] = useState(false);
+  const [processing, setProcessing] = useState(null);
+  const saving = processing !== null;
   const [error, setError] = useState('');
   const pending = useRef(false);
   const options = new Map(candidates.filter((row) => row.id !== detail.pembimbing?.dosen_id)
     .map((row) => [row.id, row.nama_lengkap]));
   if (current) options.set(current.id, current.nama_lengkap);
 
-  async function save(dosenId) {
-    if (pending.current || (dosenId !== null && dosenId === current?.id)) return;
+  async function runAction(action, execute, fallback) {
+    if (pending.current) return;
     pending.current = true;
     onBusyChange(true);
-    setSaving(true);
+    setProcessing(action);
     setError('');
     try {
-      onSaved(await saveSupervisorDraft(stage, detail.id, dosenId, draft.snapshot));
+      await execute();
     } catch (err) {
-      setError(kaprodiFinalisasiKpErrorMessage(err, 'Draf pembimbing gagal disimpan.'));
+      setError(kaprodiFinalisasiKpErrorMessage(err, fallback));
     } finally {
       pending.current = false;
-      setSaving(false);
+      setProcessing(null);
       onBusyChange(false);
     }
+  }
+
+  function save(dosenId) {
+    if (dosenId !== null && dosenId === current?.id) return;
+    return runAction('draft', async () => {
+      onSaved(await saveSupervisorDraft(stage, detail.id, dosenId, draft.snapshot));
+    }, 'Draf pembimbing gagal disimpan.');
+  }
+
+  function retryInheritance() {
+    return runAction('inheritance', async () => {
+      const result = await retryIscpInheritance(detail.id);
+      if (['created', 'already_assigned'].includes(result?.result)) {
+        await onInherited();
+      } else {
+        setError(inheritanceMessages[result?.reason_code] ?? 'Pewarisan belum bisa diproses. Muat ulang rincian pengajuan.');
+      }
+    }, 'Pewarisan pembimbing gagal diproses.');
   }
 
   return (
     <section className="space-y-3 rounded-xl border border-line bg-white p-4">
       <h3 className="text-sm font-semibold text-ink">Draf pembimbing</h3>
       <p role="status" className="text-xs text-secondary">
-        {saving ? 'Menyimpan draf…' : draft.siap_ditetapkan ? 'Draf siap ditetapkan dari antrean.'
+        {processing === 'inheritance' ? 'Memproses pewarisan…' : saving ? 'Menyimpan draf…' : draft.siap_ditetapkan ? 'Draf siap ditetapkan dari antrean.'
           : draft.pilihan ? `Draf tersimpan · ${current.nama_lengkap}`
             : draft.jadwal_disposisi === 'DIBUKA' ? 'Pilih dosen untuk menyimpan draf.'
               : 'Draf dapat disiapkan sebelum masa disposisi dibuka.'}
@@ -44,7 +70,14 @@ export default function SupervisorDraftEditor({
       {canEdit && (inherited ? (
         <div className="space-y-2">
           <p className="text-sm text-ink">{inherited.nama_lengkap} · Pembimbing warisan KP</p>
-          {!current && <button type="button" disabled={saving} onClick={() => save(inherited.id)}
+          <p className="text-xs text-secondary">Pewarisan tidak memerlukan batas kuota manual.</p>
+          {draft.alasan_warisan_tertunda && <p className="text-xs text-secondary">
+            {inheritanceMessages[draft.alasan_warisan_tertunda]}
+          </p>}
+          {!current && !draft.alasan_warisan_tertunda && draft.jadwal_disposisi === 'DIBUKA' &&
+            <button type="button" disabled={saving} onClick={retryInheritance}
+              className="text-sm font-semibold text-brand underline disabled:opacity-50">Wariskan Ulang</button>}
+          {!current && draft.jadwal_disposisi !== 'DIBUKA' && <button type="button" disabled={saving} onClick={() => save(inherited.id)}
             className="text-sm font-semibold text-brand underline disabled:opacity-50">Simpan draf pembimbing warisan</button>}
         </div>
       ) : (
@@ -60,7 +93,7 @@ export default function SupervisorDraftEditor({
       ))}
       {current && <button type="button" onClick={() => save(null)} disabled={saving}
         className="text-xs text-secondary underline disabled:opacity-50">Batalkan draf</button>}
-      {draft.jadwal_disposisi !== 'DIBUKA' && <p className="text-xs text-secondary">Penetapan tersedia saat jadwal disposisi dibuka.</p>}
+      {!inherited && draft.jadwal_disposisi !== 'DIBUKA' && <p className="text-xs text-secondary">Penetapan tersedia saat jadwal disposisi dibuka.</p>}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     </section>
   );

@@ -14,6 +14,16 @@ test('resource events invalidate only supported list/detail families', () => {
   assert.equal(isRealtimeQuery(['admin-kp-detail', 3], [{ type: 'unknown', resource_id: 3 }]), false);
 });
 
+test('warisan ISCP memperbarui beban Pembimbing pada periode dan cakupan yang sesuai', () => {
+  const events = [{ type: 'pengajuan.review.updated', tahap: 'ISCP', periode_akademik_id: 8, resource_id: 3 }];
+  const key = (kind, period, scope) => ['kaprodi-lecturer-quotas', kind, period, scope, {}];
+  assert.equal(isRealtimeQuery(key('bimbingan', 8, 'ISCP'), events), true);
+  assert.equal(isRealtimeQuery(key('bimbingan', 8, 'GABUNGAN'), events), true);
+  assert.equal(isRealtimeQuery(key('bimbingan', 8, 'KP'), events), false);
+  assert.equal(isRealtimeQuery(key('bimbingan', 9, 'ISCP'), events), false);
+  assert.equal(isRealtimeQuery(key('Reviewer', 8, 'ISCP'), events), false);
+});
+
 test('SSE parser handles fragmented CRLF, multiple frames, comments and malformed JSON', () => {
   const events = [];
   const parse = createEventParser((type, data) => events.push({ type, data }));
@@ -64,4 +74,24 @@ test('finalization list and summary respond to review, administration and assign
     assert.equal(isRealtimeQuery(['kaprodi-finalisasi-kp-detail', 9], events), true);
     assert.equal(isRealtimeQuery(['kaprodi-finalisasi-kp-detail', 10], events), false);
   }
+});
+
+test('detail dosen disegarkan hanya untuk perubahan penugasan pada konteks yang sesuai', () => {
+  const detail = (scope) => ['kaprodi-supervisor-guidance', 7, scope, 12];
+  const assignment = { type: 'pengajuan.assignment.updated', periode_akademik_id: 7, tahap: 'ISCP' };
+  assert.equal(isRealtimeQuery(detail('ISCP'), [assignment]), true);
+  assert.equal(isRealtimeQuery(detail('GABUNGAN'), [assignment]), true);
+  assert.equal(isRealtimeQuery(detail('KP'), [assignment]), false);
+  assert.equal(isRealtimeQuery(detail('ISCP'), [{ ...assignment, periode_akademik_id: 8 }]), false);
+  assert.equal(isRealtimeQuery(detail('ISCP'), [{ ...assignment, type: 'pengajuan.review.updated' }]), false);
+});
+
+test('kuota Reviewer disegarkan untuk penugasan pada cakupan dan periode yang sama', () => {
+  const key = (period, scope) => ['kaprodi-lecturer-quotas', 'Reviewer', period, scope];
+  const event = { type: 'pengajuan.assignment.updated', tahap: 'ISCP', periode_akademik_id: 8 };
+  assert.equal(isRealtimeQuery(key(8, 'ISCP'), [event]), true);
+  assert.equal(isRealtimeQuery(key(8, 'GABUNGAN'), [event]), true);
+  assert.equal(isRealtimeQuery(key(8, 'KP'), [event]), false);
+  assert.equal(isRealtimeQuery(key(7, 'ISCP'), [event]), false);
+  assert.equal(isRealtimeQuery(key(8, 'ISCP'), [{ ...event, type: 'pengajuan.review.updated' }]), false);
 });

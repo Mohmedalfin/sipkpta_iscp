@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
-import ProcessSchedulePanel from '../../components/kaprodi/ProcessSchedulePanel.jsx';
+import ProcessScheduleSettings from '../../components/kaprodi/ProcessScheduleSettings.jsx';
 import {
   AssignReviewerModal,
   ReviewerSummaryCards,
@@ -19,6 +19,19 @@ import {
 } from '../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
+
+const scheduleSettings = {
+  id: 'review-schedule',
+  title: 'Jadwal review proposal',
+  actionLabel: 'Atur jadwal review',
+  description: 'Tentukan periode dan waktu review proposal.',
+  processLabel: 'review',
+  successMessage: 'Jadwal review tersimpan.',
+  quotaLabel: 'Kuota Reviewer',
+  quotaPath: '/kaprodi/penugasan-reviewer/kuota',
+  saveSchedule: saveReviewSchedule,
+  errorMessage: kaprodiReviewerKpErrorMessage,
+};
 
 /**
  * Halaman Penugasan Reviewer KP/ISCP untuk Ketua Program Studi (Kaprodi)
@@ -196,7 +209,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Ketua Program Studi
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
           Penugasan Reviewer {stage}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
@@ -206,8 +219,8 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         </p>
       </div>
 
-      <ProcessSchedulePanel key={stage} stage={stage} query={schedule} queryKey={scheduleKey}
-        title="Atur jadwal review proposal" processLabel="review" saveSchedule={saveReviewSchedule} />
+      <ProcessScheduleSettings key={stage} stage={stage} periodId={context.periode}
+        query={schedule} queryKey={scheduleKey} settings={scheduleSettings} onSaved={loadData} />
 
       {/* Alert Error jika ada */}
       <ErrorBanner

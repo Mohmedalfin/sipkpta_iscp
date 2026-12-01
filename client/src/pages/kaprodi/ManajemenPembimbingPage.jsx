@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import useAssignmentDraftSelection from '../../hooks/useAssignmentDraftSelection.js';
 import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentDrafts.jsx';
-import ProcessSchedulePanel from '../../components/kaprodi/ProcessSchedulePanel.jsx';
+import ProcessScheduleSettings from '../../components/kaprodi/ProcessScheduleSettings.jsx';
 import {
   canPublishSupervisorDraft, fetchDispositionSchedules, fetchKaprodiFinalisasiKpList,
   kaprodiFinalisasiKpErrorMessage, publishSupervisorDrafts, saveDispositionSchedule,
@@ -9,7 +9,6 @@ import {
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
-import SupervisorQuotaPanel from '../../components/kaprodi/manajemen-pembimbing/SupervisorQuotaPanel.jsx';
 import {
   PembimbingSummaryCards,
   PembimbingTable,
@@ -18,6 +17,19 @@ import {
 } from '../../components/kaprodi/manajemen-pembimbing/index.js';
 import useKaprodiFinalisasiKpList from '../../hooks/useKaprodiFinalisasiKpList.js';
 import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
+
+const scheduleSettings = {
+  id: 'disposition',
+  title: 'Jadwal disposisi pembimbing',
+  actionLabel: 'Atur jadwal disposisi',
+  description: 'Tentukan periode dan waktu disposisi pembimbing.',
+  processLabel: 'disposisi',
+  successMessage: 'Jadwal disposisi tersimpan.',
+  quotaLabel: 'Kuota bimbingan',
+  quotaPath: '/kaprodi/manajemen-pembimbing/kuota',
+  saveSchedule: saveDispositionSchedule,
+  errorMessage: kaprodiFinalisasiKpErrorMessage,
+};
 
 /**
  * Halaman Manajemen Pembimbing KP / ISCP untuk Ketua Program Studi (Kaprodi)
@@ -103,7 +115,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Ketua Program Studi
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
           {stage === 'ISCP'
             ? 'Manajemen Pembimbing ISCP'
             : 'Finalisasi & Penetapan Pembimbing KP'}
@@ -115,10 +127,9 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         </p>
       </div>
 
-      <ProcessSchedulePanel key={stage} stage={stage} query={schedule} queryKey={scheduleKey}
-        title="Atur jadwal disposisi pembimbing" processLabel="disposisi" saveSchedule={saveDispositionSchedule}
+      <ProcessScheduleSettings key={stage} stage={stage} periodId={context.periode}
+        query={schedule} queryKey={scheduleKey} settings={scheduleSettings}
         onSaved={() => { selection.clear(); void list.reload(); }} />
-      <SupervisorQuotaPanel key={stage} stage={stage} initialPeriod={context.periode} />
 
       {/* Banner Pesan Error jika request gagal */}
       <ErrorBanner

@@ -557,7 +557,7 @@ export const ROUTE_BREADCRUMBS = {
   ],
 };
 
-export function getBreadcrumb(pathname) {
+export function getBreadcrumb(pathname, search = '') {
   if (!pathname) return [{ label: 'Beranda', isHome: true }];
 
   // Normalize path by removing trailing slash
@@ -565,6 +565,31 @@ export function getBreadcrumb(pathname) {
     pathname.length > 1 && pathname.endsWith('/')
       ? pathname.slice(0, -1)
       : pathname;
+
+  const supervisorPath = '/kaprodi/manajemen-pembimbing';
+  const reviewerPath = '/kaprodi/penugasan-reviewer';
+  const supervisorQuota = supervisorPath + '/kuota';
+  const reviewerQuota = reviewerPath + '/kuota';
+  const isReviewerQuota = cleanPath === reviewerQuota || cleanPath.startsWith(reviewerQuota + '/');
+  if (isReviewerQuota || cleanPath === supervisorQuota || cleanPath.startsWith(supervisorQuota + '/')) {
+    const parentPath = isReviewerQuota ? reviewerPath : supervisorPath;
+    const quotaPath = isReviewerQuota ? reviewerQuota : supervisorQuota;
+    const isDetail = cleanPath !== quotaPath;
+    const quotaParams = new URLSearchParams(search);
+    const mainParams = new URLSearchParams();
+    for (const key of ['tahap', 'periode']) {
+      if (quotaParams.has(key)) mainParams.set(key, quotaParams.get(key));
+    }
+    quotaParams.delete('mahasiswa_q');
+    quotaParams.delete('mahasiswa_page');
+    const to = (path, params) => params.size ? path + '?' + params : path;
+    return [
+      { label: 'Penugasan Dosen' },
+      { label: isReviewerQuota ? 'Penugasan Reviewer' : 'Manajemen Pembimbing', to: to(parentPath, mainParams) },
+      { label: isReviewerQuota ? 'Kuota Reviewer' : 'Kuota bimbingan', ...(isDetail && { to: to(quotaPath, quotaParams) }) },
+      ...(isDetail ? [{ label: isReviewerQuota ? 'Detail penugasan' : 'Detail bimbingan' }] : []),
+    ];
+  }
 
   if (ROUTE_BREADCRUMBS[cleanPath]) {
     return ROUTE_BREADCRUMBS[cleanPath];

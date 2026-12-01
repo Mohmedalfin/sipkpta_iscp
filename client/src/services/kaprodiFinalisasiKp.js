@@ -33,6 +33,10 @@ export async function fetchSupervisorQuotas(periodId, params, signal) {
   return (await api.get(quotaPath + '/' + periodId, { params, signal })).data.data;
 }
 
+export async function fetchSupervisorGuidance(periodId, lecturerId, params, signal) {
+  return (await api.get(`${quotaPath}/${periodId}/dosen/${lecturerId}/bimbingan`, { params, signal })).data.data;
+}
+
 export async function saveSupervisorQuota(periodId, lecturerId, body) {
   return (await api.put(`${quotaPath}/${periodId}/${lecturerId}`, body)).data.data;
 }

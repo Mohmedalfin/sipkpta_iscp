@@ -23,6 +23,19 @@ const iscpFamilies = new Set(['iscp-student-list', 'iscp-student-detail', 'iscp-
   'iscp-student-completion', 'iscp-ta', 'reviewer-iscp-list']);
 
 export function isRealtimeQuery(key, events = null) {
+  if (key[0] === 'kaprodi-supervisor-guidance' || key[0] === 'kaprodi-reviewer-quota-assignments') {
+    return !events || events.some((event) =>
+      event.type === 'pengajuan.assignment.updated' &&
+      event.periode_akademik_id === Number(key[1]) &&
+      (key[2] === 'GABUNGAN' || key[2] === (event.tahap ?? 'KP')));
+  }
+  if (key[0] === 'kaprodi-lecturer-quotas' && ['bimbingan', 'Reviewer'].includes(key[1])) {
+    return !events || events.some((event) =>
+      event.periode_akademik_id === Number(key[2]) &&
+      (key[3] === 'GABUNGAN' || key[3] === (event.tahap ?? 'KP')) &&
+      (event.type === 'pengajuan.assignment.updated' ||
+        key[1] === 'bimbingan' && event.tahap === 'ISCP' && applicationChanges.includes(event.type)));
+  }
   if (iscpFamilies.has(key[0])) {
     return !events || events.some((event) => {
       if (event.tahap !== 'ISCP' || ![...applicationChanges, 'bimbingan.updated'].includes(event.type)) return false;

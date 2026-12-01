@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   IconAcademicCap,
   IconCheckCircle,
@@ -56,7 +56,7 @@ export default function TopBar({
     : 'U';
 
   const location = useLocation();
-  const crumbs = getBreadcrumb(location.pathname);
+  const crumbs = getBreadcrumb(location.pathname, location.search);
   const isHome = crumbs.length === 1 && crumbs[0].isHome;
 
   const handleSignOutClick = () => {
@@ -128,13 +128,17 @@ export default function TopBar({
                     {idx > 0 && (
                       <IconChevronRight className="size-3 text-white/50 shrink-0" aria-hidden="true" />
                     )}
-                    <span
+                    {crumb.to && !isLast ? (
+                      <Link to={crumb.to} className="truncate text-white/75 hover:underline focus-visible:underline">
+                        {crumb.label}
+                      </Link>
+                    ) : <span
                       className={`truncate ${
                         isLast ? 'font-bold text-white' : 'text-white/75'
                       }`}
                     >
                       {crumb.label}
-                    </span>
+                    </span>}
                   </span>
                 );
               })}
