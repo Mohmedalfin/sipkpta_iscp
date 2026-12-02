@@ -1,6 +1,7 @@
+import { supervisorSourceStage } from '../../../services/academicStage.js';
 import { useRef, useState } from 'react';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import { kaprodiFinalisasiKpErrorMessage, retryIscpInheritance, saveSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
+import { kaprodiFinalisasiKpErrorMessage, retrySupervisorInheritance, saveSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
 
 const inheritanceMessages = {
   SUPERVISOR_DISPOSITION_CLOSED: 'Pewarisan menunggu jadwal disposisi dibuka.',
@@ -10,7 +11,7 @@ const inheritanceMessages = {
 };
 
 export default function SupervisorDraftEditor({
-  detail, candidates, unavailable, stage, canEdit, onSaved, onInherited, onBusyChange,
+  detail, candidates, unavailable, candidatesError, onRetryCandidates, stage, canEdit, onSaved, onInherited, onBusyChange,
 }) {
   const draft = detail.draf_pembimbing;
   const inherited = detail.pembimbing_warisan;
@@ -41,15 +42,16 @@ export default function SupervisorDraftEditor({
   }
 
   function save(dosenId) {
-    if (dosenId !== null && dosenId === current?.id) return;
+    if (dosenId !== null && (!canEdit || dosenId === current?.id)) return;
     return runAction('draft', async () => {
       onSaved(await saveSupervisorDraft(stage, detail.id, dosenId, draft.snapshot));
     }, 'Draf pembimbing gagal disimpan.');
   }
 
   function retryInheritance() {
+    if (!detail.can_retry_inheritance) return;
     return runAction('inheritance', async () => {
-      const result = await retryIscpInheritance(detail.id);
+      const result = await retrySupervisorInheritance(detail.id, stage);
       if (['created', 'already_assigned'].includes(result?.result)) {
         await onInherited();
       } else {
@@ -69,12 +71,12 @@ export default function SupervisorDraftEditor({
       </p>
       {canEdit && (inherited ? (
         <div className="space-y-2">
-          <p className="text-sm text-ink">{inherited.nama_lengkap} · Pembimbing warisan KP</p>
+          <p className="text-sm text-ink">{inherited.nama_lengkap} · Pembimbing warisan {supervisorSourceStage(stage)}</p>
           <p className="text-xs text-secondary">Pewarisan tidak memerlukan batas kuota manual.</p>
           {draft.alasan_warisan_tertunda && <p className="text-xs text-secondary">
-            {inheritanceMessages[draft.alasan_warisan_tertunda]}
+            {inheritanceMessages[draft.alasan_warisan_tertunda] ?? 'Pewarisan belum dapat diproses.'}
           </p>}
-          {!current && !draft.alasan_warisan_tertunda && draft.jadwal_disposisi === 'DIBUKA' &&
+          {detail.can_retry_inheritance && !current && !draft.alasan_warisan_tertunda && draft.jadwal_disposisi === 'DIBUKA' &&
             <button type="button" disabled={saving} onClick={retryInheritance}
               className="text-sm font-semibold text-brand underline disabled:opacity-50">Wariskan Ulang</button>}
           {!current && draft.jadwal_disposisi !== 'DIBUKA' && <button type="button" disabled={saving} onClick={() => save(inherited.id)}
@@ -89,6 +91,13 @@ export default function SupervisorDraftEditor({
             options={[...options].map(([id, label]) => ({ value: String(id), label }))}
             onChange={(value) => { if (value) void save(Number(value)); }}
             disabled={unavailable || saving} searchable />
+          {candidatesError ? (
+            <p role="alert" className="text-xs text-danger">{candidatesError}{' '}
+              <button type="button" className="font-semibold underline" disabled={saving} onClick={() => onRetryCandidates()}>Coba lagi</button>
+            </p>
+          ) : !unavailable && !options.size && (
+            <p className="text-xs text-secondary">Belum ada kandidat pembimbing yang memenuhi syarat.</p>
+          )}
         </div>
       ))}
       {current && <button type="button" onClick={() => save(null)} disabled={saving}

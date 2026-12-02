@@ -7,6 +7,7 @@ import { RegularApplicationError } from './pengajuan-reguler-rules.service.js';
 import { assertCompleteRegular, assertRegularEditable } from './pengajuan-reguler-core.service.js';
 import { serializable } from '../pengajuan-kp.service.js';
 import { afterApplicationChange } from '../realtime.service.js';
+import { approveAdminBatch } from './admin-approval-batch.service.js';
 const categories = {
   BERKAS: {
     status: 'status_pemeriksaan_berkas',
@@ -126,6 +127,18 @@ async function saveFileExaminations(tx, changes, userId, now, stage = 'ISCP') {
     });
   }
 }
+
+async function saveCategoryExamination(tx, item, { category, status, note, actorUserId }, now) {
+  const fields = categories[category];
+  await tx.pengajuan.update({ where: { id: item.id }, data: {
+    [fields.status]: status,
+    [fields.note]: note,
+    [fields.user]: actorUserId,
+    [fields.at]: now,
+  } });
+  await recordAdminApplicationStatus(tx, item, category, item[fields.status], status, actorUserId, note, now);
+}
+
 export function examineAdminRegular(db, input, stage = 'ISCP') {
   const {
     id,
@@ -173,18 +186,7 @@ export function examineAdminRegular(db, input, stage = 'ISCP') {
     } else if (before === status) {
       conflict('NO_STATUS_CHANGE', 'Status kategori sudah sama.', undefined);
     }
-    await tx.pengajuan.update({
-      where: {
-        id
-      },
-      data: {
-        [fields.status]: status,
-        [fields.note]: note,
-        [fields.user]: actorUserId,
-        [fields.at]: now
-      }
-    });
-    await recordAdminApplicationStatus(tx, item, category, before, status, actorUserId, note, now);
+    await saveCategoryExamination(tx, item, input, now);
     const finalisasi = item.status_pengajuan === 'ACC' && status === 'OK_LENGKAP' ? await reconcileRegularSupervisor(tx, id, actorUserId, stage) : null;
     return {
       id,
@@ -197,13 +199,31 @@ export function examineAdminRegular(db, input, stage = 'ISCP') {
     };
   }), [id]);
 }
+
+async function requireApprovalReady(tx, context, docs, stage) {
+  const { item } = context;
+  if (item.mahasiswa.verifikasi_data_diri?.status_verifikasi !== 'TERVERIFIKASI') {
+    conflict('PERSONAL_DATA_NOT_VERIFIED', 'Data diri belum terverifikasi.');
+  }
+  await assertRegularPrerequisite(tx, item.mahasiswa.user_id, item.mahasiswa_id, item.pengajuan_prasyarat_id, stage);
+  requireReadyFiles(context, docs, stage);
+}
+
+async function saveDecision(tx, item, { status, note, actorUserId }, now, stage) {
+  const { id } = item;
+  await tx.pengajuan.update({ where: { id }, data: {
+    status_pengajuan: status,
+    catatan_keputusan: note,
+    diputuskan_oleh_user_id: actorUserId,
+    diputuskan_at: now,
+  } });
+  await recordAdminApplicationStatus(tx, item, 'PENGAJUAN', item.status_pengajuan, status, actorUserId, note, now);
+  const finalisasi = status === 'ACC' ? await reconcileRegularSupervisor(tx, id, actorUserId, stage) : null;
+  return { id, status_pengajuan: status, diputuskan_at: now, ...(finalisasi && { finalisasi }) };
+}
+
 export function decideAdminRegular(db, input, stage = 'ISCP') {
-  const {
-    id,
-    status,
-    note,
-    actorUserId
-  } = input;
+  const { id, status } = input;
   return afterApplicationChange(db, 'pengajuan.administration.updated', () => serializable(db, async tx => {
     const context = await lockAdministration(tx, input, stage);
     const {
@@ -213,33 +233,38 @@ export function decideAdminRegular(db, input, stage = 'ISCP') {
       if (item.status_pemeriksaan_berkas !== 'OK_LENGKAP' || item.status_pemeriksaan_akademik !== 'OK_LENGKAP') {
         conflict('CATEGORIES_NOT_APPROVED', 'Berkas dan Nilai harus OK lengkap.', undefined);
       }
-      if (item.mahasiswa.verifikasi_data_diri?.status_verifikasi !== 'TERVERIFIKASI') {
-        conflict('PERSONAL_DATA_NOT_VERIFIED', 'Data diri belum terverifikasi.', undefined);
-      }
-      await assertRegularPrerequisite(tx, item.mahasiswa.user_id, item.mahasiswa_id, item.pengajuan_prasyarat_id, stage);
-      requireReadyFiles(context, currentFiles(context), stage);
+      await requireApprovalReady(tx, context, currentFiles(context), stage);
     }
-    const now = new Date();
-    await tx.pengajuan.update({
-      where: {
-        id
-      },
-      data: {
-        status_pengajuan: status,
-        catatan_keputusan: note,
-        diputuskan_oleh_user_id: actorUserId,
-        diputuskan_at: now
-      }
-    });
-    await recordAdminApplicationStatus(tx, item, 'PENGAJUAN', item.status_pengajuan, status, actorUserId, note, now);
-    const finalisasi = status === 'ACC' ? await reconcileRegularSupervisor(tx, id, actorUserId, stage) : null;
-    return {
-      id,
-      status_pengajuan: status,
-      diputuskan_at: now,
-      ...(finalisasi ? {
-        finalisasi
-      } : {})
-    };
+    return saveDecision(tx, item, input, new Date(), stage);
   }), [id]);
+}
+
+async function approveComplete(tx, input, stage) {
+  const context = await lockAdministration(tx, input, stage);
+  const { item } = context;
+  const docs = currentFiles(context);
+  if (Object.values(categories).some(({ status }) => item[status] === 'BELUM_OK') ||
+      docs.some(({ status_pemeriksaan }) => ['BELUM_OK', 'DITOLAK'].includes(status_pemeriksaan))) {
+    conflict('REVISION_PENDING', 'Mahasiswa harus mengirim perbaikan dahulu.');
+  }
+
+  const status = 'OK_LENGKAP';
+  const reviews = docs.filter((doc) => doc.status_pemeriksaan !== status)
+    .map(({ id }) => ({ id, status, note: null }));
+  const changes = planFileExamination(context, reviews, null, stage);
+  await requireApprovalReady(tx, context, docs.map((doc) => ({ ...doc, status_pemeriksaan: status })), stage);
+
+  const { actorUserId } = input;
+  const now = new Date();
+  await saveFileExaminations(tx, changes.values(), actorUserId, now, stage);
+  for (const category of Object.keys(categories)) {
+    if (item[categories[category].status] !== status) {
+      await saveCategoryExamination(tx, item, { category, status, note: null, actorUserId }, now);
+    }
+  }
+  return saveDecision(tx, item, { status: 'ACC', note: null, actorUserId }, now, stage);
+}
+
+export function approveSelectedAdminRegular(db, { items, actorUserId }, stage) {
+  return approveAdminBatch(db, items, (tx, item) => approveComplete(tx, { ...item, actorUserId }, stage));
 }

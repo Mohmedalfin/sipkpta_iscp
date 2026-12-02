@@ -1,5 +1,5 @@
 import {
-  approveAllAdminKp, decideAdminKpApplication, downloadAdminKpDocument,
+  approveAllAdminKp, approveSelectedAdminKp, decideAdminKpApplication, downloadAdminKpDocument,
   examineAdminKpCategory, getAdminKpApplication, listAdminKpApplications,
 } from '../services/admin-pengajuan-kp.service.js';
 
@@ -11,7 +11,7 @@ function invalid(response) {
 function failure(error, response, next) {
   if (!Number.isInteger(error?.status) || typeof error?.code !== 'string') return next(error);
   response.status(error.status).json({ success: false,
-    error: { code: error.code, message: error.message } });
+    error: { code: error.code, message: error.message, ...(error.details && { details: error.details }) } });
 }
 
 function positiveId(value) {
@@ -135,6 +135,33 @@ export function approveAllAdminKpController(prisma) {
     try { response.status(200).json({ success: true,
       data: await approveAllAdminKp(prisma, { id, ...body,
         actorUserId: request.auth.user.id }) }); }
+    catch (error) { failure(error, response, next); }
+  };
+}
+
+export function parseAdminApprovalBatch(body) {
+  if (!body || Object.keys(body).length !== 2 || body.konfirmasi !== true ||
+      !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) return null;
+
+  const items = [];
+  const ids = new Set();
+  for (const row of body.items) {
+    if (!row || Object.keys(row).length !== 2 || !Number.isInteger(row.id)) return null;
+    const id = positiveId(String(row.id));
+    const expectedSnapshot = snapshot(row.expected_snapshot);
+    if (!id || !expectedSnapshot || ids.has(id)) return null;
+    ids.add(id);
+    items.push({ id, expectedSnapshot });
+  }
+  return items;
+}
+
+export function approveSelectedAdminKpController(prisma) {
+  return async (request, response, next) => {
+    const items = parseAdminApprovalBatch(request.body);
+    if (!items) return invalid(response);
+    try { response.status(200).json({ success: true,
+      data: await approveSelectedAdminKp(prisma, { items, actorUserId: request.auth.user.id }) }); }
     catch (error) { failure(error, response, next); }
   };
 }

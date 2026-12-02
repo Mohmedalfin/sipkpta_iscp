@@ -7,6 +7,7 @@ import CustomSelect from '../common/CustomSelect.jsx';
 import { IconInformationCircle } from '../common/Icons.jsx';
 import AssignmentListSearch from './AssignmentListSearch.jsx';
 import LecturerQuotaTable from './LecturerQuotaTable.jsx';
+import { readKaprodiWorkspaceStage } from '../../services/academicStage.js';
 import { fetchQuotaPeriods } from '../../services/kaprodiFinalisasiKp.js';
 
 const getScroller = () => document.getElementById('main-content');
@@ -54,7 +55,7 @@ function QuotaList({ draftsByContext, setDraftsByContext, scroll, settings }) {
   const [params, setParams] = useSearchParams();
   const [discard, setDiscard] = useState(null);
   const restoring = useRef(true);
-  const stage = params.get('tahap') === 'ISCP' ? 'ISCP' : 'KP';
+  const stage = readKaprodiWorkspaceStage(params.get('tahap'));
   const scope = params.get('cakupan') === 'GABUNGAN' ? 'GABUNGAN' : stage;
   const q = (params.get('q') ?? '').slice(0, 100).trim();
   const requestedPage = Number(params.get('page'));
@@ -74,6 +75,7 @@ function QuotaList({ draftsByContext, setDraftsByContext, scroll, settings }) {
     queryKey: ['kaprodi-lecturer-quotas', settings.kind, periodId, scope, { q, page }],
     queryFn: ({ signal }) => settings.fetchQuotas(periodId, { cakupan: scope, q, page }, signal),
     enabled: Boolean(periodId),
+    ...settings.queryOptions?.(scope),
   });
 
   useLayoutEffect(() => {

@@ -5,6 +5,7 @@ import {
   getAdminDataDiriDetail,
   listAdminDataDiri,
   verifyAllAdminDataDiri,
+  verifySelectedAdminDataDiri,
 } from '../services/admin-data-diri.service.js';
 import { REQUIRED_DOCUMENT_CODES } from '../services/data-diri.service.js';
 
@@ -12,7 +13,7 @@ function failure(error, response, next) {
   if (!Number.isInteger(error?.status) || typeof error?.code !== 'string') return next(error);
   response.status(error.status).json({
     success: false,
-    error: { code: error.code, message: error.message },
+    error: { code: error.code, message: error.message, ...(error.details && { details: error.details }) },
   });
 }
 
@@ -149,6 +150,28 @@ export function verifyAllAdminDataDiriController(prisma) {
         ...input,
         actorUserId: request.auth.user.id,
       });
+      response.status(200).json({ success: true, data });
+    } catch (error) { failure(error, response, next); }
+  };
+}
+
+export function verifySelectedAdminDataDiriController(prisma) {
+  return async (request, response, next) => {
+    const body = request.body;
+    if (!body || Object.keys(body).length !== 2 || body.konfirmasi !== true ||
+        !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) return invalid(response);
+    const ids = new Set();
+    const items = [];
+    for (const row of body.items) {
+      if (!row || Object.keys(row).length !== 2 || !Number.isInteger(row.mahasiswa_id)) return invalid(response);
+      const mahasiswaId = parsePositiveId(String(row.mahasiswa_id));
+      const input = parseVerifyAllDataDiriBody({ expectedVersions: row.expectedVersions });
+      if (!mahasiswaId || !input || ids.has(mahasiswaId)) return invalid(response);
+      ids.add(mahasiswaId);
+      items.push({ mahasiswaId, ...input });
+    }
+    try {
+      const data = await verifySelectedAdminDataDiri(prisma, { items, actorUserId: request.auth.user.id });
       response.status(200).json({ success: true, data });
     } catch (error) { failure(error, response, next); }
   };

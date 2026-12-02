@@ -1,3 +1,4 @@
+import { supervisorSourceStage } from '../../../services/academicStage.js';
 import {
   IconCheckCircle,
   IconClock,
@@ -9,7 +10,7 @@ import {
  * Badge status finalisasi penetapan pembimbing oleh Kaprodi (KP & ISCP)
  * Nilai status: 'SIAP_DITETAPKAN' | 'SIAP_DIWARISKAN' | 'PERLU_PENETAPAN_MANUAL' | 'SUDAH_DITETAPKAN' | 'BELUM_SIAP'
  */
-export function FinalisasiStatusBadge({ status, reasons = [] }) {
+export function FinalisasiStatusBadge({ status, reasons = [], stage = 'KP' }) {
   if (status === 'SIAP_DITETAPKAN') {
     return (
       <span
@@ -27,7 +28,7 @@ export function FinalisasiStatusBadge({ status, reasons = [] }) {
     return (
       <span
         className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-2.5 py-0.5 text-xs font-semibold"
-        title="Pembimbing KP memenuhi syarat untuk diwariskan ke ISCP."
+        title={`Pembimbing ${supervisorSourceStage(stage)} memenuhi syarat untuk diwariskan ke ${stage}.`}
       >
         <span className="size-1.5 rounded-full bg-indigo-500 animate-pulse" />
         <IconCheckCircle className="size-3 text-indigo-600" />
@@ -40,7 +41,7 @@ export function FinalisasiStatusBadge({ status, reasons = [] }) {
     return (
       <span
         className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 text-xs font-semibold"
-        title="Syarat ISCP terpenuhi. Memerlukan penetapan pembimbing baru secara manual."
+        title={`Syarat ${stage} terpenuhi. Memerlukan penetapan pembimbing baru secara manual.`}
       >
         <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
         <IconUsers className="size-3 text-emerald-600" />
@@ -82,11 +83,11 @@ export function FinalisasiStatusBadge({ status, reasons = [] }) {
 /**
  * Badge sumber penugasan pembimbing (khususnya untuk pelacakan pewarisan ISCP)
  */
-export function SupervisorSourceBadge({ source }) {
+export function SupervisorSourceBadge({ source, stage = 'KP' }) {
   if (!source) return null;
   const label =
     source === 'WARISAN'
-      ? 'Warisan KP'
+      ? `Warisan ${supervisorSourceStage(stage)}`
       : source === 'DIGANTI'
       ? 'Penggantian'
       : 'Penetapan Kaprodi';

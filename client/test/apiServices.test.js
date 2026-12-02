@@ -1,12 +1,70 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import axios from 'axios';
 import api from '../src/services/api.js';
+import { getSession, saveSession } from '../src/services/session.js';
 import { apiBlobErrorMessage, apiErrorMessage } from '../src/services/apiError.js';
 import { fetchMahasiswaList, mahasiswaErrorMessage } from '../src/services/masterMahasiswa.js';
 import { fetchDosenList } from '../src/services/masterDosen.js';
 import { fetchAdminDataDiriList } from '../src/services/adminDataDiri.js';
 import { listSettings } from '../src/services/academicSettings.js';
+import { approveSelectedAdminKp } from '../src/services/adminPengajuanKp.js';
 import { fetchReviewerTasks, fetchReviewerTask, fetchReviewerPdf, reviewerError } from '../src/services/reviewerKp.js';
+
+test('ACC administratif terpilih mengirim ID dan snapshot dalam satu request', async (t) => {
+  const rows = [{ id: 8, expected_snapshot: 'a'.repeat(64) }, { id: 9, expected_snapshot: 'b'.repeat(64) }];
+  const post = t.mock.method(api, 'post', async (url, payload) => {
+    assert.equal(url, '/api/admin-prodi/pengajuan/acc-terpilih');
+    assert.deepEqual(payload, { konfirmasi: true, items: rows });
+    return { data: { data: { total: 2 } } };
+  });
+  assert.deepEqual(await approveSelectedAdminKp(rows), { total: 2 });
+  assert.equal(post.mock.callCount(), 1);
+});
+
+test('pengaturan akademik memakai hasil satu refresh untuk beberapa 401 yang tiba bergantian', async (t) => {
+  const adapter = api.defaults.adapter;
+  const storage = globalThis.sessionStorage;
+  const values = new Map();
+  globalThis.sessionStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  t.after(() => { api.defaults.adapter = adapter; globalThis.sessionStorage = storage; });
+
+  const user = { id: 1, login_id: 'test', roles: ['ADMIN_PRODI'], activeRole: 'ADMIN_PRODI' };
+  saveSession({ accessToken: 'expired', refreshToken: 'refresh-old', user });
+  const refresh = t.mock.method(axios, 'post', async (_url, payload) => {
+    assert.deepEqual(payload, { refreshToken: 'refresh-old' });
+    return { data: { data: { accessToken: 'renewed', refreshToken: 'refresh-new', user } } };
+  });
+  let releaseLateRequests;
+  const waiting = new Promise((resolve) => { releaseLateRequests = resolve; });
+  let lateRequests = 0;
+  api.defaults.adapter = async (config) => {
+    if (config.headers.Authorization === 'Bearer expired') {
+      if (!config.url.endsWith('/periode-akademik')) {
+        lateRequests++;
+        await waiting;
+      }
+      throw Object.assign(new Error('Unauthorized'), { config, response: { status: 401 } });
+    }
+    assert.equal(config.headers.Authorization, 'Bearer renewed');
+    return { config, status: 200, headers: {}, data: { data: [] } };
+  };
+
+  const results = Promise.all(['periods', 'requirements', 'documents'].map((resource) => listSettings(resource)));
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(lateRequests, 2);
+    assert.equal(getSession()?.refreshToken, 'refresh-new');
+  } finally {
+    releaseLateRequests();
+    assert.deepEqual(await results, [[], [], []]);
+  }
+  assert.equal(refresh.mock.callCount(), 1);
+});
 
 test('service daftar mempertahankan items, pagination, summary dan memisahkan signal dari query', async (t) => {
   const adapter = api.defaults.adapter;

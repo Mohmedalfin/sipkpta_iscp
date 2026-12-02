@@ -5,10 +5,12 @@ const controller = createAdminApplicationController({
   downloadAdminRegular: services.downloadAdminTaDocument,
   listAdminRegular: services.listAdminTaApplications,
   decideAdminRegular: services.decideAdminTaApplication,
-  examineAdminRegular: services.examineAdminTaCategory
+  examineAdminRegular: services.examineAdminTaCategory,
+  approveSelectedAdminRegular: services.approveSelectedAdminTa
 });
 export const listAdminTaApplicationsController = controller.listAdminRegularController;
 export const getAdminTaApplicationController = controller.detailAdminRegularController;
 export const downloadAdminTaDocumentController = controller.downloadAdminRegularController;
 export const examineAdminTaCategoryController = controller.examineAdminRegularController;
 export const decideAdminTaApplicationController = controller.decideAdminRegularController;
+export const approveSelectedAdminTaController = controller.approveSelectedAdminRegularController;

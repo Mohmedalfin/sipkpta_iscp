@@ -1,7 +1,9 @@
+import { isContinuationStage, supervisorSourceStage } from '../../../services/academicStage.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import useAssignmentModalDetail from '../../../hooks/useAssignmentModalDetail.js';
+import { getAssignmentInitials } from '../assignmentDisplay.js';
+import { useRef, useState } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
@@ -26,15 +28,13 @@ import {
 } from '../../../services/kaprodiFinalisasiKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 
-/**
- * Ekstraksi inisial nama mahasiswa
- */
-function getInitials(name) {
-  if (!name) return 'M';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+const detailSettings = {
+  queryKey: (id, stage) => ['kaprodi-finalisasi-kp-detail', stage, id],
+  fetchDetail: fetchKaprodiFinalisasiKpDetail,
+  missingMessage: 'Data pengajuan tidak ditemukan atau tidak tersedia.',
+  errorMessage: kaprodiFinalisasiKpErrorMessage,
+  errorFallback: 'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.',
+};
 
 /**
  * Format tanggal ringkas Indonesia
@@ -80,87 +80,21 @@ export default function FinalisasiWorkspaceModal({
   onNextStudent,
 }) {
   const toast = useToast();
-  const isIscp = stage === 'ISCP';
+  const hasInheritance = isContinuationStage(stage);
   const modalRef = useRef(null);
   useFocusTrap(modalRef, open, () => { if (!mutationInFlight.current) onClose(); });
   const mutationInFlight = useRef(false);
-  const queryClient = useQueryClient();
-  const requestController = useRef(null);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [loadedDetail, setDetail] = useState(null);
-  const detail = loadedDetail && String(loadedDetail.id) === String(pengajuanId) ? loadedDetail : null;
-  const candidateQuery = useModalCandidates('supervisor', open && (!isIscp ||
+  const { detail, setDetail, loading, error, reload: loadDetail } = useAssignmentModalDetail({
+    open, id: pengajuanId, stage, settings: detailSettings,
+  });
+  const candidateQuery = useModalCandidates('supervisor', open && (!hasInheritance ||
     Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing)), pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
-  const detailRequestIdRef = useRef(0);
 
   const [mutating, setMutating] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState(false);
-
-  /**
-   * Muat data detail kelayakan pengajuan dan daftar kandidat pembimbing
-   */
-  const loadDetailAndCandidates = useCallback(async () => {
-    if (!pengajuanId) return;
-    requestController.current?.abort();
-    const controller = new AbortController();
-    requestController.current = controller;
-    const requestId = ++detailRequestIdRef.current;
-
-    setLoading(true);
-    setError('');
-
-    try {
-      const detailData = await queryClient.fetchQuery({
-        queryKey: ['kaprodi-finalisasi-kp-detail', stage, pengajuanId],
-        staleTime: 0,
-        queryFn: ({ signal }) => {
-          const combined = AbortSignal.any([signal, controller.signal]);
-          return fetchKaprodiFinalisasiKpDetail(pengajuanId, { stage, signal: combined });
-        },
-      });
-
-      if (requestId !== detailRequestIdRef.current) return;
-
-      if (!detailData || String(detailData.id) !== String(pengajuanId)) {
-        setError('Data pengajuan tidak ditemukan atau tidak tersedia.');
-        return;
-      }
-
-      setDetail(detailData);
-
-    } catch (err) {
-      if (requestId !== detailRequestIdRef.current) return;
-      const message = kaprodiFinalisasiKpErrorMessage(
-        err,
-        'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.'
-      );
-      setError(message);
-      toast.error(message);
-    } finally {
-      if (requestId === detailRequestIdRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [pengajuanId, toast, queryClient, stage]);
-
-  useEffect(() => {
-    if (open && pengajuanId) {
-      loadDetailAndCandidates();
-    } else {
-      detailRequestIdRef.current += 1;
-      setLoading(true);
-      setDetail(null);
-  
-    }
-    return () => {
-      detailRequestIdRef.current += 1;
-      requestController.current?.abort();
-    };
-  }, [open, pengajuanId, loadDetailAndCandidates]);
 
   if (!open) return null;
 
@@ -169,7 +103,7 @@ export default function FinalisasiWorkspaceModal({
   const periode = detail?.periode_akademik
     ? `${detail.periode_akademik.tahun_ajaran} (${detail.periode_akademik.semester})`
     : '';
-  const judul = detail?.versi_topik?.judul_penelitian || 'Judul belum diisi';
+  const judul = detail?.versi_topik?.judul_penelitian || detail?.judul_terkini || 'Judul belum diisi';
   const versiProposal = detail?.proposal_terkini?.nomor_versi ?? detail?.versi_topik?.nomor_versi ?? 1;
   const tanggalKirim = formatShortDate(detail?.diajukan_at);
 
@@ -227,7 +161,7 @@ export default function FinalisasiWorkspaceModal({
               <span className="inline-flex items-center gap-2.5">
                 <span className="relative shrink-0 inline-flex">
                   <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center font-bold text-[11px] sm:text-xs text-white tracking-tight select-none">
-                    {getInitials(mahasiswaNama)}
+                    {getAssignmentInitials(mahasiswaNama)}
                   </span>
                   <span className="absolute bottom-0 right-0 size-2 sm:size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand" aria-hidden="true" />
                 </span>
@@ -302,12 +236,13 @@ export default function FinalisasiWorkspaceModal({
                   <div className="rounded-[18px] border border-slate-900/[0.08] bg-white p-4 space-y-3.5 shadow-none">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.06] pb-2.5">
                       <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
-                        Informasi Proposal KP
+                        Informasi Proposal {stage}
                       </span>
                       {detail && (
                         <FinalisasiStatusBadge
                           status={detail.status_finalisasi}
-                          reasons={detail.alasan}
+                          stage={stage}
+                          reasons={detail.alasan ?? detail.reasons}
                         />
                       )}
                     </div>
@@ -401,9 +336,11 @@ export default function FinalisasiWorkspaceModal({
                   {(canEditDraft || detail.draf_pembimbing?.pilihan) ? (
                     <SupervisorDraftEditor key={detail.id} detail={detail} candidates={candidates}
                       unavailable={candidatesUnavailable} stage={stage} canEdit={canEditDraft}
+                      candidatesError={candidateQuery.error ? kaprodiFinalisasiKpErrorMessage(candidateQuery.error) : ''}
+                      onRetryCandidates={candidateQuery.refetch}
                       onInherited={async () => {
-                        onDraftSaved(detail);
-                        await loadDetailAndCandidates();
+                        onDraftSaved({ ...detail, draf_pembimbing: null });
+                        await loadDetail();
                       }}
                       onBusyChange={(busy) => { mutationInFlight.current = busy; setMutating(busy); }}
                       onSaved={(draf_pembimbing) => {
@@ -420,14 +357,14 @@ export default function FinalisasiWorkspaceModal({
                         </h4>
                       </div>
                       <p className="text-[11px] text-amber-800 leading-relaxed">
-                        {isIscp
-                          ? 'Sesuai ketentuan akademik ISCP, Dosen Pembimbing hanya dapat ditetapkan setelah status kelayakan dan review proposal terpenuhi.'
+                        {hasInheritance
+                          ? `Pembimbing ${stage} hanya dapat ditetapkan setelah status kelayakan dan review proposal terpenuhi.`
                           : 'Sesuai prosedur operasional akademik, Dosen Pembimbing hanya dapat ditetapkan setelah seluruh 7 gerbang kelayakan di bawah ini terpenuhi.'}
                       </p>
                     </div>
                   )}
 
-                  {isIscp && (
+                  {hasInheritance && (
                     <>
                       {detail.riwayat_pembimbing?.length > 0 && (
                         <div className="rounded-[18px] border border-slate-900/[0.08] bg-white p-4 space-y-2.5 shadow-none">
@@ -449,8 +386,8 @@ export default function FinalisasiWorkspaceModal({
                                   Sumber:{' '}
                                   <strong className="text-secondary">
                                     {item.sumber_penugasan === 'WARISAN'
-                                      ? 'Pewarisan KP'
-                                      : item.sumber_penugasan === 'DIGANTI'
+                                      ? `Pewarisan ${supervisorSourceStage(stage)}`
+                                      : (item.sumber_penugasan === 'DIGANTI' || item.asal_penugasan_id)
                                       ? 'Penggantian'
                                       : 'Penetapan Kaprodi'}
                                   </strong>

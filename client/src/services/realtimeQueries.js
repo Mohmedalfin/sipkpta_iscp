@@ -11,6 +11,7 @@ export const BIMBINGAN_SUPERVISOR_QUERY = Object.freeze({
 });
 
 export const ADMIN_ISCP_LIST_QUERY = 'iscp-admin-list';
+export const ADMIN_TA_LIST_QUERY = 'ta-admin-list';
 
 const families = ['kp-reviews', 'kp-detail', 'admin-kp-list', 'kaprodi-kp-list',
   'reviewer-kp-list', 'admin-kp-detail', 'kaprodi-kp-detail', 'kaprodi-reviewer-detail',
@@ -34,7 +35,14 @@ export function isRealtimeQuery(key, events = null) {
       event.periode_akademik_id === Number(key[2]) &&
       (key[3] === 'GABUNGAN' || key[3] === (event.tahap ?? 'KP')) &&
       (event.type === 'pengajuan.assignment.updated' ||
-        key[1] === 'bimbingan' && event.tahap === 'ISCP' && applicationChanges.includes(event.type)));
+        key[1] === 'bimbingan' && ['ISCP', 'TA'].includes(event.tahap) && applicationChanges.includes(event.type)));
+  }
+  if (key[0] === ADMIN_TA_LIST_QUERY) {
+    return !events || events.some((event) => event.tahap === 'TA' && event.type === 'pengajuan.administration.updated');
+  }
+  if (key[0] === 'ta-history' || key[0] === 'ta-student-detail') {
+    return !events || events.some((event) => event.tahap === 'TA' &&
+      applicationChanges.includes(event.type) && String(key[1]) === String(event.resource_id));
   }
   if (iscpFamilies.has(key[0])) {
     return !events || events.some((event) => {
@@ -44,7 +52,10 @@ export function isRealtimeQuery(key, events = null) {
     });
   }
   if (events && key[0] !== 'notifications') {
-    const stage = key.includes('ISCP') || (key[0] === 'kaprodi-kp-list' && key[1]?.tahap === 'ISCP') ? 'ISCP' : 'KP';
+    const kaprodiTa = (key[0] === 'kaprodi-kp-list' && key[1]?.tahap === 'TA') ||
+      (['kaprodi-reviewer-detail', 'kaprodi-finalisasi-kp-list', 'kaprodi-finalisasi-kp-summary', 'kaprodi-finalisasi-kp-detail'].includes(key[0]) && key.includes('TA'));
+    const isIscp = key.includes('ISCP') || (key[0] === 'kaprodi-kp-list' && key[1]?.tahap === 'ISCP');
+    const stage = kaprodiTa ? 'TA' : isIscp ? 'ISCP' : 'KP';
     events = events.filter((event) => (event.tahap ?? 'KP') === stage);
   }
   if (key[0] === 'notifications') return !events || events.some((event) => event.type === 'notifikasi.updated');

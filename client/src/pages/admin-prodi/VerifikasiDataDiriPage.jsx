@@ -1,36 +1,22 @@
-import TableSkeletonRows from '../../components/common/TableSkeletonRows.jsx';
-import TableEmptyState, { TableErrorState } from '../../components/common/TableEmptyState.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  IconArrowRight,
-  IconClipboardCheck,
   IconInformationCircle,
 } from '../../components/common/Icons.jsx';
 import QueueSummaryCards from '../../components/admin-prodi/verifikasi-data-diri/QueueSummaryCards.jsx';
 import ReviewWorkspaceModal from '../../components/admin-prodi/verifikasi-data-diri/ReviewWorkspaceModal.jsx';
-import StatusBadge from '../../components/admin-prodi/shared/StatusBadge.jsx';
 import VerificationToolbar from '../../components/admin-prodi/verifikasi-data-diri/VerificationToolbar.jsx';
-import AdminPagination from '../../components/admin-prodi/shared/AdminPagination.jsx';
 import {
   adminDataDiriErrorMessage,
   fetchAdminDataDiriList,
+  verifySelectedAdminDataDiri,
 } from '../../services/adminDataDiri.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
-function formatDate(isoString) {
-  if (!isoString) return '-';
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return isoString;
-  }
-}
+import DataDiriTable from '../../components/admin-prodi/verifikasi-data-diri/DataDiriTable.jsx';
+import { dataDiriApprovalCopy, dataDiriApprovalPolicy } from '../../components/admin-prodi/verifikasi-data-diri/dataDiriApproval.js';
+import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
+import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
 
 export default function VerifikasiDataDiriPage() {
   const toast = useToast();
@@ -176,6 +162,10 @@ export default function VerifikasiDataDiriPage() {
   };
 
   // Stable total count of all students across statuses
+  const approval = useAdminBulkApproval({ items: students, scopeKey: JSON.stringify([page, activeSearch, activeStatus]),
+    reload: loadStudentList, approveSelected: verifySelectedAdminDataDiri,
+    errorMessage: adminDataDiriErrorMessage, policy: dataDiriApprovalPolicy });
+
   const totalAllStudents =
     counts.belumDiverifikasi +
     counts.perluPerbaikan +
@@ -244,132 +234,12 @@ export default function VerifikasiDataDiriPage() {
         counts={counts}
       />
 
-      {/* 5. Main Data Table */}
-      <div className="relative rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs table-fixed min-w-[840px]">
-            <colgroup>
-              <col className="w-[28%]" />
-              <col className="w-[20%]" />
-              <col className="w-[18%]" />
-              <col className="w-[15%]" />
-              <col className="w-[19%]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-slate-900/[0.08] bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-secondary">
-                <th scope="col" className="py-3.5 pl-6 pr-3">Mahasiswa</th>
-                <th scope="col" className="py-3.5 px-3">Kelengkapan Berkas</th>
-                <th scope="col" className="py-3.5 px-3">Status Verifikasi</th>
-                <th scope="col" className="py-3.5 px-3">Pemeriksaan Terakhir</th>
-                <th scope="col" className="py-3.5 pl-3 pr-8 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-900/[0.06]">
-              {initialLoading ? (
-                <TableSkeletonRows count={5} columns={5} />
-              ) : error ? (
-                <TableErrorState colSpan={5} error={error} onRetry={loadStudentList} />
-              ) : students.length === 0 ? (
-                <TableEmptyState
-                  colSpan={5}
-                  icon={IconClipboardCheck}
-                  title="Belum ada data mahasiswa"
-                  description="Saat ini belum ada data mahasiswa yang terdaftar dalam antrean verifikasi program studi."
-                  filteredTitle="Data mahasiswa tidak ditemukan"
-                  filteredDescription="Tidak ada data mahasiswa yang cocok dengan kriteria pencarian atau filter yang dipilih."
-                  hasActiveFilter={Boolean(activeSearch || activeStatus)}
-                  onResetFilter={() => {
-                    handleClearSearch();
-                    setActiveStatus('');
-                    setPage(1);
-                  }}
-                />
-              ) : (
-                students.map((student, index) => {
-                  const isComplete = student.lengkap;
-
-                  return (
-                    <tr
-                      key={student.id}
-                      className="hover:bg-blue-50/30 transition-colors group"
-                    >
-                      {/* Mahasiswa Info */}
-                      <td className="py-4 pl-6 pr-3">
-                        <div className="min-w-0">
-                          <p className="font-bold text-ink text-xs truncate group-hover:text-brand transition-colors">
-                            {student.nama_lengkap}
-                          </p>
-                          <p className="text-[11px] font-mono text-muted mt-0.5">
-                            {student.nim}
-                          </p>
-                        </div>
-                      </td>
-
-                      {/* Kelengkapan Berkas (0-6) */}
-                      <td className="py-4 px-3">
-                        <div className="space-y-1 max-w-[130px]">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-semibold text-secondary">
-                              {student.jumlah_terunggah} dari {student.jumlah_wajib} Berkas
-                            </span>
-                            <span
-                              className={`font-bold font-mono text-[10px] ${
-                                isComplete ? 'text-emerald-600' : 'text-amber-600'
-                              }`}
-                            >
-                              {isComplete ? '100%' : `${Math.round((student.jumlah_terunggah / student.jumlah_wajib) * 100)}%`}
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-900/[0.06] overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isComplete ? 'bg-emerald-500' : 'bg-amber-500'
-                              }`}
-                              style={{ width: `${(student.jumlah_terunggah / student.jumlah_wajib) * 100}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Status Verifikasi Badge */}
-                      <td className="py-4 px-3">
-                        <StatusBadge status={student.status_verifikasi} />
-                      </td>
-
-                      {/* Tanggal Terakhir */}
-                      <td className="py-4 px-3 text-secondary">
-                        <span className="text-[11px]">
-                          {formatDate(student.diverifikasi_at || student.diperiksa_at)}
-                        </span>
-                      </td>
-
-                      {/* Action Button: Periksa Berkas */}
-                      <td className="py-4 pl-3 pr-8 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenReview(student.id, index)}
-                          className="group/btn whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50/80 hover:bg-blue-600 hover:border-blue-600 text-blue-700 hover:text-white px-3.5 py-1.5 text-xs font-semibold shadow-none transition-all duration-150 cursor-pointer"
-                        >
-                          <span>Periksa Berkas</span>
-                          <IconArrowRight className="size-3 text-blue-500 group-hover/btn:text-white group-hover/btn:translate-x-0.5 transition-all duration-150" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* 6. Pagination Footer Bar */}
-        {!initialLoading && !error && pagination.total_items > 0 && (
-          <div className="border-t border-line px-6">
-            <AdminPagination pagination={pagination} onPageChange={setPage}
-              loading={isFetching} unit="mahasiswa" />
-          </div>
-        )}
-      </div>
+      <ApplicationBulkApproval approval={approval} copy={dataDiriApprovalCopy}
+        disabled={initialLoading || isFetching || Boolean(error)} />
+      <DataDiriTable students={students} pagination={pagination} initialLoading={initialLoading}
+        isFetching={isFetching} error={error} loadStudentList={loadStudentList} handleOpenReview={handleOpenReview}
+        hasActiveFilter={Boolean(activeSearch || activeStatus)} onPageChange={setPage} selection={approval}
+        onResetFilter={() => { handleClearSearch(); setActiveStatus(''); setPage(1); }} />
 
       {/* 7. Review Workspace Modal (Option A) */}
       <ReviewWorkspaceModal
@@ -377,6 +247,7 @@ export default function VerifikasiDataDiriPage() {
         studentId={reviewModal.studentId}
         onClose={() => setReviewModal({ open: false, studentId: null, queueIndex: 0 })}
         onStatusUpdated={handleStatusUpdated}
+        onDetailLoaded={approval.rememberDetail}
         queueIndex={reviewModal.queueIndex}
         queueTotal={students.length}
         onPrevStudent={handlePrevStudent}

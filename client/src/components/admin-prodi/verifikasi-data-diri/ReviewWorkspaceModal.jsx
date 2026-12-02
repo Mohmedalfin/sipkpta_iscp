@@ -13,6 +13,7 @@ import DocumentChecklistItem from './DocumentChecklistItem.jsx';
 import RevisionNoteModal from './RevisionNoteModal.jsx';
 import StudentAcademicCard from './StudentAcademicCard.jsx';
 import WorkspacePdfViewer from './WorkspacePdfViewer.jsx';
+import { currentDocumentVersions } from './dataDiriApproval.js';
 import {
   adminDataDiriErrorMessage,
   fetchAdminDataDiriDetail,
@@ -50,6 +51,7 @@ export default function ReviewWorkspaceModal({
   studentId,
   onClose,
   onStatusUpdated,
+  onDetailLoaded,
   queueIndex = 0,
   queueTotal = 0,
   onPrevStudent,
@@ -113,6 +115,7 @@ export default function ReviewWorkspaceModal({
           return;
         }
         setDetail(data);
+        onDetailLoaded?.(data);
         // Default select first uploaded document for instant preview
         const firstUploaded = data.dokumen?.find((d) => d.is_uploaded && d.dokumen_terkini);
         if (firstUploaded) {
@@ -252,14 +255,7 @@ export default function ReviewWorkspaceModal({
     if (!detail?.kelengkapan?.lengkap || actionLoading) return;
     setActionLoading(true);
     try {
-      const expectedVersions = {};
-      detail.dokumen.forEach((d) => {
-        if (d.dokumen_terkini) {
-          expectedVersions[d.kode_jenis] = d.dokumen_terkini.versi;
-        }
-      });
-
-      await verifyAllAdminDataDiri(studentId, expectedVersions);
+      await verifyAllAdminDataDiri(studentId, currentDocumentVersions(detail.dokumen));
       toast.success('Seluruh 6 berkas data diri mahasiswa berhasil diverifikasi!');
       setConfirmVerifyAllOpen(false);
       const updated = await fetchAdminDataDiriDetail(studentId);

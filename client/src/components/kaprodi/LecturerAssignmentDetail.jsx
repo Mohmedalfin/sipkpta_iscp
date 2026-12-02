@@ -112,6 +112,7 @@ export default function LecturerAssignmentDetail({ settings }) {
     queryKey: [settings.queryFamily, periodId, scope, lecturerId, { search, page }],
     queryFn: ({ signal }) => settings.fetchAssignments(periodId, lecturerId, { cakupan: scope, q: search, page }, signal),
     enabled: ready,
+    ...settings.queryOptions?.(scope),
   });
 
   useLayoutEffect(() => {

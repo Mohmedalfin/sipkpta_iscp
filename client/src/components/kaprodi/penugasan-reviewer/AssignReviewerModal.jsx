@@ -1,6 +1,7 @@
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import useAssignmentModalDetail from '../../../hooks/useAssignmentModalDetail.js';
+import { getAssignmentInitials } from '../assignmentDisplay.js';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowDownTray,
@@ -57,15 +58,15 @@ function formatDateTime(isoString) {
   }
 }
 
-/**
- * Ekstraksi inisial nama
- */
-function getInitials(name) {
-  if (!name) return 'M';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+const detailSettings = {
+  queryKey: (id, stage) => ['kaprodi-reviewer-detail', id, stage],
+  fetchDetail: fetchKaprodiKpDetail,
+  unwrap: (response) => response?.item || response,
+  clearOnReload: true,
+  missingMessage: 'Detail pengajuan tidak tersedia. Coba lagi.',
+  errorMessage: kaprodiReviewerKpErrorMessage,
+  errorFallback: 'Gagal memuat detail pengajuan atau daftar kandidat reviewer.',
+};
 
 /**
  * Modal Kerja Detail Pengajuan & Penugasan Reviewer KP Kaprodi
@@ -92,93 +93,33 @@ export default function AssignReviewerModal({
   stage = 'KP',
 }) {
   const toast = useToast();
-  const isIscp = stage === 'ISCP';
   const mutationInFlight = useRef(false);
-  const queryClient = useQueryClient();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [detail, setDetail] = useState(null);
+  const { detail, setDetail, loading, error } = useAssignmentModalDetail({
+    open, id: pengajuanId, stage, settings: detailSettings,
+  });
   const candidateQuery = useModalCandidates('reviewer', open, pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
-  const detailRequestIdRef = useRef(0);
-  const requestController = useRef(null);
 
   const [mutating, setMutating] = useState(false);
 
   // Unduh dokumen
   const [downloading, setDownloading] = useState(false);
 
-  /**
-   * Muat data detail pengajuan dan daftar kandidat dosen
-   */
-  const loadDetailAndCandidates = useCallback(async () => {
-    if (!pengajuanId) return;
-    requestController.current?.abort();
-    const controller = new AbortController();
-    requestController.current = controller;
-    const requestId = ++detailRequestIdRef.current;
-
-    setLoading(true);
-    setError('');
-    setDetail(null);
-
-
-    try {
-      const detailData = await queryClient.fetchQuery({
-        queryKey: ['kaprodi-reviewer-detail', pengajuanId, stage], staleTime: 0,
-        queryFn: ({ signal }) => fetchKaprodiKpDetail(pengajuanId,
-          { signal: AbortSignal.any([signal, controller.signal]), stage }),
-      });
-      if (requestId !== detailRequestIdRef.current) return;
-      const item = detailData?.item || detailData;
-      if (item?.id == null || String(item.id) !== String(pengajuanId)) {
-        setError('Detail pengajuan tidak tersedia. Coba lagi.');
-        return;
-      }
-
-      setDetail(item);
-
-    } catch (err) {
-      if (requestId !== detailRequestIdRef.current) return;
-      const message = kaprodiReviewerKpErrorMessage(
-        err,
-        'Gagal memuat detail pengajuan atau daftar kandidat reviewer.'
-      );
-      setError(message);
-      toast.error(message);
-    } finally {
-      if (requestId === detailRequestIdRef.current) setLoading(false);
-    }
-  }, [pengajuanId, stage, toast, queryClient]);
-
-  useEffect(() => {
-    if (open && pengajuanId) {
-      loadDetailAndCandidates();
-    } else {
-      detailRequestIdRef.current += 1;
-      setLoading(true);
-      setDetail(null);
-
-    }
-    return () => { detailRequestIdRef.current += 1; requestController.current?.abort(); };
-  }, [open, pengajuanId, loadDetailAndCandidates]);
-
   if (!open) return null;
 
   // Reviewer Aktif & Riwayat
-  const visibleDetail = detail?.id != null && String(detail.id) === String(pengajuanId) ? detail : null;
-  const showDetailLoading = loading || (!error && !visibleDetail);
-  const isLocked = Boolean(visibleDetail?.pembimbing) || !visibleDetail?.can_assign_reviewer ||
-    !visibleDetail?.proposal_terkini_id;
+  const showDetailLoading = loading || (!error && !detail);
+  const isLocked = Boolean(detail?.pembimbing) || !detail?.can_assign_reviewer ||
+    !detail?.proposal_terkini_id;
   const activeAssignments =
-    visibleDetail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'AKTIF') || [];
+    detail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'AKTIF') || [];
   const inactiveAssignments =
-    visibleDetail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'NONAKTIF') || [];
+    detail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'NONAKTIF') || [];
 
   // Berkas Dokumen Proposal Terkini
-  const proposalDoc = visibleDetail?.dokumen_pengajuan?.find((d) => Boolean(d.dokumen));
+  const proposalDoc = detail?.dokumen_pengajuan?.find((d) => Boolean(d.dokumen));
 
   // Handler Unduh Proposal
   const handleDownloadProposal = async () => {
@@ -202,10 +143,10 @@ export default function AssignReviewerModal({
     }
   };
 
-  const mahasiswaNama = visibleDetail?.mahasiswa?.nama_lengkap || 'Memuat...';
-  const mahasiswaNim = visibleDetail?.mahasiswa?.nim || '-';
-  const periode = visibleDetail?.periode_akademik
-    ? `${visibleDetail.periode_akademik.tahun_ajaran} (${visibleDetail.periode_akademik.semester})`
+  const mahasiswaNama = detail?.mahasiswa?.nama_lengkap || 'Memuat...';
+  const mahasiswaNim = detail?.mahasiswa?.nim || '-';
+  const periode = detail?.periode_akademik
+    ? `${detail.periode_akademik.tahun_ajaran} (${detail.periode_akademik.semester})`
     : '';
 
   return (
@@ -223,7 +164,7 @@ export default function AssignReviewerModal({
             <span className="inline-flex items-center gap-2.5">
               <span className="relative shrink-0 inline-flex">
                 <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center font-bold text-[11px] sm:text-xs text-white tracking-tight select-none">
-                  {getInitials(mahasiswaNama)}
+                  {getAssignmentInitials(mahasiswaNama)}
                 </span>
                 <span
                   className="absolute bottom-0 right-0 size-2 sm:size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand"
@@ -294,7 +235,7 @@ export default function AssignReviewerModal({
               <IconSpinner className="size-7 animate-spin text-brand mb-2" />
               <p className="text-xs font-semibold">Memuat rincian pengajuan & kandidat reviewer…</p>
             </div>
-          ) : error && !visibleDetail ? null : (
+          ) : error && !detail ? null : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Kolom Kiri: Rincian Proposal (5 Cols) */}
               <div className="lg:col-span-5 space-y-4">
@@ -442,7 +383,7 @@ export default function AssignReviewerModal({
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="size-8 rounded-full bg-brand/10 text-brand font-bold text-xs flex items-center justify-center shrink-0">
-                                {getInitials(dosen?.nama_lengkap)}
+                                {getAssignmentInitials(dosen?.nama_lengkap)}
                               </div>
                               <div className="min-w-0">
                                 <p className="text-xs font-bold text-ink truncate">
@@ -488,15 +429,15 @@ export default function AssignReviewerModal({
                       <span>Penugasan Reviewer Dikunci</span>
                     </div>
                     <p className="text-[11px] text-amber-800 leading-relaxed">
-                      {visibleDetail?.pembimbing
+                      {detail?.pembimbing
                         ? 'Dosen Pembimbing resmi sudah ditetapkan untuk pengajuan ini. Penugasan reviewer baru maupun pergantian reviewer telah dikunci sesuai ketentuan akademik.'
                         : 'Status pengajuan saat ini tidak memenuhi syarat untuk penugasan reviewer baru.'}
                     </p>
                   </div>
                 ) : (
                   <ReviewerDraftEditor
-                    key={visibleDetail.id}
-                    detail={visibleDetail}
+                    key={detail.id}
+                    detail={detail}
                     candidates={candidates}
                     unavailable={candidatesUnavailable}
                     stage={stage}
@@ -505,7 +446,7 @@ export default function AssignReviewerModal({
                       setMutating(busy);
                     }}
                     onSaved={(draf_reviewer) => {
-                      const updated = { ...visibleDetail, draf_reviewer };
+                      const updated = { ...detail, draf_reviewer };
                       setDetail(updated);
                       onDraftSaved(updated);
                     }}

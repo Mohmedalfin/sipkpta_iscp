@@ -1,5 +1,6 @@
 import LecturerAssignmentDetail from '../../components/kaprodi/LecturerAssignmentDetail.jsx';
-import { fetchSupervisorGuidance, kaprodiFinalisasiKpErrorMessage } from '../../services/kaprodiFinalisasiKp.js';
+import { KAPRODI_QUOTA_SCOPES } from '../../services/academicStage.js';
+import { fetchSupervisorGuidance, kaprodiFinalisasiKpErrorMessage, supervisorQuotaQueryOptions } from '../../services/kaprodiFinalisasiKp.js';
 
 const settings = {
   id: 'supervisor-guidance',
@@ -13,9 +14,10 @@ const settings = {
   errorTitle: 'Bimbingan gagal dimuat',
   emptyTitle: 'Belum ada mahasiswa bimbingan',
   invalidTitle: 'Konteks bimbingan tidak valid',
-  scopes: ['KP', 'ISCP', 'GABUNGAN'],
+  scopes: KAPRODI_QUOTA_SCOPES,
   queryFamily: 'kaprodi-supervisor-guidance',
   fetchAssignments: fetchSupervisorGuidance,
+  queryOptions: supervisorQuotaQueryOptions,
   errorMessage: kaprodiFinalisasiKpErrorMessage,
 };
 

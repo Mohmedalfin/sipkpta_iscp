@@ -397,6 +397,46 @@ test('verifikasi Admin Prodi: HTTP, transaksi, audit, revisi, dan PostgreSQL ter
         select: { id: true, status_dokumen: true },
       }), incompleteBefore);
 
+      assert.equal((await http(base, tokens[0], `${adminPrefix}/${completeId}/dokumen/KTP`, {
+        method: 'PATCH', body: { status: 'PERLU_PERBAIKAN', catatan: 'Unggah scan terbaru.', expectedVersion: 3 },
+      })).status, 200);
+      assert.equal((await http(base, tokens[1], '/mahasiswa/me/data-diri/dokumen/KTP', {
+        method: 'PUT', file,
+      })).body.data.versi, 4);
+      const items = [
+        { mahasiswa_id: completeId, expectedVersions: { ...versions1, KTP: 4 } },
+        { mahasiswa_id: incompleteId, expectedVersions: versions1 },
+      ];
+      const batch = (rows, actor = tokens[0]) => http(base, actor, `${adminPrefix}/verifikasi-terpilih`, {
+        method: 'POST', body: { konfirmasi: true, items: rows },
+      });
+      assert.equal((await batch(items, null)).status, 401);
+      assert.equal((await batch(items, tokens[1])).status, 403);
+      assert.equal((await batch([items[0], items[0]])).status, 400);
+      const beforeBatch = await prisma.auditLog.count();
+      const rejected = await batch(items);
+      assert.equal(rejected.status, 409);
+      assert.equal(rejected.body.error.code, 'DOCUMENTS_INCOMPLETE');
+      assert.deepEqual(rejected.body.error.details, [{ mahasiswa_id: incompleteId }]);
+      assert.equal(await prisma.auditLog.count(), beforeBatch);
+      const pending = await prisma.verifikasiDataDiri.findUnique({ where: { mahasiswa_id: completeId } });
+      assert.equal(pending.status_verifikasi, 'BELUM_DIVERIFIKASI');
+      assert.equal((await http(base, tokens[2], `/mahasiswa/me/data-diri/dokumen/${REQUIRED_DOCUMENT_CODES.at(-1)}`, {
+        method: 'PUT', file,
+      })).status, 201);
+      const stale = await batch([items[0], { ...items[1], expectedVersions: { ...versions1, KTP: 2 } }]);
+      assert.equal(stale.status, 409);
+      assert.equal(stale.body.error.code, 'STALE_DOCUMENT_VERSION');
+      const approved = await batch(items);
+      assert.equal(approved.status, 200);
+      assert.equal(approved.body.data.total, 2);
+      assert.ok(approved.body.data.items.every(({ status_verifikasi }) => status_verifikasi === 'TERVERIFIKASI'));
+      const afterBatch = await prisma.auditLog.count();
+      const retriedBatch = await batch(items);
+      assert.equal(retriedBatch.status, 200);
+      assert.ok(retriedBatch.body.data.items.every(({ idempotent }) => idempotent));
+      assert.equal(await prisma.auditLog.count(), afterBatch);
+
       const extraProdi = await prisma.programStudi.create({ data: {
         kode_prodi: 'VERIF_TEST_2', nama_prodi: 'Prodi Lain', jenjang: 'S1',
         nama_fakultas: 'Fakultas Test', nama_perguruan_tinggi: 'Universitas Test',

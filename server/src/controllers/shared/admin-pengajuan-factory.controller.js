@@ -1,4 +1,4 @@
-import { parseAdminApplicationNote, parseAdminApplicationPayload, parseAdminApplicationId } from '../admin-pengajuan-kp.controller.js';
+import { parseAdminApplicationNote, parseAdminApplicationPayload, parseAdminApplicationId, parseAdminApprovalBatch } from '../admin-pengajuan-kp.controller.js';
 import { REGULAR_ADMIN_QUEUE_FILTERS, REGULAR_ADMIN_STATUSES } from '../../services/shared/admin-pengajuan-query.service.js';
 import { REGULAR_PATHS } from '../../services/shared/pengajuan-reguler-rules.service.js';
 export function createAdminApplicationController(services) {
@@ -7,7 +7,8 @@ export function createAdminApplicationController(services) {
     downloadAdminRegular,
     listAdminRegular,
     decideAdminRegular,
-    examineAdminRegular
+    examineAdminRegular,
+    approveSelectedAdminRegular
   } = services;
   const reviewStatuses = ['BELUM_DIPERIKSA', 'BELUM_OK', 'OK_LENGKAP'];
   const allowed = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key));
@@ -135,11 +136,16 @@ export function createAdminApplicationController(services) {
   }).send(file.bytes));
   const examineAdminRegularController = category => handler(request => parseMutation(request, category), examineAdminRegular);
   const decideAdminRegularController = handler(request => parseMutation(request), decideAdminRegular);
+  const approveSelectedAdminRegularController = handler((request) => {
+    const items = parseAdminApprovalBatch(request.body);
+    return items ? [{ items, actorUserId: request.auth.user.id }] : null;
+  }, approveSelectedAdminRegular);
   return {
     listAdminRegularController,
     detailAdminRegularController,
     downloadAdminRegularController,
     examineAdminRegularController,
-    decideAdminRegularController
+    decideAdminRegularController,
+    approveSelectedAdminRegularController
   };
 }

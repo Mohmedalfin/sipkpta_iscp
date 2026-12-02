@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listSettings, settingsError } from '../services/academicSettings.js';
 
-export function useAcademicSettingsList(resource, params = {}) {
+export function useAcademicSettingsList(resource, params = {}, { enabled = true } = {}) {
   const [result, setResult] = useState({ data: [], pagination: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -12,6 +12,7 @@ export function useAcademicSettingsList(resource, params = {}) {
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let active = true;
     const controller = new AbortController();
     setLoading(true);
@@ -29,7 +30,8 @@ export function useAcademicSettingsList(resource, params = {}) {
       .catch((reason) => { if (active) setError(settingsError(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [resource, query, requestKey, revision]);
+  }, [resource, query, requestKey, revision, enabled]);
 
+  if (!enabled) return { data: [], pagination: null, loading: false, refreshing: false, error: '', refresh };
   return { ...result, loading: loading && loadedKey !== requestKey, refreshing: loading, error, refresh };
 }

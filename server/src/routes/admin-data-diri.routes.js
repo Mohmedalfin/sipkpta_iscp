@@ -7,6 +7,7 @@ import {
   getAdminDataDiriDetailController,
   listAdminDataDiriController,
   verifyAllAdminDataDiriController,
+  verifySelectedAdminDataDiriController,
 } from '../controllers/admin-data-diri.controller.js';
 
 export function createAdminDataDiriRoutes({ prisma }) {
@@ -482,6 +483,7 @@ export function createAdminDataDiriRoutes({ prisma }) {
    *                     message: Versi dokumen telah berubah; muat ulang detail.
    */
   router.post('/:mahasiswaId/verifikasi-semua', verifyAllAdminDataDiriController(prisma));
+  router.post('/verifikasi-terpilih', verifySelectedAdminDataDiriController(prisma));
 
   return router;
 }

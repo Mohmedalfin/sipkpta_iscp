@@ -222,6 +222,12 @@ export const ADMIN_PRODI_NAVIGATION = [
         to: '/admin-prodi/verifikasi-pengajuan-iscp',
         icon: IconCube,
       },
+      {
+        type: 'link',
+        label: 'Verifikasi Pengajuan TA',
+        to: '/admin-prodi/verifikasi-pengajuan-ta',
+        icon: IconAcademicCap,
+      },
     ],
   },
 ];
@@ -403,6 +409,10 @@ export const ROUTE_BREADCRUMBS = {
   '/admin-prodi/verifikasi-pengajuan-kp': [
     { label: 'Verifikasi' },
     { label: 'Verifikasi Pengajuan KP' },
+  ],
+  '/admin-prodi/verifikasi-pengajuan-ta': [
+    { label: 'Verifikasi' },
+    { label: 'Verifikasi Pengajuan TA' },
   ],
   '/mahasiswa/profil': [
     { label: 'Data Diri' },

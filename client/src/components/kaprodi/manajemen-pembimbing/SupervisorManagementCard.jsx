@@ -1,3 +1,5 @@
+import { getAssignmentInitials } from '../assignmentDisplay.js';
+import { supervisorSourceStage } from '../../../services/academicStage.js';
 import { useState } from 'react';
 import {
   IconCheckCircle,
@@ -31,16 +33,6 @@ function formatShortDate(isoString) {
 }
 
 /**
- * Ekstraksi inisial nama
- */
-function getInitials(name) {
-  if (!name) return 'D';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-/**
  * Komponen Pengelolaan Dosen Pembimbing Aktif & Penggantian Pembimbing
  * Menggunakan gaya minimalis modern selaras dengan modul Penugasan Reviewer.
  *
@@ -70,7 +62,7 @@ export default function SupervisorManagementCard({
     kode_dosen: pembimbing?.kode_dosen,
   };
   const currentDosenId = pembimbing?.dosen_id || pembimbing?.dosen?.id;
-  const sumberPenugasan = pembimbing?.sumber_penugasan;
+  const sumberPenugasan = pembimbing?.tipe ?? pembimbing?.sumber_penugasan;
   const isStarted = statusBimbingan === 'SUDAH_DIMULAI';
 
   // Opsi kandidat pengganti: kecualikan dosen pembimbing yang sedang aktif
@@ -113,7 +105,7 @@ export default function SupervisorManagementCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-slate-900/[0.08] bg-white shadow-none">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="size-8 rounded-full bg-brand/10 text-brand font-bold text-xs flex items-center justify-center shrink-0 select-none">
-            {getInitials(currentDosen?.nama_lengkap)}
+            {getAssignmentInitials(currentDosen?.nama_lengkap, 'D')}
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-ink truncate">
@@ -127,7 +119,7 @@ export default function SupervisorManagementCard({
                   {' '}• Sumber:{' '}
                   <strong className="text-secondary font-sans font-semibold">
                     {sumberPenugasan === 'WARISAN'
-                      ? 'Pewarisan KP'
+                      ? `Pewarisan ${supervisorSourceStage(stage)}`
                       : sumberPenugasan === 'DIGANTI'
                       ? 'Penggantian'
                       : 'Penetapan Kaprodi'}
@@ -156,7 +148,7 @@ export default function SupervisorManagementCard({
         <div className="flex items-start gap-2 rounded-xl border border-slate-900/[0.06] bg-slate-50 p-3 text-xs text-secondary">
           <IconInformationCircle className="size-4 text-brand shrink-0 mt-0.5" />
           <p className="text-[11px] leading-relaxed">
-            Bimbingan {stage === 'ISCP' ? 'ISCP' : 'Kerja Praktik'} telah dimulai. Dosen pembimbing tidak dapat diganti lagi melalui menu ini.
+            Bimbingan {stage === 'KP' ? 'Kerja Praktik' : stage} telah dimulai. Dosen pembimbing tidak dapat diganti lagi melalui menu ini.
           </p>
         </div>
       )}

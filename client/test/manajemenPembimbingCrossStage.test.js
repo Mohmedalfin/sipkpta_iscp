@@ -7,6 +7,7 @@ import {
   assignSupervisor,
   replaceSupervisor,
   retryIscpInheritance,
+  supervisorQuotaQueryOptions,
   kaprodiFinalisasiKpErrorMessage,
 } from '../src/services/kaprodiFinalisasiKp.js';
 import api from '../src/services/api.js';
@@ -136,4 +137,18 @@ test('kaprodiFinalisasiKpErrorMessage correctly handles 409 Conflict, locks, and
     kaprodiFinalisasiKpErrorMessage(errStaleProposal),
     'Versi proposal pengajuan telah diperbarui. Silakan muat ulang halaman untuk data terbaru.'
   );
+});
+
+test('Kuota TA does not automatically retry when the academic stage is unavailable', () => {
+  const blocked = { response: { status: 409, data: { error: { code: 'STAGE_UNAVAILABLE' } } } };
+  const transient = { response: { status: 503 } };
+  const options = supervisorQuotaQueryOptions('TA');
+  assert.equal(options.retry(0, blocked), false);
+  assert.equal(options.retry(0, transient), true);
+  assert.equal(options.retry(1, transient), false);
+  assert.equal(options.retryOnMount, false);
+  assert.equal(options.refetchOnWindowFocus({ state: { error: blocked } }), false);
+  assert.equal(options.refetchOnReconnect({ state: { error: blocked } }), false);
+  assert.match(kaprodiFinalisasiKpErrorMessage(blocked), /tahap akademik yang aktif/);
+  for (const scope of ['KP', 'ISCP', 'GABUNGAN']) assert.deepEqual(supervisorQuotaQueryOptions(scope), {});
 });

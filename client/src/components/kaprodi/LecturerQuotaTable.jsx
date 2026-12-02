@@ -123,9 +123,9 @@ export default function LecturerQuotaTable({ query, periodId, scope, drafts, set
             <tbody className="divide-y divide-slate-900/[0.05]">
               {query.isPending && <TableSkeletonRows columns={6} />}
               {query.isError && <tr><td colSpan={6} className="px-4 py-10">
-                <ContentState title="Daftar dosen gagal dimuat" error
+                <ContentState title={settings.getReadErrorTitle?.(query.error, scope) ?? 'Daftar dosen gagal dimuat'} error
                   description={settings.errorMessage(query.error, 'Gagal memuat kuota.')}
-                  onAction={query.refetch} />
+                  onAction={query.refetch} busy={query.isFetching} />
               </td></tr>}
               {query.isSuccess && (query.data.items.length ? query.data.items.map((lecturer) =>
                 <QuotaRow key={lecturer.id} lecturer={lecturer} periodId={periodId} scope={scope} draft={drafts[lecturer.id]}

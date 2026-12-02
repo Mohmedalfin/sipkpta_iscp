@@ -18,7 +18,7 @@ import {
   canPublishReviewerDraft, fetchKaprodiKpApplications, publishReviewerDrafts,
 } from '../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
+import { readKaprodiWorkspaceContext, readKaprodiWorkspaceStage, withKaprodiWorkspacePeriod } from '../../services/academicStage.js';
 
 const scheduleSettings = {
   id: 'review-schedule',
@@ -34,13 +34,12 @@ const scheduleSettings = {
 };
 
 /**
- * Halaman Penugasan Reviewer KP/ISCP untuk Ketua Program Studi (Kaprodi)
- * Rute: /kaprodi/penugasan-reviewer?tahap=KP|ISCP
+ * Halaman Penugasan Reviewer KP, ISCP, dan TA.
  */
 export default function PenugasanReviewerPage({ stage: propStage }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
-  const stage = propStage || (searchParams.get('tahap') === 'ISCP' ? 'ISCP' : 'KP');
+  const stage = propStage ?? readKaprodiWorkspaceStage(searchParams.get('tahap'));
   const scheduleKey = ['kaprodi-review-schedules', stage];
   const schedule = useQuery({ queryKey: scheduleKey, queryFn: ({ signal }) => fetchReviewSchedules(stage, signal) });
   const toast = useToast();
@@ -100,6 +99,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   const loadData = queue.reload;
   const loading = queue.isPending || queue.isPlaceholderData;
   const error = queue.error ? kaprodiReviewerKpErrorMessage(queue.error) : '';
+  const featureReason = queue.data?.feature_enabled === false ? queue.data.feature_reason : '';
   const items = queue.data?.items ?? [];
   const selection = useAssignmentDraftSelection(filters, items, loadData, {
     isReady: canPublishReviewerDraft, fetchRows: fetchKaprodiKpApplications, publishRows: publishReviewerDrafts,
@@ -127,32 +127,17 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   };
 
   function changePeriod(periodId) {
-    const params = new URLSearchParams(searchParams);
-    params.delete('pengajuan_id');
-    if (periodId) params.set('periode', periodId);
-    else params.delete('periode');
     setPagination((previous) => ({ ...previous, page: 1 }));
-    setSearchParams(params, { replace: true });
+    setSearchParams(withKaprodiWorkspacePeriod(searchParams, periodId), { replace: true });
   }
 
   // Handler Filter Cepat dari Summary Cards
   const handleSelectQuickFilter = (cardId) => {
     setActiveQuickFilter(cardId);
     setPagination((prev) => ({ ...prev, page: 1 }));
-
-    if (cardId === 'BELUM_ADA') {
-      setStatusPenugasan('BELUM_ADA');
-      setStatusPengajuan('');
-    } else if (cardId === 'SUDAH_ADA') {
-      setStatusPenugasan('SUDAH_ADA');
-      setStatusPengajuan('');
-    } else if (cardId === 'ACC') {
-      setStatusPenugasan('');
-      setStatusPengajuan('ACC');
-    } else {
-      setStatusPenugasan('');
-      setStatusPengajuan('');
-    }
+    const assignmentFilter = cardId === 'BELUM_ADA' || cardId === 'SUDAH_ADA' ? cardId : '';
+    setStatusPenugasan(assignmentFilter);
+    setStatusPengajuan(cardId === 'ACC' ? cardId : '');
   };
 
   // Handler Reset Filter
@@ -182,21 +167,17 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   };
 
   // Hitung Index & Total untuk Navigasi Antrean Modal
-  const queueIndex =
-    selectedPengajuanId && items.length > 0
-      ? items.findIndex((i) => i.id === selectedPengajuanId) + 1
-      : 1;
+  const currentIndex = items.findIndex((item) => item.id === selectedPengajuanId);
+  const queueIndex = selectedPengajuanId && items.length > 0 ? currentIndex + 1 : 1;
   const queueTotal = items.length;
 
   const handlePrevStudent = () => {
-    const currentIndex = items.findIndex((i) => i.id === selectedPengajuanId);
     if (currentIndex > 0) {
       setSelectedPengajuanId(items[currentIndex - 1].id);
     }
   };
 
   const handleNextStudent = () => {
-    const currentIndex = items.findIndex((i) => i.id === selectedPengajuanId);
     if (currentIndex >= 0 && currentIndex < items.length - 1) {
       setSelectedPengajuanId(items[currentIndex + 1].id);
     }
@@ -213,9 +194,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
           Penugasan Reviewer {stage}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
-          {stage === 'ISCP'
-            ? 'Tetapkan dosen penelaah proposal Information Systems Capstone Project untuk memvalidasi kelayakan akademik mahasiswa Program Studi.'
-            : 'Tetapkan dosen penelaah proposal Kerja Praktik untuk memvalidasi kelayakan akademik mahasiswa Program Studi.'}
+          Tetapkan dosen penelaah proposal {stage} untuk memvalidasi kelayakan akademik mahasiswa Program Studi.
         </p>
       </div>
 
@@ -225,7 +204,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
       {/* Alert Error jika ada */}
       <ErrorBanner
         title="Gagal Memuat Data Penugasan Reviewer"
-        message={error}
+        message={error || featureReason}
         onRetry={loadData}
       />
 

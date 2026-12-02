@@ -1,3 +1,4 @@
+import { getTaSupervisorReadiness } from './taSupervisorReadiness.js';
 import {
   IconCheckCircle,
   IconClock,
@@ -39,6 +40,7 @@ export default function KelayakanChecklist({ detail, compact = false, stage = 'K
   if (!detail) return null;
 
   const isIscp = stage === 'ISCP';
+  const taReadiness = stage === 'TA' ? getTaSupervisorReadiness(detail) : null;
   const alasan = Array.isArray(detail.alasan)
     ? detail.alasan
     : Array.isArray(detail.reasons)
@@ -125,15 +127,15 @@ export default function KelayakanChecklist({ detail, compact = false, stage = 'K
     },
   ];
 
-  const gates = isIscp ? iscpGates : kpGates;
+  const gates = taReadiness?.gates ?? (isIscp ? iscpGates : kpGates);
   const totalPassed = gates.filter((g) => g.passed).length;
-  const isFullyEligible = totalPassed === gates.length;
+  const isFullyEligible = stage === 'TA' ? detail.is_ready === true : totalPassed === gates.length;
 
   return (
     <div className="rounded-[18px] border border-slate-900/[0.08] bg-white p-4 space-y-3.5 shadow-none">
       <div className="flex items-center justify-between border-b border-slate-900/[0.06] pb-2.5">
         <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
-          {isIscp ? 'Pemeriksaan Kesiapan ISCP' : 'Pemeriksaan 7 Gerbang Kelayakan'}
+          {stage === 'KP' ? 'Pemeriksaan 7 Gerbang Kelayakan' : `Pemeriksaan Kesiapan ${stage}`}
         </span>
         <span
           className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
@@ -181,6 +183,12 @@ export default function KelayakanChecklist({ detail, compact = false, stage = 'K
           </div>
         ))}
       </div>
+
+      {taReadiness?.notices.length > 0 && (
+        <ul className="space-y-1 border-t border-line pt-2 text-xs text-secondary">
+          {taReadiness.notices.map((notice) => <li key={notice}>{notice}</li>)}
+        </ul>
+      )}
 
       {/* Rincian Reviewer (jika ada) */}
       {!compact && reviewers.length > 0 && (

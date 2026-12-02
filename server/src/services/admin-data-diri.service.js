@@ -447,115 +447,138 @@ export async function decideAdminDataDiriDocument(
   });
 }
 
-export async function verifyAllAdminDataDiri(
-  prisma,
-  { mahasiswaId, expectedVersions, actorUserId },
-) {
+async function verificationScope(tx) {
+  await requiredDocumentTypes(tx);
+  return scopedProdiId(tx);
+}
+
+export function verifyAllAdminDataDiri(prisma, input) {
+  return prisma.$transaction((tx) => verifyStudentDocuments(tx, input));
+}
+
+export function verifySelectedAdminDataDiri(prisma, { items, actorUserId }) {
+  const ordered = [...items].sort((left, right) => left.mahasiswaId - right.mahasiswaId);
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261103, ${mahasiswaId}::int) IS NULL AS locked`;
-    await requiredDocumentTypes(tx);
-    const prodiId = await scopedProdiId(tx);
-    const student = await tx.mahasiswa.findFirst({
-      where: { id: mahasiswaId, program_studi_id: prodiId },
-      select: {
-        id: true,
-        verifikasi_data_diri: {
-          select: {
-            id: true,
-            status_verifikasi: true,
-            diverifikasi_at: true,
-            dokumen_data_diri: {
-              where: { is_terkini: true },
-              select: {
-                id: true,
-                versi: true,
-                is_terkini: true,
-                status_dokumen: true,
-                catatan_admin: true,
-                diperiksa_oleh_user_id: true,
-                diperiksa_at: true,
-                jenis_dokumen: { select: { kode_jenis: true } },
-              },
+    const prodiId = await verificationScope(tx);
+    const results = [];
+    for (const input of ordered) {
+      try {
+        const result = await verifyStudentDocuments(tx, { ...input, actorUserId }, prodiId);
+        results.push({ mahasiswa_id: input.mahasiswaId, ...result });
+      } catch (error) {
+        if (error instanceof AdminDataDiriError && [404, 409].includes(error.status)) {
+          error.details = [{ mahasiswa_id: input.mahasiswaId }];
+        }
+        throw error;
+      }
+    }
+    return { total: results.length, items: results };
+  }, { timeout: 15000 });
+}
+
+async function verifyStudentDocuments(tx, { mahasiswaId, expectedVersions, actorUserId }, scope) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261103, ${mahasiswaId}::int) IS NULL AS locked`;
+  const prodiId = scope ?? await verificationScope(tx);
+  const student = await tx.mahasiswa.findFirst({
+    where: { id: mahasiswaId, program_studi_id: prodiId },
+    select: {
+      id: true,
+      verifikasi_data_diri: {
+        select: {
+          id: true,
+          status_verifikasi: true,
+          diverifikasi_at: true,
+          dokumen_data_diri: {
+            where: { is_terkini: true },
+            select: {
+              id: true,
+              versi: true,
+              is_terkini: true,
+              status_dokumen: true,
+              catatan_admin: true,
+              diperiksa_oleh_user_id: true,
+              diperiksa_at: true,
+              jenis_dokumen: { select: { kode_jenis: true } },
             },
           },
         },
       },
-    });
-    if (!student) {
-      throw new AdminDataDiriError(404, 'MAHASISWA_NOT_FOUND', 'Mahasiswa tidak ditemukan.');
+    },
+  });
+  if (!student) {
+    throw new AdminDataDiriError(404, 'MAHASISWA_NOT_FOUND', 'Mahasiswa tidak ditemukan.');
+  }
+  const verification = student.verifikasi_data_diri;
+  const documents = currentDocuments(verification)
+    .filter((item) => REQUIRED_DOCUMENT_CODES.includes(item.jenis_dokumen.kode_jenis));
+  const byCode = new Map(documents.map((item) => [item.jenis_dokumen.kode_jenis, item]));
+  if (byCode.size !== REQUIRED_DOCUMENT_CODES.length) {
+    throw new AdminDataDiriError(409, 'DOCUMENTS_INCOMPLETE', 'Enam dokumen wajib belum lengkap.');
+  }
+  for (const code of REQUIRED_DOCUMENT_CODES) {
+    if (byCode.get(code).versi !== expectedVersions[code]) {
+      throw new AdminDataDiriError(409, 'STALE_DOCUMENT_VERSION', 'Versi dokumen telah berubah; muat ulang detail.');
     }
-    const verification = student.verifikasi_data_diri;
-    const documents = currentDocuments(verification)
-      .filter((item) => REQUIRED_DOCUMENT_CODES.includes(item.jenis_dokumen.kode_jenis));
-    const byCode = new Map(documents.map((item) => [item.jenis_dokumen.kode_jenis, item]));
-    if (byCode.size !== REQUIRED_DOCUMENT_CODES.length) {
-      throw new AdminDataDiriError(409, 'DOCUMENTS_INCOMPLETE', 'Enam dokumen wajib belum lengkap.');
-    }
-    for (const code of REQUIRED_DOCUMENT_CODES) {
-      if (byCode.get(code).versi !== expectedVersions[code]) {
-        throw new AdminDataDiriError(409, 'STALE_DOCUMENT_VERSION', 'Versi dokumen telah berubah; muat ulang detail.');
-      }
-    }
-    if (documents.some((item) => item.status_dokumen === 'PERLU_PERBAIKAN')) {
-      throw new AdminDataDiriError(409, 'DOCUMENT_REVISION_PENDING', 'Masih ada dokumen yang perlu diperbaiki.');
-    }
-    if (documents.some((item) => !DOCUMENT_STATUSES.has(item.status_dokumen))) {
-      throw new AdminDataDiriError(409, 'DOCUMENT_STATUS_INVALID', 'Status dokumen tidak dapat diproses.');
-    }
-    const pending = documents.filter((item) => item.status_dokumen === 'BELUM_DIPERIKSA');
-    if (pending.length === 0 && verification.status_verifikasi === 'TERVERIFIKASI') {
-      return { status_verifikasi: 'TERVERIFIKASI', jumlah_diperbarui: 0, idempotent: true };
-    }
-    const now = new Date();
-    for (const document of pending) {
-      const updated = await tx.dokumenDataDiri.updateMany({
-        where: {
-          id: document.id,
-          versi: document.versi,
-          is_terkini: true,
-          status_dokumen: 'BELUM_DIPERIKSA',
-        },
-        data: {
-          status_dokumen: 'TERVERIFIKASI',
-          catatan_admin: null,
-          diperiksa_oleh_user_id: actorUserId,
-          diperiksa_at: now,
-        },
-      });
-      if (updated.count !== 1) {
-        throw new AdminDataDiriError(409, 'DOCUMENT_CONFLICT', 'Dokumen berubah saat diperiksa; coba lagi.');
-      }
-    }
-    const aggregateStatus = await refreshAggregate(tx, verification, actorUserId, now);
-    if (aggregateStatus !== 'TERVERIFIKASI') {
-      throw new AdminDataDiriError(409, 'DOCUMENT_CONFLICT', 'Status dokumen berubah saat diperiksa; coba lagi.');
-    }
-    await tx.auditLog.create({
+  }
+  if (documents.some((item) => item.status_dokumen === 'PERLU_PERBAIKAN')) {
+    throw new AdminDataDiriError(409, 'DOCUMENT_REVISION_PENDING', 'Masih ada dokumen yang perlu diperbaiki.');
+  }
+  if (documents.some((item) => !DOCUMENT_STATUSES.has(item.status_dokumen))) {
+    throw new AdminDataDiriError(409, 'DOCUMENT_STATUS_INVALID', 'Status dokumen tidak dapat diproses.');
+  }
+  const pending = documents.filter((item) => item.status_dokumen === 'BELUM_DIPERIKSA');
+  if (pending.length === 0 && verification.status_verifikasi === 'TERVERIFIKASI') {
+    return { status_verifikasi: 'TERVERIFIKASI', jumlah_diperbarui: 0, idempotent: true };
+  }
+  const now = new Date();
+  for (const document of pending) {
+    const updated = await tx.dokumenDataDiri.updateMany({
+      where: {
+        id: document.id,
+        versi: document.versi,
+        is_terkini: true,
+        status_dokumen: 'BELUM_DIPERIKSA',
+      },
       data: {
-        aktor_user_id: actorUserId,
-        aksi: 'VERIFIKASI_SEMUA_DATA_DIRI',
-        entitas: 'VERIFIKASI_DATA_DIRI',
-        entitas_id: BigInt(verification.id),
-        data_sebelum: {
-          mahasiswa_id: mahasiswaId,
-          status_verifikasi: verification.status_verifikasi,
-          dokumen_diperbarui: pending.map((item) => ({
-            kode_jenis: item.jenis_dokumen.kode_jenis,
-            versi: item.versi,
-            status_dokumen: item.status_dokumen,
-          })),
-        },
-        data_sesudah: {
-          mahasiswa_id: mahasiswaId,
-          status_verifikasi: aggregateStatus,
-          versi: expectedVersions,
-        },
+        status_dokumen: 'TERVERIFIKASI',
+        catatan_admin: null,
+        diperiksa_oleh_user_id: actorUserId,
+        diperiksa_at: now,
       },
     });
-    return {
-      status_verifikasi: aggregateStatus,
-      jumlah_diperbarui: pending.length,
-      idempotent: false,
-    };
+    if (updated.count !== 1) {
+      throw new AdminDataDiriError(409, 'DOCUMENT_CONFLICT', 'Dokumen berubah saat diperiksa; coba lagi.');
+    }
+  }
+  const aggregateStatus = await refreshAggregate(tx, verification, actorUserId, now);
+  if (aggregateStatus !== 'TERVERIFIKASI') {
+    throw new AdminDataDiriError(409, 'DOCUMENT_CONFLICT', 'Status dokumen berubah saat diperiksa; coba lagi.');
+  }
+  await tx.auditLog.create({
+    data: {
+      aktor_user_id: actorUserId,
+      aksi: 'VERIFIKASI_SEMUA_DATA_DIRI',
+      entitas: 'VERIFIKASI_DATA_DIRI',
+      entitas_id: BigInt(verification.id),
+      data_sebelum: {
+        mahasiswa_id: mahasiswaId,
+        status_verifikasi: verification.status_verifikasi,
+        dokumen_diperbarui: pending.map((item) => ({
+          kode_jenis: item.jenis_dokumen.kode_jenis,
+          versi: item.versi,
+          status_dokumen: item.status_dokumen,
+        })),
+      },
+      data_sesudah: {
+        mahasiswa_id: mahasiswaId,
+        status_verifikasi: aggregateStatus,
+        versi: expectedVersions,
+      },
+    },
   });
+  return {
+    status_verifikasi: aggregateStatus,
+    jumlah_diperbarui: pending.length,
+    idempotent: false,
+  };
 }

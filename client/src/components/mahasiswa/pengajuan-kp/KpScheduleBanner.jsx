@@ -1,22 +1,10 @@
-import { Link } from 'react-router-dom';
+import ApplicationPrerequisiteNotice from '../pengajuan-bersama/ApplicationPrerequisiteNotice.jsx';
 import {
   IconArrowRight,
   IconBriefcase,
   IconCalendar,
   IconClock,
 } from '../../common/Icons.jsx';
-
-/**
- * Pemetaan kode dokumen identitas ke label ramah pengguna
- */
-const DOKUMEN_NAMES = {
-  KTP: 'KTP',
-  KTM: 'KTM',
-  KK: 'Kartu Keluarga',
-  IJAZAH: 'Ijazah / SKL',
-  AKTA: 'Akta Kelahiran',
-  FORM_DATA_DIRI: 'Formulir Data Diri',
-};
 
 /**
  * Format tanggal ringkas Indonesia: misal "1 Feb 2027" atau "31 Jan 2027, 23.59 WIB"
@@ -114,7 +102,7 @@ export default function KpScheduleBanner({
   const isOpen = Boolean(jadwal?.is_open);
   const remainingDays = isOpen ? calculateRemainingDays(jadwal?.tgl_selesai) : null;
   const isDataDiriLengkap = Boolean(dataDiri?.lengkap);
-  const missingCodes = Array.isArray(dataDiri?.dokumen_kurang) ? dataDiri.dokumen_kurang : [];
+  const showIncompleteNotice = !isSubmittedState && dataDiri?.lengkap === false;
 
   const periodeTitle =
     jadwal?.tahun_ajaran && jadwal?.semester
@@ -124,7 +112,7 @@ export default function KpScheduleBanner({
   return (
     <aside
       aria-label="Status Pendaftaran dan Periode Akademik KP"
-      className="w-full rounded-2xl border border-line bg-white p-5 sm:p-6 shadow-xs motion-safe:transition-shadow motion-safe:duration-200 hover:shadow-sm"
+      className="w-full rounded-xl border border-line bg-white p-5 sm:p-6 shadow-xs motion-safe:transition-shadow motion-safe:duration-200 hover:shadow-sm"
     >
       {/* ============================================================ */}
       {/* 1. Baris Atas: Identitas Periode & Status Pendaftaran        */}
@@ -140,13 +128,10 @@ export default function KpScheduleBanner({
                 KP · Kerja Praktik
               </span>
             </div>
-            <p className="text-xs text-secondary mt-0.5 font-normal">
-              Program Pengelolaan Kerja Praktik Mahasiswa
-            </p>
           </div>
         </div>
 
-        <div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {isOpen ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 shadow-2xs shrink-0">
               <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -158,6 +143,7 @@ export default function KpScheduleBanner({
               Pendaftaran Ditutup
             </span>
           )}
+          {showIncompleteNotice && <ApplicationPrerequisiteNotice missingDocuments />}
         </div>
       </div>
 
@@ -208,76 +194,53 @@ export default function KpScheduleBanner({
       {/* ============================================================ */}
       {/* 3. Baris Bawah: Status Prasyarat & Tombol Aksi Utama         */}
       {/* ============================================================ */}
-      <div className="mt-4 pt-4 border-t border-slate-900/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {isSubmittedState ? (
-          <>
-            <div className="flex items-start gap-2.5">
-              <span className="size-2.5 rounded-full bg-brand mt-1 shrink-0" />
-              <div>
-                <h3 className="text-sm font-bold text-ink">
-                  Pengajuan Telah Dikirimkan
-                </h3>
-                <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  Berkas pengajuan Kerja Praktik Anda telah terkirim dan sedang dalam proses verifikasi berkas oleh Admin Program Studi.
-                </p>
+      {(isSubmittedState || isDataDiriLengkap) && (
+        <div className="mt-3 pt-3 border-t border-slate-900/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {isSubmittedState ? (
+            <>
+              <div className="flex items-start gap-2.5">
+                <span className="size-2.5 rounded-full bg-brand mt-1 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-ink">
+                    Pengajuan Telah Dikirimkan
+                  </h3>
+                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
+                    Berkas pengajuan Kerja Praktik Anda telah terkirim dan sedang dalam proses verifikasi berkas oleh Admin Program Studi.
+                  </p>
+                </div>
               </div>
-            </div>
-            <a
-              href="#pelacakan-kp"
-              className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-            >
-              Lihat Status
-              <IconArrowRight className="size-3.5" />
-            </a>
-          </>
-        ) : isDataDiriLengkap ? (
-          <>
-            <div className="flex items-start gap-2.5">
-              <span className="size-2.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
-              <div>
-                <h3 className="text-sm font-bold text-ink">
-                  Prasyarat Terpenuhi — Siap Mendaftar
-                </h3>
-                <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  Berkas data diri Anda telah lengkap ({dataDiri?.jumlah_terunggah || 6}/6). Silakan lengkapi usulan instansi mitra, topik perancangan sistem, dan dokumen persyaratan KP sebelum batas waktu berakhir.
-                </p>
+              <a
+                href="#pelacakan-kp"
+                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
+              >
+                Lihat Status
+                <IconArrowRight className="size-3.5" />
+              </a>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start gap-2.5">
+                <span className="size-2.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-ink">
+                    Prasyarat Terpenuhi — Siap Mendaftar
+                  </h3>
+                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
+                    Berkas data diri Anda telah lengkap ({dataDiri?.jumlah_terunggah || 6}/6). Silakan lengkapi usulan instansi mitra, topik perancangan sistem, dan dokumen persyaratan KP sebelum batas waktu berakhir.
+                  </p>
+                </div>
               </div>
-            </div>
-            <a
-              href="#formulir-kp"
-              className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-            >
-              Daftar KP
-              <IconArrowRight className="size-3.5" />
-            </a>
-          </>
-        ) : (
-          <>
-            <div className="flex items-start gap-2.5">
-              <span className="size-2.5 rounded-full bg-amber-500 mt-1 shrink-0" />
-              <div>
-                <h3 className="text-sm font-bold text-amber-950">
-                  Berkas Data Diri Belum Lengkap ({dataDiri?.jumlah_terunggah || 0}/{dataDiri?.jumlah_wajib || 6})
-                </h3>
-                <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                  {missingCodes.length > 0 && (
-                    <span className="block mt-0.5 text-amber-900 font-medium">
-                      Belum terunggah: {missingCodes.map((c) => DOKUMEN_NAMES[c] || c).join(', ')}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-            <Link
-              to="/mahasiswa/dokumen"
-              className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-            >
-              Lengkapi Dokumen
-              <IconArrowRight className="size-3" />
-            </Link>
-          </>
-        )}
-      </div>
+              <a
+                href="#formulir-kp"
+                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
+              >
+                Daftar KP
+                <IconArrowRight className="size-3.5" />
+              </a>
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

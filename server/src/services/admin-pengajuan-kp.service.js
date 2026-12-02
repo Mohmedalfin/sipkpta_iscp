@@ -4,6 +4,7 @@ import { afterApplicationChange } from './realtime.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
 import { readPrivateDocument, REQUIRED_DOCUMENT_CODES } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
+import { approveAdminBatch } from './shared/admin-approval-batch.service.js';
 
 export class AdminPengajuanKpError extends Error {
   constructor(status, code, message) {
@@ -204,7 +205,12 @@ export function decideAdminKpApplication(prisma, input) {
 }
 
 export function approveAllAdminKp(prisma, input) {
-  return afterApplicationChange(prisma, 'pengajuan.administration.updated', () => approveAll(prisma, input), [input.id]);
+  return afterApplicationChange(prisma, 'pengajuan.administration.updated',
+    () => serializable(prisma, (tx) => approveAll(tx, input)), [input.id]);
+}
+
+export function approveSelectedAdminKp(prisma, { items, actorUserId }) {
+  return approveAdminBatch(prisma, items, (tx, item) => approveAll(tx, { ...item, actorUserId }));
 }
 
 async function examineCategory(prisma, { id, category, status, note, expectedSnapshot, actorUserId }) {
@@ -293,38 +299,36 @@ async function decideApplication(prisma, { id, status, note, expectedSnapshot, a
   });
 }
 
-async function approveAll(prisma, { id, expectedSnapshot, actorUserId }) {
-  return serializable(prisma, async (tx) => {
-    const item = await locked(tx, id, expectedSnapshot);
-    if (item.status_pemeriksaan_berkas === 'BELUM_OK' ||
-        item.status_pemeriksaan_akademik === 'BELUM_OK') {
-      throw new AdminPengajuanKpError(409, 'REVISION_PENDING', 'Kategori BELUM_OK harus diperbaiki dahulu.');
-    }
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261103, ${item.mahasiswa_id}::int) IS NULL AS locked`;
-    await requireApprovalReady(tx, await scopedApplication(tx, id));
-    const now = new Date();
-    const berkasChanged = item.status_pemeriksaan_berkas !== 'OK_LENGKAP';
-    const nilaiChanged = item.status_pemeriksaan_akademik !== 'OK_LENGKAP';
-    await tx.pengajuan.update({ where: { id }, data: {
-      ...(berkasChanged ? { status_pemeriksaan_berkas: 'OK_LENGKAP',
-        diperiksa_berkas_oleh_user_id: actorUserId, diperiksa_berkas_at: now } : {}),
-      ...(nilaiChanged ? { status_pemeriksaan_akademik: 'OK_LENGKAP',
-        akademik_diperiksa_oleh_user_id: actorUserId, akademik_diperiksa_at: now } : {}),
-      status_pengajuan: 'ACC', diputuskan_oleh_user_id: actorUserId, diputuskan_at: now,
-    } });
-    if (berkasChanged) await history(tx, item, 'BERKAS', item.status_pemeriksaan_berkas,
-      'OK_LENGKAP', actorUserId, null, now);
-    if (nilaiChanged) await history(tx, item, 'NILAI', item.status_pemeriksaan_akademik,
-      'OK_LENGKAP', actorUserId, null, now);
-    await history(tx, item, 'PENGAJUAN', 'DIAJUKAN', 'ACC', actorUserId, null, now);
-    await createNotifikasi(tx, { kategori: 'ADMINISTRASI_KP',
-      judul: 'Administrasi KP disetujui', pesan: 'Pemeriksaan administrasi pengajuan KP selesai.',
-      route: '/mahasiswa/pengajuan/kp', actorUserId,
-      recipientIds: [await studentRecipient(tx, id)],
-    });
-    return { id, status_pemeriksaan_berkas: 'OK_LENGKAP',
-      status_pemeriksaan_akademik: 'OK_LENGKAP', status_pengajuan: 'ACC', diputuskan_at: now };
+async function approveAll(tx, { id, expectedSnapshot, actorUserId }) {
+  const item = await locked(tx, id, expectedSnapshot);
+  if (item.status_pemeriksaan_berkas === 'BELUM_OK' ||
+      item.status_pemeriksaan_akademik === 'BELUM_OK') {
+    throw new AdminPengajuanKpError(409, 'REVISION_PENDING', 'Kategori BELUM_OK harus diperbaiki dahulu.');
+  }
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261103, ${item.mahasiswa_id}::int) IS NULL AS locked`;
+  await requireApprovalReady(tx, await scopedApplication(tx, id));
+  const now = new Date();
+  const berkasChanged = item.status_pemeriksaan_berkas !== 'OK_LENGKAP';
+  const nilaiChanged = item.status_pemeriksaan_akademik !== 'OK_LENGKAP';
+  await tx.pengajuan.update({ where: { id }, data: {
+    ...(berkasChanged ? { status_pemeriksaan_berkas: 'OK_LENGKAP',
+      diperiksa_berkas_oleh_user_id: actorUserId, diperiksa_berkas_at: now } : {}),
+    ...(nilaiChanged ? { status_pemeriksaan_akademik: 'OK_LENGKAP',
+      akademik_diperiksa_oleh_user_id: actorUserId, akademik_diperiksa_at: now } : {}),
+    status_pengajuan: 'ACC', diputuskan_oleh_user_id: actorUserId, diputuskan_at: now,
+  } });
+  if (berkasChanged) await history(tx, item, 'BERKAS', item.status_pemeriksaan_berkas,
+    'OK_LENGKAP', actorUserId, null, now);
+  if (nilaiChanged) await history(tx, item, 'NILAI', item.status_pemeriksaan_akademik,
+    'OK_LENGKAP', actorUserId, null, now);
+  await history(tx, item, 'PENGAJUAN', 'DIAJUKAN', 'ACC', actorUserId, null, now);
+  await createNotifikasi(tx, { kategori: 'ADMINISTRASI_KP',
+    judul: 'Administrasi KP disetujui', pesan: 'Pemeriksaan administrasi pengajuan KP selesai.',
+    route: '/mahasiswa/pengajuan/kp', actorUserId,
+    recipientIds: [await studentRecipient(tx, id)],
   });
+  return { id, status_pemeriksaan_berkas: 'OK_LENGKAP',
+    status_pemeriksaan_akademik: 'OK_LENGKAP', status_pengajuan: 'ACC', diputuskan_at: now };
 }
 
 export { scope as resolveAdminApplicationProdi, history as recordAdminApplicationStatus };

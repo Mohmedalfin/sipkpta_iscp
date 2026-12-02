@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
-  approveAllAdminKpController, decideAdminKpApplicationController, downloadAdminKpDocumentController,
+  approveAllAdminKpController, approveSelectedAdminKpController, decideAdminKpApplicationController, downloadAdminKpDocumentController,
   examineAdminKpCategoryController, getAdminKpApplicationController, listAdminKpApplicationsController,
 } from '../controllers/admin-pengajuan-kp.controller.js';
 
@@ -16,5 +16,6 @@ export function createAdminPengajuanKpRoutes({ prisma }) {
   router.patch('/:id/pemeriksaan-nilai', examineAdminKpCategoryController(prisma, 'NILAI'));
   router.post('/:id/keputusan', decideAdminKpApplicationController(prisma));
   router.post('/:id/acc-lengkap', approveAllAdminKpController(prisma));
+  router.post('/acc-terpilih', approveSelectedAdminKpController(prisma));
   return router;
 }

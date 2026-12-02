@@ -1,4 +1,6 @@
 import useKpQueue from '../../hooks/useKpQueue.js';
+import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
+import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
 import { useEffect, useRef, useState } from 'react';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import {
@@ -9,6 +11,7 @@ import {
 } from '../../components/admin-prodi/verifikasi-pengajuan-kp/index.js';
 import {
   adminPengajuanKpErrorMessage,
+  approveSelectedAdminKp,
 } from '../../services/adminPengajuanKp.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
@@ -63,6 +66,9 @@ export default function VerifikasiPengajuanKpPage() {
    */
   const queue = useKpQueue('admin', { page: pagination.page, limit: pagination.limit, search: activeSearch, status_pengajuan: statusPengajuan, status_berkas: statusBerkas, status_nilai: statusNilai });
   const loadData = queue.reload;
+  const approval = useAdminBulkApproval({ stage: 'KP', items,
+    scopeKey: JSON.stringify([pagination.page, activeSearch, statusPengajuan, statusBerkas, statusNilai]),
+    reload: loadData, approveSelected: approveSelectedAdminKp, errorMessage: adminPengajuanKpErrorMessage });
   useEffect(() => {
     if (queue.error) toast.error(adminPengajuanKpErrorMessage(queue.error));
   }, [queue.error, toast]);
@@ -232,6 +238,7 @@ export default function VerifikasiPengajuanKpPage() {
       {/* ============================================================ */}
       {/* 4. Tabel Daftar Antrean Pengajuan KP                         */}
       {/* ============================================================ */}
+      <ApplicationBulkApproval stage="KP" approval={approval} disabled={loading || Boolean(error)} />
       <KpAdminTable
         items={items}
         pagination={pagination}
@@ -242,6 +249,7 @@ export default function VerifikasiPengajuanKpPage() {
         onRetry={loadData}
         hasActiveFilter={Boolean(activeSearch.trim() || statusPengajuan || statusBerkas || statusNilai)}
         onResetFilter={handleResetFilters}
+        selection={approval}
       />
 
       {/* ============================================================ */}
@@ -256,6 +264,7 @@ export default function VerifikasiPengajuanKpPage() {
         onNextStudent={handleNextQueueItem}
         onClose={handleCloseWorkspace}
         onStatusUpdated={handleStatusUpdated}
+        onDetailLoaded={approval.rememberDetail}
       />
     </div>
   );

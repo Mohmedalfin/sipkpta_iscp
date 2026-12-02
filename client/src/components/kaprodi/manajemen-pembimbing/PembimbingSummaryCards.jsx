@@ -1,3 +1,4 @@
+import { isContinuationStage, supervisorSourceStage } from '../../../services/academicStage.js';
 import {
   IconBriefcase,
   IconCheckCircle,
@@ -29,9 +30,9 @@ export default function PembimbingSummaryCards({
   loading = false,
   stage = 'KP',
 }) {
-  const isIscp = stage === 'ISCP';
+  const hasInheritance = isContinuationStage(stage);
 
-  const cards = isIscp
+  const cards = hasInheritance
     ? [
         {
           id: 'BELUM_SIAP',
@@ -44,7 +45,7 @@ export default function PembimbingSummaryCards({
         {
           id: 'SIAP_DIWARISKAN',
           title: 'Siap Diwariskan',
-          desc: 'Dapat diwariskan otomatis dari KP',
+          desc: `Dapat diwariskan otomatis dari ${supervisorSourceStage(stage)}`,
           count: counts.siapDiwariskan || 0,
           icon: IconCheckCircle,
           iconColor: 'text-indigo-600',

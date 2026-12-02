@@ -24,10 +24,12 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
   }, [filterKey]);
 
   function toggleRows(rows) {
+    if (!rows.length) return;
     const ids = new Set(rows.map((row) => row.id));
     setSelected((previous) => {
+      const selectedIds = new Set(previous.map((row) => row.id));
       const other = previous.filter((row) => !ids.has(row.id));
-      return rows.every((row) => previous.some((entry) => entry.id === row.id)) ? other : [...other, ...rows];
+      return rows.every((row) => selectedIds.has(row.id)) ? other : [...other, ...rows];
     });
   }
 
@@ -50,7 +52,7 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
       );
       if (controller.signal.aborted) return;
       if (result.pagination.total > MAX_PUBLISH) {
-        toast.warning('Lebih dari 100 draf siap. Persempit filter atau pilih maksimal 100 pengajuan.');
+        toast.warning(`Lebih dari ${MAX_PUBLISH} draf siap. Persempit filter atau pilih maksimal ${MAX_PUBLISH} pengajuan.`);
         return;
       }
       const ready = result.items.filter(isReady);
@@ -65,7 +67,7 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
 
   function confirm() {
     if (selected.length > MAX_PUBLISH) {
-      toast.warning('Pilih maksimal 100 pengajuan dalam satu penetapan.');
+      toast.warning(`Pilih maksimal ${MAX_PUBLISH} pengajuan dalam satu penetapan.`);
       return;
     }
     setReason('');

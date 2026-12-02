@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import AcademicWorkspace from './components/kaprodi/AcademicWorkspace.jsx';
 import { IscpStage } from './context/AcademicStageContext.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import StudentPageSkeleton from './components/mahasiswa/StudentPageSkeleton.jsx';
@@ -27,7 +28,9 @@ const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbin
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
 const FinalisasiPembimbingKpPage = ManajemenPembimbingPage;
 const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage.jsx'));
+const PengajuanTaPage = lazy(() => import('./pages/mahasiswa/PengajuanTaPage.jsx'));
 const VerifikasiPengajuanIscpPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanIscpPage.jsx'));
+const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanTaPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
 const PenyelesaianIscpPage = lazy(() => import('./pages/pembimbing/PenyelesaianIscpPage.jsx'));
@@ -74,50 +77,6 @@ function LegacyKpRedirect({ to }) {
   return <Navigate to={`${to}?${next.toString()}`} replace />;
 }
 
-function AcademicWorkspace({ kp: KpPage, iscp: IscpPage }) {
-  const [query] = useSearchParams();
-  const stage = query.get('tahap') === 'ISCP' ? 'ISCP' : 'KP';
-  const stages = [
-    { key: 'KP', label: 'KP' },
-    { key: 'ISCP', label: 'ISCP' },
-  ];
-  const links = stages.map(({ key, label }) => {
-    const next = new URLSearchParams();
-    next.set('tahap', key);
-    if (key === stage && query.get('pengajuan_id')) next.set('pengajuan_id', query.get('pengajuan_id'));
-    if (query.get('periode')) next.set('periode', query.get('periode'));
-    const isActive = key === stage;
-    return (
-      <Link
-        key={key}
-        to={'?' + next.toString()}
-        preventScrollReset
-        aria-current={isActive ? 'page' : undefined}
-        className={
-          'inline-flex items-center justify-center w-20 sm:w-24 rounded-xl py-1.5 text-xs sm:text-sm font-semibold transition-colors duration-150 border ' +
-          (isActive
-            ? 'border-brand bg-brand text-white shadow-xs'
-            : 'border-line/80 bg-white text-secondary hover:bg-slate-50 hover:text-ink')
-        }
-      >
-        <span>{label}</span>
-      </Link>
-    );
-  });
-  const Component = (stage === 'ISCP' && IscpPage) ? IscpPage : KpPage;
-  return (
-    <div className="space-y-4">
-      <nav aria-label="Tahap akademik" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-secondary">Pilih Tahap:</span>
-        <div className="inline-flex rounded-xl bg-slate-100/80 p-1 border border-line/60 gap-1">
-          {links}
-        </div>
-      </nav>
-      <LoadedPage><Component key={stage} stage={stage} /></LoadedPage>
-    </div>
-  );
-}
-
 function LoadedPage({ children, iscp = false, fallback }) {
   return <Suspense fallback={fallback ?? <div role="status" className="p-8 text-sm text-secondary">Memuat halaman</div>}>
     {iscp ? <IscpStage>{children}</IscpStage> : children}
@@ -138,7 +97,7 @@ export default function App() {
         {/* Halaman Menu Akademik */}
         <Route path="pengajuan/kp" element={<PengajuanKpPage />} />
         <Route path="pengajuan/iscp" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan ISCP" />}><PengajuanIscpPage /></LoadedPage>} />
-        <Route path="pengajuan/ta" element={<PlaceholderPage />} />
+        <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
         <Route path="perpanjangan" element={<PlaceholderPage />} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
         <Route path="status-pengajuan" element={<PlaceholderPage />} />
@@ -167,6 +126,7 @@ export default function App() {
         <Route path="verifikasi-data-diri" element={<VerifikasiDataDiriPage />} />
         <Route path="verifikasi-pengajuan-kp" element={<VerifikasiPengajuanKpPage />} />
         <Route path="verifikasi-pengajuan-iscp" element={<LoadedPage><VerifikasiPengajuanIscpPage /></LoadedPage>} />
+        <Route path="verifikasi-pengajuan-ta" element={<LoadedPage><VerifikasiPengajuanTaPage /></LoadedPage>} />
         <Route path="pengajuan-kp" element={<Navigate to="/admin-prodi/verifikasi-pengajuan-kp" replace />} />
         <Route path="pengaturan-akademik" element={<AcademicSettingsPage />} />
 
@@ -178,11 +138,11 @@ export default function App() {
       <Route path="/kaprodi" element={<ProtectedRoute role="KAPRODI"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/kaprodi/dashboard" replace />} />
         <Route path="dashboard" element={<PlaceholderPage />} />
-        <Route path="penugasan-reviewer" element={<AcademicWorkspace kp={PenugasanReviewerPage} iscp={PenugasanReviewerPage} />} />
+        <Route path="penugasan-reviewer" element={<AcademicWorkspace component={PenugasanReviewerPage} />} />
         <Route path="penugasan-reviewer/kuota" element={<KuotaReviewerPage />}>
           <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />
         </Route>
-        <Route path="manajemen-pembimbing" element={<AcademicWorkspace kp={ManajemenPembimbingPage} iscp={ManajemenPembimbingPage} />} />
+        <Route path="manajemen-pembimbing" element={<AcademicWorkspace component={ManajemenPembimbingPage} />} />
         <Route path="manajemen-pembimbing/kuota" element={<KuotaBimbinganPage />}>
           <Route path=":dosenId" element={<DetailBimbinganDosenPage />} />
         </Route>

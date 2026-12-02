@@ -3,6 +3,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
   decideAdminIscpApplicationController,
+  approveSelectedAdminIscpController,
   getAdminIscpApplicationController,
   downloadAdminIscpDocumentController,
   examineAdminIscpCategoryController,
@@ -23,5 +24,6 @@ export function createAdminPengajuanIscpRoutes({
   router.patch('/:id/pemeriksaan-berkas', examineAdminIscpCategoryController('BERKAS'));
   router.patch('/:id/pemeriksaan-nilai', examineAdminIscpCategoryController('NILAI'));
   router.post('/:id/keputusan', decideAdminIscpApplicationController);
+  router.post('/acc-terpilih', approveSelectedAdminIscpController);
   return router;
 }

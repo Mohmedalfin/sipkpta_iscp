@@ -22,6 +22,8 @@ import {
 
 const IscpSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/IscpSettingsPanel.jsx'));
 
+const TaSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/TaSettingsPanel.jsx'));
+
 const panels = {
   periode: PeriodPanel,
   jadwal: SchedulePanel,
@@ -30,6 +32,7 @@ const panels = {
   dokumen: DocumentTypesPanel,
   persyaratan: RequirementsPanel,
   iscp: IscpSettingsPanel,
+  ta: TaSettingsPanel,
 };
 
 const tabs = [
@@ -81,6 +84,13 @@ const tabs = [
     shortLabel: 'Syarat ISCP',
     icon: IconCube,
     description: 'Ketentuan berkas Capstone Project',
+  },
+  {
+    key: 'ta',
+    label: 'Pengaturan TA',
+    shortLabel: 'TA',
+    icon: IconAcademicCap,
+    description: 'Persyaratan dan penyelesaian Tugas Akhir',
   },
 ];
 

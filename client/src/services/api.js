@@ -12,7 +12,8 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise;
+let pendingRefresh;
+let lastRefresh;
 
 api.interceptors.response.use(
   (response) => response,
@@ -20,23 +21,47 @@ api.interceptors.response.use(
     const request = error.config;
     const session = getSession();
     const isAuthRequest = /\/api\/auth\/(?:login|refresh)$/.test(request?.url || '');
-    if (error.response?.status !== 401 || request?._retried || isAuthRequest || !session) {
+    if (error.response?.status !== 401 || !request || request._retried || isAuthRequest || !session) {
       return Promise.reject(error);
     }
 
+    const sentToken = request.headers?.Authorization;
+    const currentToken = `Bearer ${session.accessToken}`;
+    const wasRefreshed = lastRefresh?.from === sentToken && lastRefresh?.to === currentToken;
+    if (sentToken !== currentToken && !wasRefreshed) return Promise.reject(error);
+
     request._retried = true;
+    if (wasRefreshed && sentToken !== currentToken) {
+      request.headers.Authorization = currentToken;
+      return api(request);
+    }
+
+    if (pendingRefresh && pendingRefresh.token !== currentToken) return Promise.reject(error);
+
     try {
-      refreshPromise ??= axios.post(
-        `${api.defaults.baseURL}/api/auth/refresh`,
-        { refreshToken: session.refreshToken },
-        { timeout: api.defaults.timeout },
-      ).then(({ data }) => saveSession(data.data)).finally(() => { refreshPromise = null; });
-      const refreshed = await refreshPromise;
+      pendingRefresh ??= {
+        token: currentToken,
+        promise: axios.post(
+          `${api.defaults.baseURL}/api/auth/refresh`,
+          { refreshToken: session.refreshToken },
+          { timeout: api.defaults.timeout },
+        ).then(({ data }) => {
+          if (getSession()?.accessToken !== session.accessToken) return null;
+          const refreshed = saveSession(data.data);
+          lastRefresh = { from: currentToken, to: `Bearer ${refreshed.accessToken}` };
+          return refreshed;
+        }).finally(() => { pendingRefresh = null; }),
+      };
+      const refreshed = await pendingRefresh.promise;
+      if (!refreshed || getSession()?.accessToken !== refreshed.accessToken) return Promise.reject(error);
       request.headers.Authorization = `Bearer ${refreshed.accessToken}`;
       return api(request);
     } catch (refreshError) {
-      clearSession();
-      window.dispatchEvent(new Event('sipkita:session-expired'));
+      if (refreshError.response?.status === 401 &&
+          getSession()?.accessToken === session.accessToken) {
+        clearSession();
+        window.dispatchEvent(new Event('sipkita:session-expired'));
+      }
       return Promise.reject(refreshError);
     }
   },

@@ -15,6 +15,8 @@ import {
   IconSpinner,
 } from '../../components/common/Icons.jsx';
 import {
+  KpAdministrativeRevision,
+  KpApplicationHistory,
   KpApplicationTracker,
   KpChecklistSidebar,
   KpDocumentUploader,
@@ -23,8 +25,6 @@ import {
   KpPrerequisiteCheck,
   KpScheduleBanner,
 } from '../../components/mahasiswa/pengajuan-kp/index.js';
-import KpAdministrativeRevision from '../../components/mahasiswa/pengajuan-kp/KpAdministrativeRevision.jsx';
-import KpApplicationHistory from '../../components/mahasiswa/pengajuan-kp/KpApplicationHistory.jsx';
 import { buildKpFormPayload, canRefreshKpTracking, selectKpApplication, validateKpDraftNumbers } from '../../utils/kpForm.js';
 import {
   KP_STATUS_PENGAJUAN,

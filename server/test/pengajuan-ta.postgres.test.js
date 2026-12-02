@@ -735,7 +735,7 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       expect(await decide(online.id, 'TERVALIDASI', 1), 409);
       expect(await req(ROOT + '/' + lanjut.id + '/riwayat', owner), 200);
     });
-    async function preparedTarget(label, path = 'LANJUT') {
+    async function preparedTarget(label, path = 'LANJUT', { inspected = true } = {}) {
       const period = await makePeriod(label, 'GANJIL');
       expect(await req(RULES, admin, 'POST', rule(period, path)), 201);
       const application = expect(await req(ROOT, owner, 'POST', path === 'LANJUT' ? {
@@ -752,7 +752,7 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
         setuju_pernyataan: true
       }), 200);
       await assignReviewers(application);
-      await inspect(application);
+      if (inspected) await inspect(application);
       await db.kuotaBimbingan.deleteMany({
         where: {
           periode_akademik_id: period,
@@ -761,6 +761,34 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       });
       return application;
     }
+    await t.test('ACC administratif terpilih TA menyimpan pemeriksaan dan mengevaluasi warisan secara atomik', async () => {
+      const a = await preparedTarget('2', 'LANJUT', { inspected: false });
+      const b = await preparedTarget('3', 'LANJUT', { inspected: false });
+      expect(await review(a), 200);
+      expect(await review(a, secondReviewer), 200);
+      const items = await Promise.all([a, b].map(async ({ id }) => ({ id, expected_snapshot: (await adminDetail(id)).snapshot })));
+      const batch = (rows, actor = admin) => req(ADMIN + '/acc-terpilih', actor, 'POST', { konfirmasi: true, items: rows });
+      expect(await batch(items, null), 401);
+      expect(await batch(items, owner), 403);
+      expect(await batch([]), 400);
+      const failed = await batch([items[0], { ...items[1], expected_snapshot: '0'.repeat(64) }]);
+      expect(failed, 409, 'STALE_SNAPSHOT');
+      assert.equal(failed.body.error.details[0].pengajuan_id, b.id);
+      assert.equal((await adminDetail(a.id)).snapshot, items[0].expected_snapshot);
+      assert.equal((await mentors(a.id)).length, 0);
+      assert.equal(expect(await batch(items), 200).total, 2);
+      for (const { id } of items) {
+        const detail = await adminDetail(id);
+        assert.equal(detail.status_pengajuan, 'ACC');
+        assert.equal(detail.status_pemeriksaan_berkas, 'OK_LENGKAP');
+        assert.equal(detail.status_pemeriksaan_akademik, 'OK_LENGKAP');
+        assert.ok(detail.dokumen_pengajuan.every(({ status_pemeriksaan }) => status_pemeriksaan === 'OK_LENGKAP'));
+      }
+      assert.equal((await mentors(a.id)).length, 1);
+      assert.equal((await mentors(b.id)).length, 0);
+      assert.equal((await batch(items)).status, 409);
+      assert.equal((await mentors(a.id)).length, 1);
+    });
     await t.test('H08-H09: TA CHECK, illegal scope, reviewer zero quota and rollback publication', async () => {
       const baseline = await db.kuotaReviewer.count();
       await assert.rejects(db.kuotaReviewer.create({

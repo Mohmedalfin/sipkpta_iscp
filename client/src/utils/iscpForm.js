@@ -95,3 +95,28 @@ export function canRefreshIscpTracking(application) {
       application.status_pemeriksaan_akademik !== 'BELUM_OK'
   );
 }
+
+export function selectApplicationPath(eligibility, period, useServerPaths = false) {
+  const canContinue = Boolean(eligibility?.prefill_lanjut);
+  if (!useServerPaths) return canContinue ? 'LANJUT' : 'BARU';
+  return canContinue && period?.can_create_jalur?.LANJUT ? 'LANJUT' : 'BARU';
+}
+
+export function hasCurrentProposalRejection(application, history) {
+  const proposal = application?.finalisasi?.proposal_terkini;
+  if (!proposal?.id || !proposal.versi_topik_id || application.status_pengajuan !== 'DIAJUKAN') return false;
+
+  return Boolean(history?.penugasan_dosen?.some((assignment) =>
+    assignment.jenis_penugasan === 'REVIEWER' && assignment.status_penugasan === 'AKTIF' &&
+    assignment.review_proposal?.riwayat_review?.some((review) =>
+      review.hasil_review === 'TIDAK_LAYAK' && review.dokumen_pengajuan_id === proposal.id &&
+      review.versi_topik_id === proposal.versi_topik_id,
+    ),
+  ));
+}
+
+export function canEditApplicationDraft({ application, period, hasPrerequisite, path }) {
+  if (!hasPrerequisite || !(period?.is_open ?? period?.can_create)) return false;
+  if (application) return application.status_pengajuan === 'DRAFT';
+  return period.can_create_jalur?.[path] === true;
+}

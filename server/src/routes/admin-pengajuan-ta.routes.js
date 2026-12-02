@@ -3,6 +3,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
   decideAdminTaApplicationController,
+  approveSelectedAdminTaController,
   getAdminTaApplicationController,
   downloadAdminTaDocumentController,
   examineAdminTaCategoryController,
@@ -23,5 +24,6 @@ export function createAdminPengajuanTaRoutes({
   router.patch('/:id/pemeriksaan-berkas', examineAdminTaCategoryController('BERKAS'));
   router.patch('/:id/pemeriksaan-nilai', examineAdminTaCategoryController('NILAI'));
   router.post('/:id/keputusan', decideAdminTaApplicationController);
+  router.post('/acc-terpilih', approveSelectedAdminTaController);
   return router;
 }

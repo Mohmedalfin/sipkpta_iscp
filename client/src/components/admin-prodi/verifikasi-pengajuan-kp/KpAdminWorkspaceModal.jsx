@@ -77,6 +77,7 @@ export default function KpAdminWorkspaceModal({
   pengajuanId,
   onClose,
   onStatusUpdated,
+  onDetailLoaded,
   queueIndex = 0,
   queueTotal = 0,
   onPrevStudent,
@@ -151,6 +152,7 @@ export default function KpAdminWorkspaceModal({
         return;
       }
       setDetail(data);
+      onDetailLoaded?.(data);
 
       // Otomatis pilih berkas pertama (biasanya proposal) jika belum ada yang dipilih
       const firstDoc = data.dokumen_pengajuan?.[0];

@@ -133,21 +133,17 @@ test('StudentPageLoadError renders alert container with retry handler and title'
   assert.match(markup, /Coba Lagi/);
 });
 
-test('IscpDocumentUploader disables upload button and renders prompt when pengajuanId is not saved', () => {
+test('ApplicationDocumentUploader disables upload button and renders prompt when pengajuanId is not saved', () => {
   const useToast = () => ({ info: () => {}, error: () => {}, success: () => {} });
-  const downloadIscpDocument = async () => new Blob();
-  const pengajuanIscpErrorMessage = (e, d) => d;
   const PdfPreview = () => createElement('div');
 
   const dummyIcon = (props) => createElement('svg', props);
 
-  const IscpDocumentUploader = evaluateComponent(
-    'client/src/components/mahasiswa/pengajuan-iscp/IscpDocumentUploader.jsx',
-    'IscpDocumentUploader',
+  const ApplicationDocumentUploader = evaluateComponent(
+    'client/src/components/mahasiswa/pengajuan-bersama/ApplicationDocumentUploader.jsx',
+    'ApplicationDocumentUploader',
     {
       useToast,
-      downloadIscpDocument,
-      pengajuanIscpErrorMessage,
       lazy: (fn) => () => createElement('div'),
       Suspense: ({ children }) => children,
       useEffect: React.useEffect,
@@ -174,7 +170,7 @@ test('IscpDocumentUploader disables upload button and renders prompt when pengaj
 
   // Skenario 1: Draft belum tersimpan (pengajuanId = null)
   const markupNoDraft = renderToStaticMarkup(
-    createElement(IscpDocumentUploader, {
+    createElement(ApplicationDocumentUploader, {
       pengajuanId: null,
       requirements: mockReqs,
       dokumenList: [],
@@ -187,11 +183,11 @@ test('IscpDocumentUploader disables upload button and renders prompt when pengaj
   assert.match(markupNoDraft, /Wajib/);
   assert.match(markupNoDraft, /Belum Diunggah/);
   assert.match(markupNoDraft, /disabled=""/);
-  assert.match(markupNoDraft, /Unggah Berkas PDF/);
+  assert.match(markupNoDraft, /<button[^>]*disabled=""[^>]*>[\s\S]*?Unggah<\/button>/);
 
   // Skenario 2: Draft sudah tersimpan (pengajuanId = 123)
   const markupWithDraft = renderToStaticMarkup(
-    createElement(IscpDocumentUploader, {
+    createElement(ApplicationDocumentUploader, {
       pengajuanId: 123,
       requirements: mockReqs,
       dokumenList: [],
@@ -205,7 +201,7 @@ test('IscpDocumentUploader disables upload button and renders prompt when pengaj
 
   // Skenario 3: Dokumen sudah terunggah
   const markupUploaded = renderToStaticMarkup(
-    createElement(IscpDocumentUploader, {
+    createElement(ApplicationDocumentUploader, {
       pengajuanId: 123,
       requirements: mockReqs,
       dokumenList: [

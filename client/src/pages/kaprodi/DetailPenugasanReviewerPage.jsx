@@ -1,4 +1,5 @@
 import LecturerAssignmentDetail from '../../components/kaprodi/LecturerAssignmentDetail.jsx';
+import { KAPRODI_QUOTA_SCOPES } from '../../services/academicStage.js';
 import { fetchReviewerQuotaAssignments, kaprodiReviewerKpErrorMessage } from '../../services/kaprodiReviewerKp.js';
 
 const settings = {
@@ -12,7 +13,7 @@ const settings = {
   errorTitle: 'Penugasan Reviewer gagal dimuat',
   emptyTitle: 'Belum ada proposal yang ditugaskan',
   invalidTitle: 'Konteks penugasan Reviewer tidak valid',
-  scopes: ['KP', 'ISCP', 'GABUNGAN'],
+  scopes: KAPRODI_QUOTA_SCOPES,
   queryFamily: 'kaprodi-reviewer-quota-assignments',
   fetchAssignments: fetchReviewerQuotaAssignments,
   errorMessage: kaprodiReviewerKpErrorMessage,

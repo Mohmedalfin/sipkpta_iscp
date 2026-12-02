@@ -1,6 +1,8 @@
+import { getAssignmentInitials } from '../assignmentDisplay.js';
 import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
 import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
 import {
+  IconAcademicCap,
   IconBriefcase,
   IconCube,
   IconDocumentSearch,
@@ -78,16 +80,6 @@ function ReviewerStatusBadge({ status, count, approved }) {
 const columnCount = 7;
 
 /**
- * Ekstraksi inisial nama
- */
-function getInitials(name) {
-  if (!name) return 'M';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-/**
  * Tabel Antrean Penugasan Reviewer Kaprodi (Cross-Stage)
  *
  * @param {object} props
@@ -118,7 +110,7 @@ export default function ReviewerTable({
   onRetry,
   stage = 'KP',
 }) {
-  const isIscp = stage === 'ISCP';
+  const StageIcon = stage === 'TA' ? IconAcademicCap : stage === 'ISCP' ? IconCube : IconBriefcase;
   const selectableItems = items.filter(canPublishReviewerDraft);
   const allCurrentPageSelected =
     selectableItems.length > 0 && selectableItems.every((item) => selectedIds.includes(item.id));
@@ -180,10 +172,10 @@ export default function ReviewerTable({
                 colSpan={columnCount}
                 hasActiveFilter={hasActiveFilter}
                 onResetFilter={onResetFilter}
-                icon={isIscp ? <IconCube className="size-6 text-muted" /> : <IconBriefcase className="size-6 text-muted" />}
-                title={isIscp ? "Belum ada antrean pengajuan ISCP" : "Belum ada antrean pengajuan KP"}
+                icon={<StageIcon className="size-6 text-muted" />}
+                title={`Belum ada antrean pengajuan ${stage}`}
                 filteredTitle="Tidak ada pengajuan yang cocok"
-                description={isIscp ? "Belum ada mahasiswa yang mengirim pengajuan ISCP pada periode ini." : "Belum ada mahasiswa yang mengirim pengajuan Kerja Praktik pada periode ini."}
+                description={`Belum ada mahasiswa yang mengirim pengajuan ${stage} pada periode ini.`}
                 filteredDescription="Coba sesuaikan kata kunci pencarian atau ubah filter status yang diterapkan."
               />
             ) : (
@@ -223,7 +215,7 @@ export default function ReviewerTable({
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <div className="size-8 rounded-full bg-slate-100 border border-slate-900/[0.08] flex items-center justify-center text-xs font-bold text-slate-700 shrink-0">
-                          {getInitials(nama)}
+                          {getAssignmentInitials(nama)}
                         </div>
                         <div className="min-w-0">
                           <p className="font-bold text-ink leading-tight truncate">

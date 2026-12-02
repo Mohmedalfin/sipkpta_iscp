@@ -1,4 +1,4 @@
-import api from './api.js';
+import { createStudentApplicationApi } from './studentApplicationApi.js';
 import { apiErrorMessage } from './apiError.js';
 
 export const ISCP_PATHS = Object.freeze({
@@ -12,8 +12,6 @@ export const ISCP_STATUS_PENGAJUAN = Object.freeze({
   ACC: 'ACC',
   TIDAK_ACC: 'TIDAK_ACC',
 });
-
-const BASE_PATH = '/api/mahasiswa/pengajuan-iscp';
 
 /**
  * Pemetaan pesan kesalahan backend ke bahasa Indonesia yang ramah pengguna
@@ -76,118 +74,21 @@ export function pengajuanIscpErrorMessage(error, defaultMessage = 'Terjadi kesal
   return apiErrorMessage(error, { fallback: defaultMessage });
 }
 
-/**
- * Mengambil data kelayakan pengajuan ISCP mahasiswa (prasyarat KP, tema, periode, prefill)
- */
-export async function getIscpEligibility({ signal } = {}) {
-  const response = await api.get('/api/mahasiswa/kelayakan-iscp', { signal });
-  return response.data?.data || null;
-}
+export const iscpApplicationApi = createStudentApplicationApi({
+  basePath: '/api/mahasiswa/pengajuan-iscp',
+  eligibilityPath: '/api/mahasiswa/kelayakan-iscp',
+});
 
-/**
- * Mengambil daftar pengajuan ISCP milik mahasiswa saat ini
- */
-export async function listAllOwnIscpApplications(params = {}, { signal } = {}) {
-  const response = await api.get(BASE_PATH, { params, signal });
-  return response.data?.data?.items || [];
-}
-
-/**
- * Mengambil detail lengkap satu pengajuan ISCP
- */
-export async function getIscpApplicationDetail(id, { signal } = {}) {
-  const response = await api.get(`${BASE_PATH}/${id}`, { signal });
-  return response.data?.data || null;
-}
-
-/**
- * Membuat draf pengajuan ISCP baru
- */
-export async function createIscpDraft(payload) {
-  const response = await api.post(BASE_PATH, payload);
-  return response.data?.data;
-}
-
-/**
- * Memperbarui isian draf pengajuan ISCP
- */
-export async function updateIscpDraft(id, payload) {
-  const response = await api.patch(`${BASE_PATH}/${id}`, payload);
-  return response.data?.data;
-}
-
-/**
- * Mengunggah berkas dokumen persyaratan ISCP (multipart)
- */
-export async function uploadIscpDocument(id, kodeJenis, file) {
-  const form = new FormData();
-  form.append('kode_jenis', kodeJenis);
-  form.append('file', file);
-
-  const response = await api.post(`${BASE_PATH}/${id}/dokumen`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data?.data;
-}
-
-/**
- * Mengunduh berkas dokumen pengajuan ISCP (Blob)
- */
-export async function downloadIscpDocument(id, docId, { signal } = {}) {
-  const response = await api.get(`${BASE_PATH}/${id}/dokumen/${docId}/file`, {
-    responseType: 'blob',
-    signal,
-  });
-  return response.data;
-}
-
-/**
- * Mengirim draf pengajuan ISCP ke status DIAJUKAN
- */
-export async function submitIscpApplication(id) {
-  const response = await api.post(`${BASE_PATH}/${id}/kirim`, {
-    setuju_pernyataan: true,
-  });
-  return response.data?.data;
-}
-
-/**
- * Mengirim perbaikan administratif (berkas / nilai) yang diminta oleh Admin Prodi
- */
-export async function reviseIscpAdministration(id, { aksi, kategori, fields }) {
-  const response = await api.post(`${BASE_PATH}/${id}/revisi`, {
-    aksi,
-    kategori,
-    fields,
-  });
-  return response.data?.data;
-}
-
-/**
- * Mengunggah revisi proposal yang diminta oleh Reviewer (multipart)
- */
-export async function reviseIscpProposal(id, { expected_dokumen_pengajuan_id, expected_versi_topik_id, catatan, topic, file }) {
-  const form = new FormData();
-  form.append('expected_dokumen_pengajuan_id', String(expected_dokumen_pengajuan_id));
-  form.append('expected_versi_topik_id', String(expected_versi_topik_id));
-  if (catatan) form.append('catatan', catatan);
-  if (topic) {
-    if (topic.judul_penelitian) form.append('judul_penelitian', topic.judul_penelitian);
-    if (topic.objek_penelitian) form.append('objek_penelitian', topic.objek_penelitian);
-    if (topic.lokasi_penelitian) form.append('lokasi_penelitian', topic.lokasi_penelitian);
-  }
-  form.append('file', file);
-
-  const response = await api.post(`${BASE_PATH}/${id}/revisi`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data?.data;
-}
-
-/**
- * Mengambil riwayat audit log status pengajuan ISCP
- */
-export async function getIscpApplicationHistory(id, { signal } = {}) {
-  const response = await api.get(`${BASE_PATH}/${id}/riwayat`, { signal });
-  return response.data?.data || null;
-}
+export const {
+  getEligibility: getIscpEligibility,
+  list: listAllOwnIscpApplications,
+  getDetail: getIscpApplicationDetail,
+  createDraft: createIscpDraft,
+  updateDraft: updateIscpDraft,
+  uploadDocument: uploadIscpDocument,
+  downloadDocument: downloadIscpDocument,
+  submit: submitIscpApplication,
+  reviseAdministration: reviseIscpAdministration,
+  reviseProposal: reviseIscpProposal,
+  getHistory: getIscpApplicationHistory,
+} = iscpApplicationApi;

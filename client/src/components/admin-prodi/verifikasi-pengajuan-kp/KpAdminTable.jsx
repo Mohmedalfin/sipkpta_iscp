@@ -5,11 +5,10 @@ import {
   IconCheckCircle,
   IconClipboardCheck,
   IconCalendarClock,
-  IconDocumentText,
   IconExclamationTriangle,
-  IconUser,
 } from '../../common/Icons.jsx';
 import AdminPagination from '../shared/AdminPagination.jsx';
+import ApprovalCheckbox from '../verifikasi-pengajuan-bersama/ApprovalCheckbox.jsx';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -107,29 +106,42 @@ export default function KpAdminTable({
   onRetry,
   hasActiveFilter = false,
   onResetFilter,
+  selection,
 }) {
+  const { eligibleIds = [], selectedIds = [], busy, toggle, togglePage } = selection ?? {};
+  const allSelected = eligibleIds.length > 0 && selectedIds.length === eligibleIds.length;
+  const columns = 9;
   return (
     <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm overflow-hidden shadow-none relative z-0">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead className="border-b border-slate-900/[0.08] bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-secondary">
+      <div className="overflow-x-auto scrollbar-thin">
+        <table className="w-full min-w-[1320px] table-fixed text-left border-collapse text-xs">
+          <thead className="border-b border-slate-900/[0.08] bg-slate-50/70 font-semibold text-secondary">
             <tr>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-10 py-3 pl-4">
+                <ApprovalCheckbox label="Pilih semua pengajuan yang dapat diproses di halaman ini" checked={allSelected}
+                  disabled={loading || Boolean(error) || busy || !eligibleIds.length}
+                  mixed={selectedIds.length > 0 && !allSelected} onChange={togglePage} />
+              </th>
+              <th scope="col" className="w-12 px-2 py-3 text-center">No</th>
+              <th scope="col" className="w-[225px] px-4 py-3">
                 Mahasiswa
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[135px] whitespace-nowrap px-4 py-3">
+                Tanggal Pengajuan
+              </th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3">
                 Usulan Topik & Periode
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[152px] whitespace-nowrap px-4 py-3">
                 Pemeriksaan Berkas
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[152px] whitespace-nowrap px-4 py-3">
                 Pemeriksaan Nilai
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[185px] whitespace-nowrap px-4 py-3">
                 Status Pengajuan
               </th>
-              <th scope="col" className="px-4 py-3.5 text-right">
+              <th scope="col" className="w-28 px-4 py-3 text-center">
                 Aksi
               </th>
             </tr>
@@ -137,12 +149,12 @@ export default function KpAdminTable({
 
           <tbody className="divide-y divide-slate-900/[0.05] text-ink">
             {loading ? (
-              <TableSkeletonRows count={5} columns={6} />
+              <TableSkeletonRows count={5} columns={columns} />
             ) : error ? (
-              <TableErrorState colSpan={6} error={error} onRetry={onRetry} />
+              <TableErrorState colSpan={columns} error={error} onRetry={onRetry} />
             ) : items.length === 0 ? (
               <TableEmptyState
-                colSpan={6}
+                colSpan={columns}
                 icon={IconClipboardCheck}
                 title="Belum ada antrean pengajuan KP"
                 description="Belum ada mahasiswa yang mengajukan Kerja Praktik pada periode ini."
@@ -152,64 +164,68 @@ export default function KpAdminTable({
                 onResetFilter={onResetFilter}
               />
             ) : (
-              items.map((item) => {
+              items.map((item, index) => {
+                const rowNumber = (pagination.page - 1) * pagination.limit + index + 1;
                 const mahasiswa = item.mahasiswa || {};
                 const periode = item.periode_akademik || {};
                 const topik = item.versi_topik || {};
+                const nama = mahasiswa.nama_lengkap || 'Tanpa Nama';
+                const nim = mahasiswa.nim || '-';
 
                 return (
                   <tr
                     key={item.id}
                     className="transition-colors duration-150 hover:bg-slate-50/50"
                   >
-                    {/* Kolom 1: Mahasiswa */}
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-ink">
-                        {mahasiswa.nama_lengkap || 'Tanpa Nama'}
+                    <td className="py-3 pl-4">
+                      <ApprovalCheckbox checked={selectedIds.includes(item.id)}
+                        disabled={busy || !eligibleIds.includes(item.id)}
+                        label={`Pilih pengajuan ${mahasiswa.nama_lengkap || `#${item.id}`}`}
+                        onChange={() => toggle?.(item.id)} />
+                    </td>
+                    <td className="px-2 py-3 text-center font-mono text-[11px] text-muted">{rowNumber}</td>
+                    <td className="px-4 py-3">
+                      <div className="truncate font-bold text-ink" title={nama}>
+                        {nama}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-secondary">
-                        {mahasiswa.nim || '-'}
+                      <div className="mt-0.5 truncate font-mono text-[11px] text-muted" title={nim}>
+                        {nim}
                       </div>
-                      {item.diajukan_at && (
-                        <div className="mt-1 text-[10px] text-muted">
-                          Diajukan: {formatShortDate(item.diajukan_at)}
-                        </div>
-                      )}
                     </td>
 
-                    {/* Kolom 2: Usulan Topik & Periode */}
-                    <td className="px-4 py-3.5 max-w-xs">
+                    <td className="whitespace-nowrap px-4 py-3 text-secondary">
+                      {formatShortDate(item.diajukan_at)}
+                    </td>
+
+                    {/* Usulan Topik & Periode */}
+                    <td className="px-4 py-3">
                       <div
-                        className="line-clamp-2 font-medium text-ink"
+                        className="truncate font-medium text-ink"
                         title={topik.judul_penelitian || '-'}
                       >
                         {topik.judul_penelitian || '(Judul belum diset)'}
                       </div>
-                      <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted">
-                        <IconBriefcase className="size-3 text-muted" />
-                        <span>
+                      <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
+                        <IconBriefcase className="size-3 shrink-0" />
+                        <span className="truncate">
                           {periode.tahun_ajaran} ({periode.semester})
                         </span>
                       </div>
                     </td>
 
-                    {/* Kolom 3: Status Kategori Berkas */}
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <CategoryBadge status={item.status_pemeriksaan_berkas} />
                     </td>
 
-                    {/* Kolom 4: Status Kategori Nilai */}
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <CategoryBadge status={item.status_pemeriksaan_akademik} />
                     </td>
 
-                    {/* Kolom 5: Status Pengajuan */}
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <StatusPengajuanBadge status={item.status_pengajuan} />
                     </td>
 
-                    {/* Kolom 6: Aksi */}
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="px-4 py-3 text-center">
                       <button
                         type="button"
                         onClick={() => onOpenDetail(item.id)}

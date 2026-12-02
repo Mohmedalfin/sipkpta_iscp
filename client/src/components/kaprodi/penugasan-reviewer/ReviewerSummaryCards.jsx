@@ -1,4 +1,5 @@
 import {
+  IconAcademicCap,
   IconBriefcase,
   IconCheckCircle,
   IconCube,
@@ -15,7 +16,7 @@ import {
  * @param {string} props.activeFilter - Filter aktif ('ALL', 'BELUM_ADA', 'SUDAH_ADA', 'ACC')
  * @param {Function} props.onSelectFilter - Handler filter cepat kartu
  * @param {boolean} [props.loading] - State loading
- * @param {string} [props.stage='KP'] - Tahap akademik ('KP' | 'ISCP')
+ * @param {string} [props.stage='KP'] - Tahap akademik ('KP' | 'ISCP' | 'TA')
  */
 export default function ReviewerSummaryCards({
   counts = {
@@ -29,7 +30,6 @@ export default function ReviewerSummaryCards({
   loading = false,
   stage = 'KP',
 }) {
-  const isIscp = stage === 'ISCP';
   const cards = [
     {
       id: 'BELUM_ADA',
@@ -57,10 +57,10 @@ export default function ReviewerSummaryCards({
     },
     {
       id: 'ALL',
-      title: isIscp ? 'Total Pengajuan ISCP' : 'Total Pengajuan KP',
+      title: `Total Pengajuan ${stage}`,
       desc: `Semua berkas pengajuan ${stage} prodi`,
       count: counts.total || 0,
-      icon: isIscp ? IconCube : IconBriefcase,
+      icon: stage === 'TA' ? IconAcademicCap : stage === 'ISCP' ? IconCube : IconBriefcase,
       iconColor: 'text-slate-700',
     },
   ];

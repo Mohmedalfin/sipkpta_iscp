@@ -16,7 +16,7 @@ import {
   FinalisasiWorkspaceModal,
 } from '../../components/kaprodi/manajemen-pembimbing/index.js';
 import useKaprodiFinalisasiKpList from '../../hooks/useKaprodiFinalisasiKpList.js';
-import { readKaprodiWorkspaceContext } from '../../services/academicStage.js';
+import { readKaprodiWorkspaceContext, readKaprodiWorkspaceStage, supervisorSourceStage, withKaprodiWorkspacePeriod } from '../../services/academicStage.js';
 
 const scheduleSettings = {
   id: 'disposition',
@@ -32,13 +32,12 @@ const scheduleSettings = {
 };
 
 /**
- * Halaman Manajemen Pembimbing KP / ISCP untuk Ketua Program Studi (Kaprodi)
- * Rute: /kaprodi/manajemen-pembimbing?tahap=KP|ISCP
+ * Halaman Manajemen Pembimbing KP, ISCP, dan TA.
  */
 export default function ManajemenPembimbingPage({ stage: propStage }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
-  const stage = propStage || (searchParams.get('tahap') === 'ISCP' ? 'ISCP' : 'KP');
+  const stage = propStage ?? readKaprodiWorkspaceStage(searchParams.get('tahap'));
   const list = useKaprodiFinalisasiKpList(stage, context);
 
   const scheduleKey = ['kaprodi-disposition-schedules', stage];
@@ -95,12 +94,8 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
   };
 
   function changePeriod(periodId) {
-    const params = new URLSearchParams(searchParams);
-    params.delete('pengajuan_id');
-    if (periodId) params.set('periode', periodId);
-    else params.delete('periode');
     list.setPage(1);
-    setSearchParams(params, { replace: true });
+    setSearchParams(withKaprodiWorkspacePeriod(searchParams, periodId), { replace: true });
   }
 
   const handleResetFilters = () => {
@@ -116,13 +111,11 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
           Portal Ketua Program Studi
         </span>
         <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
-          {stage === 'ISCP'
-            ? 'Manajemen Pembimbing ISCP'
-            : 'Finalisasi & Penetapan Pembimbing KP'}
+          {stage === 'KP' ? 'Finalisasi & Penetapan Pembimbing KP' : `Manajemen Pembimbing ${stage}`}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
-          {stage === 'ISCP'
-            ? 'Tinjau kelayakan pewarisan pembimbing dari KP, tetapkan pembimbing manual jika diperlukan, serta kelola penugasan pembimbing ISCP.'
+          {stage !== 'KP'
+            ? `Tinjau kelayakan pewarisan pembimbing dari ${supervisorSourceStage(stage)} dan kelola penetapan Pembimbing ${stage}.`
             : 'Pemeriksaan kelayakan terpadu (berkas, nilai akademik, verifikasi data diri, review proposal) dan penetapan Dosen Pembimbing Kerja Praktik.'}
         </p>
       </div>
@@ -134,7 +127,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
       {/* Banner Pesan Error jika request gagal */}
       <ErrorBanner
         title="Gagal Memuat Antrean Finalisasi"
-        message={list.error}
+        message={list.error || list.featureReason}
         onRetry={list.reload}
       />
 

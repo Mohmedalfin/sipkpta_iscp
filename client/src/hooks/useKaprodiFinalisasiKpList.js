@@ -6,34 +6,24 @@ import {
   kaprodiFinalisasiKpErrorMessage,
 } from '../services/kaprodiFinalisasiKp.js';
 
+const initialQuery = { page: 1, limit: 15, q: '', status_finalisasi: '', sort: 'baru' };
+
 /**
- * Custom hook untuk manajemen data antrean finalisasi & penetapan pembimbing KP/ISCP oleh Kaprodi
+ * Custom hook untuk manajemen data antrean finalisasi & penetapan pembimbing KP, ISCP, dan TA oleh Kaprodi.
  * Menyediakan state pencarian ter-debounce, filter, pagination, metrik KPI, dan integrasi React Query.
  *
- * @param {'KP'|'ISCP'} [stage='KP'] - Tahap akademik aktif
+ * @param {'KP'|'ISCP'|'TA'} [stage='KP'] - Tahap akademik aktif
  */
 export default function useKaprodiFinalisasiKpList(stage = 'KP', { periode, pengajuan_id } = {}) {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState({
-    page: 1,
-    limit: 15,
-    q: '',
-    status_finalisasi: '',
-    sort: 'baru',
-  });
+  const [query, setQuery] = useState(initialQuery);
 
   // Reset state saat tahap berganti
   useEffect(() => {
     setSearch('');
-    setQuery({
-      page: 1,
-      limit: 15,
-      q: '',
-      status_finalisasi: '',
-      sort: 'baru',
-    });
+    setQuery(initialQuery);
   }, [stage]);
 
   // Debounce input pencarian (350ms)
@@ -152,13 +142,7 @@ export default function useKaprodiFinalisasiKpList(stage = 'KP', { periode, peng
   // Handler reset seluruh filter
   const resetFilters = useCallback(() => {
     setSearch('');
-    setQuery({
-      page: 1,
-      limit: 15,
-      q: '',
-      status_finalisasi: '',
-      sort: 'baru',
-    });
+    setQuery(initialQuery);
   }, []);
 
   // Reload cache query
@@ -180,6 +164,7 @@ export default function useKaprodiFinalisasiKpList(stage = 'KP', { periode, peng
     refreshing: listQuery.isFetching || summaryQuery.isFetching,
     loading: listQuery.isPending || listQuery.isPlaceholderData,
     error: errorMessage,
+    featureReason: listQuery.data?.feature_enabled === false ? listQuery.data.feature_reason : '',
     search,
     setSearch,
     query,

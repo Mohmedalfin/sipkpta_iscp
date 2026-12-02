@@ -83,3 +83,9 @@ export async function verifyAllAdminDataDiri(mahasiswaId, expectedVersions) {
   return response.data.data;
 }
 
+export async function verifySelectedAdminDataDiri(items) {
+  const { data } = await api.post('/api/admin-prodi/verifikasi-data-diri/verifikasi-terpilih',
+    { konfirmasi: true, items }, { timeout: 25000 });
+  return data.data;
+}
+

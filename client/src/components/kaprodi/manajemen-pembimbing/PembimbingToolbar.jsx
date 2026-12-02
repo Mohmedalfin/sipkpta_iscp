@@ -1,3 +1,4 @@
+import { isContinuationStage } from '../../../services/academicStage.js';
 import RefreshButton from '../../common/RefreshButton.jsx';
 import {
   IconClose,
@@ -14,7 +15,7 @@ const STATUS_FINALISASI_OPTIONS_KP = [
   { value: 'BELUM_SIAP', label: 'Belum Siap Ditetapkan' },
 ];
 
-const STATUS_FINALISASI_OPTIONS_ISCP = [
+const STATUS_FINALISASI_OPTIONS_CONTINUATION = [
   { value: '', label: 'Semua Status Finalisasi' },
   { value: 'SIAP_DIWARISKAN', label: 'Siap Diwariskan' },
   { value: 'PERLU_PENETAPAN_MANUAL', label: 'Perlu Penetapan Manual' },
@@ -64,8 +65,7 @@ export default function PembimbingToolbar({
   onPeriodChange,
   stage = 'KP',
 }) {
-  const isIscp = stage === 'ISCP';
-  const statusOptions = isIscp ? STATUS_FINALISASI_OPTIONS_ISCP : STATUS_FINALISASI_OPTIONS_KP;
+  const statusOptions = isContinuationStage(stage) ? STATUS_FINALISASI_OPTIONS_CONTINUATION : STATUS_FINALISASI_OPTIONS_KP;
 
   const hasActiveFilter = Boolean(
     search.trim() || statusFinalisasi || sort !== 'baru' || period

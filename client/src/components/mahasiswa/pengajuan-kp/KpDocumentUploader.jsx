@@ -496,7 +496,7 @@ export default function KpDocumentUploader({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:opacity-50"
                 >
                   <IconArrowUpTray className="size-3.5" />
-                  Unggah Berkas
+                  Unggah
                 </button>
               )
             )}
@@ -511,14 +511,14 @@ export default function KpDocumentUploader({
       aria-labelledby="section-dokumen-heading"
       className="rounded-xl border border-line bg-white p-5 shadow-2xs"
     >
-      <div className="flex items-center gap-2 border-b border-line pb-3">
-        <IconDocumentText className="size-5 text-brand" />
+      <div className="flex items-center gap-1 border-b border-line pb-3 sm:gap-2">
+        <IconDocumentText className="size-5 shrink-0 text-brand" />
         <h3 id="section-dokumen-heading" className="text-sm font-bold text-ink sm:text-base">
-          4. Berkas Persyaratan Kerja Praktik
+          Berkas Persyaratan Kerja Praktik
         </h3>
       </div>
 
-      <div className="mt-5 space-y-4">
+      <div className="mt-5 space-y-4 ps-6 sm:ps-7">
         {/* 1. Naskah Proposal KP (Wajib, 10 MB) */}
         {renderDocumentCard(KP_DOCUMENT_CODES.PROPOSAL, true)}
 
@@ -529,7 +529,7 @@ export default function KpDocumentUploader({
         {renderDocumentCard(KP_DOCUMENT_CODES.SPP_VARIABEL, sudahBayarSpp)}
 
         {/* 4. Berkas Sosialisasi KP (Pilihan Alternatif: Sertifikat ATAU Surat Pernyataan) */}
-        <div className="rounded-xl border border-line p-4 sm:p-5">
+        <div>
           <div className="border-b border-line pb-3">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-sm font-bold text-ink">

@@ -1,4 +1,4 @@
-import { regularRequirementAllowed as iscpRequirementAllowed, lockRegularRequirements as lockIscpRequirements } from './shared/pengajuan-reguler-rules.service.js';
+import { regularProposalCode, regularRequirementAllowed as iscpRequirementAllowed, lockRegularRequirements as lockIscpRequirements } from './shared/pengajuan-reguler-rules.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
 
 export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', 'PENGAJUAN_PERPANJANGAN']);
@@ -377,16 +377,21 @@ export async function publicSupervisorDispositionSchedules(db) {
   }));
 }
 
+function presentStage(stage) {
+  return stage.kode_tahap === 'TA' ? { ...stage, kode_proposal: regularProposalCode('TA') } : stage;
+}
+
 export async function listStages(prisma) {
   await scoped(prisma);
-  return prisma.tahapAkademik.findMany({ orderBy: { urutan: 'asc' } });
+  const stages = await prisma.tahapAkademik.findMany({ orderBy: { urutan: 'asc' } });
+  return stages.map(presentStage);
 }
 
 export async function getStage(prisma, id) {
   await scoped(prisma);
   const row = await prisma.tahapAkademik.findUnique({ where: { id } });
   if (!row) fail(404, 'STAGE_NOT_FOUND', 'Tahap tidak ditemukan.');
-  return row;
+  return presentStage(row);
 }
 
 export async function listDocumentTypes(prisma, query) {
@@ -481,6 +486,7 @@ export async function listRequirements(prisma, query) {
     ...(query.tahap ? { tahap_akademik_id: query.tahap } : {}),
     ...(query.jenis_pengajuan ? { jenis_pengajuan: query.jenis_pengajuan } : {}),
     ...(query.pilihan_topik ? { pilihan_topik: query.pilihan_topik } : {}),
+    ...(typeof query.is_wajib === 'boolean' ? { is_wajib: query.is_wajib } : {}),
     ...(query.jenis_dokumen ? { jenis_dokumen_id: query.jenis_dokumen } : {}),
     ...(query.is_aktif === null ? {} : { is_aktif: query.is_aktif }),
     jenis_dokumen: { kategori_dokumen: 'PENGAJUAN' },
@@ -529,7 +535,7 @@ export async function createRequirement(prisma, input) {
 
 async function createContinuationStageRequirement(prisma, input, type, stage) {
   if (!iscpRequirementAllowed(type, input, stage)) {
-    fail(409, 'ISCP_DOCUMENT_POLICY', 'Proposal ISCP harus berupa PDF wajib baru. Proposal KP tidak dapat dipakai.');
+    fail(409, 'ISCP_DOCUMENT_POLICY', `Proposal ${stage} harus berupa PDF wajib baru. Proposal tahap sebelumnya tidak dapat dipakai.`);
   }
   try {
     return await prisma.$transaction(async (tx) => {
@@ -570,7 +576,7 @@ export async function updateRequirement(prisma, id, input) {
     if (changed) {
       if (['ISCP', 'TA'].includes(current.tahap_akademik.kode_tahap) &&
         !iscpRequirementAllowed(current.jenis_dokumen, { ...current, ...input }, current.tahap_akademik.kode_tahap)) {
-        fail(409, 'ISCP_DOCUMENT_POLICY', 'Proposal ISCP harus tetap wajib dan diunggah baru.');
+        fail(409, 'ISCP_DOCUMENT_POLICY', `Proposal ${current.tahap_akademik.kode_tahap} harus tetap wajib dan diunggah baru.`);
       }
       if (current.tahap_akademik.kode_tahap === 'KP' && current.jenis_pengajuan === 'REGULER' &&
         current.pilihan_topik === 'BARU' && kpDocumentSizes.has(current.jenis_dokumen.kode_jenis) &&

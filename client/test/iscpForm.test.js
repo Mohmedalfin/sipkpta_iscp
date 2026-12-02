@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { canEditApplicationDraft } from '../src/utils/iscpForm.js';
 import {
   buildIscpDraftPayload,
   buildIscpUpdatePayload,
@@ -202,4 +203,21 @@ test('periodeOptions dapat dinormalisasi dengan aman dari berbagai bentuk payloa
   assert.deepEqual(normalize([{ id: 2, tahun_ajaran: '2026/2027', semester: 'Genap' }]), [
     { id: 2, tahun_ajaran: '2026/2027', semester: 'Genap' },
   ]);
+});
+
+test('ISCP locks new and saved drafts until the prerequisite is met', () => {
+  const period = { is_open: true, can_create_jalur: { BARU: true, LANJUT: false } };
+  const options = { period, hasPrerequisite: false, path: 'BARU' };
+  const draft = { status_pengajuan: 'DRAFT' };
+  assert.equal(canEditApplicationDraft(options), false);
+  assert.equal(canEditApplicationDraft({ ...options, application: draft }), false);
+  assert.equal(canEditApplicationDraft({ ...options, hasPrerequisite: true }), true);
+  assert.equal(canEditApplicationDraft({ ...options, hasPrerequisite: true, path: 'LANJUT' }), false);
+  assert.equal(canEditApplicationDraft({
+    ...options, hasPrerequisite: true, application: draft, period: { is_open: false },
+  }), false);
+  assert.equal(canEditApplicationDraft({
+    ...options, hasPrerequisite: true, application: draft,
+    period: { is_open: true, can_create_jalur: { BARU: false } },
+  }), true);
 });

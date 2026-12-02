@@ -177,3 +177,8 @@ export async function approveAllAdminKp(id, { expected_snapshot }) {
   return response.data.data;
 }
 
+export async function approveSelectedAdminKp(items) {
+  const { data } = await api.post(`${BASE_PATH}/acc-terpilih`, { konfirmasi: true, items }, { timeout: 25000 });
+  return data.data;
+}
+

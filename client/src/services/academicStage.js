@@ -2,6 +2,16 @@ export const studentGuidanceBase = (stage) => stage === 'ISCP' ? '/api/mahasiswa
 export const supervisorGuidanceBase = (stage) => stage === 'ISCP' ? '/api/pembimbing/bimbingan-iscp' : '/api/pembimbing/bimbingan';
 export const stageParams = (stage) => stage === 'ISCP' ? { tahap: stage } : undefined;
 
+export const KAPRODI_WORKSPACE_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
+export const KAPRODI_QUOTA_SCOPES = Object.freeze([...KAPRODI_WORKSPACE_STAGES, 'GABUNGAN']);
+
+export function readKaprodiWorkspaceStage(value) {
+  return KAPRODI_WORKSPACE_STAGES.includes(value) ? value : 'KP';
+}
+
+export const isContinuationStage = (stage) => stage === 'ISCP' || stage === 'TA';
+export const supervisorSourceStage = (stage) => stage === 'TA' ? 'ISCP' : 'KP';
+
 export function readKaprodiWorkspaceContext(params) {
   const context = {};
   for (const field of ['periode', 'pengajuan_id']) {
@@ -9,4 +19,12 @@ export function readKaprodiWorkspaceContext(params) {
     if (value && /^[1-9]\d*$/.test(value) && Number(value) <= 2147483647) context[field] = Number(value);
   }
   return context;
+}
+
+export function withKaprodiWorkspacePeriod(params, periodId) {
+  const next = new URLSearchParams(params);
+  next.delete('pengajuan_id');
+  if (periodId) next.set('periode', periodId);
+  else next.delete('periode');
+  return next;
 }

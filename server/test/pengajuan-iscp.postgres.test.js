@@ -11,6 +11,7 @@ import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
+import { uploadIscpDocument } from '../src/services/pengajuan-iscp.service.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { writePrivateDocument } from '../src/services/data-diri.service.js';
 import { isSupabaseStorageConfigured } from '../src/services/supabase-storage.service.js';
@@ -675,7 +676,7 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         tanggal_tutup: new Date(now + to * 3600000).toISOString(), is_aktif: true };
     }
 
-    async function preparedIscp(year, path = 'LANJUT') {
+    async function preparedIscp(year, path = 'LANJUT', { inspect = true } = {}) {
       const period = await makePeriod(year, 'GANJIL');
       expect(await ws('/jadwal/' + period, kaprodi, 'PUT', scheduleInput(-1, 1)), 200);
       expect(await req(RULES, admin, 'POST', rule(period, path)), 201);
@@ -683,16 +684,22 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
         : { ...form, periode_akademik_id: period };
       const application = expect(await req(ROOT, owner, 'POST', payload), 201);
       const url = ROOT + '/' + application.id;
-      const document = expect(await req(url + '/dokumen', owner, 'POST', file({ kode_jenis: PROPOSAL })), 201);
+      const document = inspect
+        ? expect(await req(url + '/dokumen', owner, 'POST', file({ kode_jenis: PROPOSAL })), 201)
+        : await uploadIscpDocument(db, owner.id, application.id, PROPOSAL, {
+          originalname: 'proposal.pdf', mimetype: 'application/pdf', buffer: bytes,
+        });
       expect(await req(url + '/kirim', owner, 'POST', { setuju_pernyataan: true }), 200);
       assert.equal((await activeMentors(application.id)).length, 0);
       expect(await ws('/' + application.id + '/reviewer', kaprodi, 'POST', { dosen_ids: [reviewer.profileId] }), 200);
-      let detail = await adminDetail(application.id);
-      expect(await adminChange(application.id, 'pemeriksaan-berkas', detail.snapshot, {
-        status: 'OK_LENGKAP', dokumen: [fileVerdict(document.id)],
-      }), 200);
-      detail = await adminDetail(application.id);
-      expect(await adminChange(application.id, 'pemeriksaan-nilai', detail.snapshot, { status: 'OK_LENGKAP' }), 200);
+      if (inspect) {
+        let detail = await adminDetail(application.id);
+        expect(await adminChange(application.id, 'pemeriksaan-berkas', detail.snapshot, {
+          status: 'OK_LENGKAP', dokumen: [fileVerdict(document.id)],
+        }), 200);
+        detail = await adminDetail(application.id);
+        expect(await adminChange(application.id, 'pemeriksaan-nilai', detail.snapshot, { status: 'OK_LENGKAP' }), 200);
+      }
       const review = () => rv('/pengajuan/' + application.id + '/review', reviewer, 'POST', {
         hasil_review: 'LAYAK', ...reviewInput(document.id, application.versi_topik.id),
       });
@@ -701,6 +708,32 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       return { id: application.id, period, url, review, approve,
         input: assignmentInput(document.id, application.versi_topik.id) };
     }
+
+    await t.test('ACC administratif terpilih ISCP tanpa ACC satuan, atomik jika versi berubah', async () => {
+      const a = await preparedIscp('U', 'LANJUT', { inspect: false });
+      const b = await preparedIscp('V', 'LANJUT', { inspect: false });
+      const before = await Promise.all([a, b].map(({ id }) => adminDetail(id)));
+      const items = before.map(({ id, snapshot }) => ({ id, expected_snapshot: snapshot }));
+      const batch = (rows, actor = admin) => req(ADMIN + '/acc-terpilih', actor, 'POST', { konfirmasi: true, items: rows });
+      expect(await batch(items, null), 401);
+      expect(await batch(items, owner), 403);
+      expect(await batch([items[0], items[0]]), 400);
+      const failed = await batch([items[0], { ...items[1], expected_snapshot: '0'.repeat(64) }]);
+      expect(failed, 409, 'STALE_SNAPSHOT');
+      assert.equal(failed.body.error.details[0].pengajuan_id, b.id);
+      assert.equal((await adminDetail(a.id)).snapshot, items[0].expected_snapshot);
+      assert.equal((await activeMentors(a.id)).length, 0);
+      assert.equal(expect(await batch(items), 200).total, 2);
+      for (const { id } of items) {
+        const detail = await adminDetail(id);
+        assert.equal(detail.status_pengajuan, 'ACC');
+        assert.equal(detail.status_pemeriksaan_berkas, 'OK_LENGKAP');
+        assert.equal(detail.status_pemeriksaan_akademik, 'OK_LENGKAP');
+        assert.ok(detail.dokumen_pengajuan.every(({ status_pemeriksaan }) => status_pemeriksaan === 'OK_LENGKAP'));
+        assert.equal((await activeMentors(id)).length, 0);
+      }
+      expect(await batch(items), 409, 'APPLICATION_LOCKED');
+    });
 
     await t.test('Kaprodi mengatur kuota pembimbing per cakupan dengan validasi dan audit', async () => {
       const root = '/api/kaprodi/manajemen-pembimbing/kuota';

@@ -1,13 +1,5 @@
-import { useState } from 'react';
-import {
-  IconCheckCircle,
-  IconClipboardCheck,
-  IconExclamationCircle,
-  IconInformationCircle,
-  IconLockClosed,
-  IconSpinner,
-} from '../../common/Icons.jsx';
-import { KP_DOCUMENT_CODES } from '../../../services/pengajuanKp.js';
+import { IconCheckCircle } from '../../common/Icons.jsx';
+import ApplicationEligibilityCard from '../pengajuan-bersama/ApplicationEligibilityCard.jsx';
 
 /**
  * Komponen Sidebar Ringkasan Kelengkapan & Aksi Simpan / Kirim Pengajuan KP
@@ -102,9 +94,7 @@ export default function KpChecklistSidebar({
     { label: 'Kelengkapan Data Diri (6/6)', completed: isDataDiriLengkap },
   ];
 
-  const completedCount = checklistItems.filter((i) => i.completed).length;
-  const percentage = Math.round((completedCount / checklistItems.length) * 100);
-  const isAllComplete = completedCount === checklistItems.length;
+  const isAllComplete = checklistItems.every((item) => item.completed);
 
   const isOpen = Boolean(jadwal?.is_open);
   const canSubmit = isOpen && isAllComplete && setujuPernyataan && !isSaving && !isSubmitting && !readOnly;
@@ -114,131 +104,23 @@ export default function KpChecklistSidebar({
       aria-label="Panel Kelengkapan dan Tindakan Pengajuan KP"
       className="sticky top-20 space-y-5"
     >
-      {/* Kartu Ringkasan Progres */}
-      <div className="rounded-xl border border-line bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div className="flex items-center gap-2">
-            <IconClipboardCheck className="size-5 text-brand" />
-            <h3 className="text-sm font-bold text-ink">
-              Kelengkapan Pengajuan
-            </h3>
-          </div>
-          <span className="text-xs font-bold text-brand">
-            {percentage}%
-          </span>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="mt-3">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
-            <div
-              className={`h-full transition-all duration-300 ${
-                percentage === 100 ? 'bg-emerald-500' : 'bg-brand'
-              }`}
-              style={{ width: `${percentage}%` }}
-              role="progressbar"
-              aria-valuenow={percentage}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            />
-          </div>
-          <p className="mt-1.5 text-right text-xs text-muted">
-            {completedCount} dari {checklistItems.length} tahap terpenuhi
-          </p>
-        </div>
-
-        {/* Daftar Checklist Dinamis */}
-        <ul className="mt-4 space-y-2.5 text-xs">
-          {checklistItems.map((item, idx) => (
-            <li key={idx} className="flex items-center gap-2.5">
-              <span
-                className={`flex size-4.5 shrink-0 items-center justify-center rounded-full ${
-                  item.completed
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-subtle text-muted border border-line'
-                }`}
-              >
-                {item.completed ? (
-                  <IconCheckCircle className="size-3.5" />
-                ) : (
-                  <span className="size-1.5 rounded-full bg-slate-300" />
-                )}
-              </span>
-              <span
-                className={
-                  item.completed
-                    ? 'font-medium text-ink'
-                    : 'text-secondary'
-                }
-              >
-                {item.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {/* Checkbox Pernyataan Integritas */}
-        {!readOnly && (
-          <div className="mt-5 border-t border-line pt-4">
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-ink">
-              <input
-                type="checkbox"
-                checked={setujuPernyataan}
-                onChange={(e) => onTogglePernyataan(e.target.checked)}
-                disabled={isSaving || isSubmitting}
-                className="mt-0.5 size-4 rounded border-line text-brand focus:ring-brand"
-              />
-              <span className="leading-snug">
-                Saya menyatakan dengan sesungguhnya bahwa seluruh data dan berkas yang saya serahkan adalah <strong>benar, sah, dan dapat dipertanggungjawabkan</strong>.
-              </span>
-            </label>
-          </div>
+      <ApplicationEligibilityCard
+        checklistItems={checklistItems}
+        setujuPernyataan={setujuPernyataan}
+        onTogglePernyataan={onTogglePernyataan}
+        onSaveDraft={onSaveDraft}
+        onSubmitPengajuan={onSubmitPengajuan}
+        isSaving={isSaving}
+        isSubmitting={isSubmitting}
+        readOnly={readOnly}
+        canSubmit={canSubmit}
+        submitLabel="Kirim Pengajuan KP"
+        integrityStatement={(
+          <>
+            Saya menyatakan dengan sesungguhnya bahwa seluruh data dan berkas yang saya serahkan adalah <strong>benar, sah, dan dapat dipertanggungjawabkan</strong>.
+          </>
         )}
-
-        {/* Tombol Aksi Simpan Draf & Kirim */}
-        {!readOnly && (
-          <div className="mt-5 space-y-2.5">
-            {/* Tombol Kirim Pengajuan (Submit) */}
-            <button
-              type="button"
-              disabled={!canSubmit}
-              onClick={onSubmitPengajuan}
-              className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold text-white shadow-xs transition focus:outline-hidden ${
-                canSubmit
-                  ? 'bg-brand hover:bg-brand-hover active:bg-brand-pressed'
-                  : 'cursor-not-allowed bg-slate-300 text-slate-500 opacity-80'
-              }`}
-            >
-              {isSubmitting ? (
-                <>
-                  <IconSpinner className="size-4 animate-spin" />
-                  Mengirim Pengajuan...
-                </>
-              ) : (
-                'Kirim Pengajuan (Submit)'
-              )}
-            </button>
-
-            {/* Tombol Simpan Draf */}
-            <button
-              type="button"
-              disabled={isSaving || isSubmitting}
-              onClick={onSaveDraft}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-xs font-semibold text-ink shadow-xs transition hover:bg-subtle focus:outline-hidden disabled:opacity-50"
-            >
-              {isSaving ? (
-                <>
-                  <IconSpinner className="size-3.5 animate-spin text-brand" />
-                  Menyimpan Draf...
-                </>
-              ) : (
-                'Simpan Sebagai Draf'
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Mode Read-Only Notice */}
+      >
         {readOnly && (
           <div className="mt-4 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900">
             <div className="flex items-center gap-1.5 font-bold">
@@ -250,7 +132,7 @@ export default function KpChecklistSidebar({
             </p>
           </div>
         )}
-      </div>
+      </ApplicationEligibilityCard>
 
       {/* Catatan Panduan Mahasiswa */}
       <div className="rounded-xl border border-line bg-white p-4 text-xs text-secondary">

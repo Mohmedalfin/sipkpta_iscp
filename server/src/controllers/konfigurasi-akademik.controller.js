@@ -117,15 +117,16 @@ const requirementFields = ['periode_akademik_id', 'tahap_akademik_id', 'jenis_pe
   'petunjuk', 'urutan_tampil', 'is_aktif'];
 export const listRequirementsController = (prisma) => (request, response, next) => {
   const pagination = pageQuery(request.query, ['page', 'limit', 'periode', 'tahap',
-    'jenis_pengajuan', 'pilihan_topik', 'jenis_dokumen', 'is_aktif']);
+    'jenis_pengajuan', 'pilihan_topik', 'jenis_dokumen', 'is_aktif', 'is_wajib']);
   const is_aktif = activeFilter(request.query.is_aktif);
-  if (!pagination || is_aktif === undefined ||
+  const is_wajib = activeFilter(request.query.is_wajib);
+  if (!pagination || is_aktif === undefined || is_wajib === undefined ||
     request.query.periode !== undefined && !id(request.query.periode) ||
     request.query.tahap !== undefined && !id(request.query.tahap) ||
     request.query.jenis_dokumen !== undefined && !id(request.query.jenis_dokumen) ||
     request.query.jenis_pengajuan && !['REGULER'].includes(request.query.jenis_pengajuan) ||
     request.query.pilihan_topik && !['BARU', 'LANJUT'].includes(request.query.pilihan_topik)) return invalid(response);
-  const query = { ...pagination, is_aktif, periode: request.query.periode ? id(request.query.periode) : null,
+  const query = { ...pagination, is_aktif, is_wajib, periode: request.query.periode ? id(request.query.periode) : null,
     tahap: request.query.tahap ? id(request.query.tahap) : null,
     jenis_dokumen: request.query.jenis_dokumen ? id(request.query.jenis_dokumen) : null,
     jenis_pengajuan: request.query.jenis_pengajuan, pilihan_topik: request.query.pilihan_topik };

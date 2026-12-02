@@ -1,4 +1,5 @@
 import api from './api.js';
+import { isContinuationStage } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
 
 const supervisorWorkspace = '/api/kaprodi/manajemen-pembimbing';
@@ -27,6 +28,19 @@ export async function publishSupervisorDrafts(stage, rows, alasan) {
 
 export async function fetchQuotaPeriods(signal) {
   return (await api.get(quotaPath, { signal })).data.data;
+}
+
+export const isSupervisorQuotaStageUnavailable = (error) =>
+  error?.response?.status === 409 && error.response.data?.error?.code === 'STAGE_UNAVAILABLE';
+
+export function supervisorQuotaQueryOptions(scope) {
+  if (scope !== 'TA') return {};
+  return {
+    retry: (failureCount, error) => !isSupervisorQuotaStageUnavailable(error) && failureCount < 1,
+    retryOnMount: false,
+    refetchOnWindowFocus: (query) => !isSupervisorQuotaStageUnavailable(query.state.error),
+    refetchOnReconnect: (query) => !isSupervisorQuotaStageUnavailable(query.state.error),
+  };
 }
 
 export async function fetchSupervisorQuotas(periodId, params, signal) {
@@ -145,6 +159,9 @@ export function kaprodiFinalisasiKpErrorMessage(
   const errData = error?.response?.data?.error;
   const code = errData?.code;
 
+  if (isSupervisorQuotaStageUnavailable(error)) {
+    return 'Cakupan ini memerlukan tahap akademik yang aktif. Periksa status tahap di Pengaturan Akademik.';
+  }
   if (code === 'INVALID_SUPERVISOR') {
     return 'Dosen yang dipilih bukan kandidat Pembimbing aktif pada Program Studi ini.';
   }
@@ -250,10 +267,11 @@ export async function fetchSupervisorCandidates(params = {}, { signal, stage } =
   const cleanParams = listParams(params, ['pengajuan_id']);
   const tahap = stage || params.stage;
 
-  if (tahap === 'ISCP' && params.pengajuan_id) {
+  if (isContinuationStage(tahap)) {
+    if (!cleanParams.pengajuan_id) throw new Error('ID pengajuan diperlukan untuk memuat kandidat pembimbing.');
     const response = await api.get(
-      `/api/kaprodi/manajemen-pembimbing/${params.pengajuan_id}/kandidat`,
-      { params: { tahap: 'ISCP' }, signal }
+      `/api/kaprodi/manajemen-pembimbing/${cleanParams.pengajuan_id}/kandidat`,
+      { params: { ...listParams(params), tahap }, signal }
     );
     return (
       response.data?.data || {
@@ -285,7 +303,7 @@ export async function fetchSupervisorCandidates(params = {}, { signal, stage } =
  * @returns {Promise<object>}
  */
 export async function assignSupervisor(id, payload = {}, { stage } = {}) {
-  if (stage === 'ISCP') {
+  if (isContinuationStage(stage)) {
     const body = {
       dosen_id: Number(payload.dosen_id),
       expected_dokumen_pengajuan_id: Number(payload.expected_dokumen_pengajuan_id),
@@ -294,7 +312,7 @@ export async function assignSupervisor(id, payload = {}, { stage } = {}) {
     const response = await api.post(
       `/api/kaprodi/manajemen-pembimbing/${id}/tetapkan`,
       body,
-      { params: { tahap: 'ISCP' } }
+      { params: { tahap: stage } }
     );
     return response.data?.data;
   }
@@ -312,11 +330,13 @@ export async function assignSupervisor(id, payload = {}, { stage } = {}) {
  * @param {number|string} id - ID pengajuan
  * @returns {Promise<object>}
  */
-export async function retryIscpInheritance(id) {
+export const retryIscpInheritance = (id) => retrySupervisorInheritance(id, 'ISCP');
+
+export async function retrySupervisorInheritance(id, stage) {
   const response = await api.post(
     `/api/kaprodi/manajemen-pembimbing/${id}/wariskan-ulang`,
     {},
-    { params: { tahap: 'ISCP' } }
+    { params: { tahap: stage } }
   );
   return response.data?.data;
 }
@@ -354,7 +374,7 @@ export async function replaceSupervisor(id, payload = {}, { stage } = {}) {
     payload.alasan_penggantian || payload.alasan_perubahan || payload.alasan || ''
   ).trim();
 
-  if (stage === 'ISCP') {
+  if (isContinuationStage(stage)) {
     const body = {
       dosen_id_baru: dosenIdBaru,
       alasan,
@@ -365,7 +385,7 @@ export async function replaceSupervisor(id, payload = {}, { stage } = {}) {
     const response = await api.post(
       `/api/kaprodi/manajemen-pembimbing/${id}/ganti`,
       body,
-      { params: { tahap: 'ISCP' } }
+      { params: { tahap: stage } }
     );
     return response.data?.data;
   }
@@ -388,12 +408,12 @@ export async function replaceSupervisor(id, payload = {}, { stage } = {}) {
  */
 export async function downloadProposalDocument(pengajuanId, dokumenId, { stage } = {}) {
   const url =
-    stage === 'ISCP'
+    isContinuationStage(stage)
       ? `/api/kaprodi/akademik/penugasan-reviewer/${pengajuanId}/dokumen/${dokumenId}/file`
       : `/api/kaprodi/pengajuan/${pengajuanId}/dokumen/${dokumenId}/file`;
 
   const response = await api.get(url, {
-    params: stage === 'ISCP' ? { tahap: 'ISCP' } : undefined,
+    params: isContinuationStage(stage) ? { tahap: stage } : undefined,
     responseType: 'blob',
   });
   return response.data;

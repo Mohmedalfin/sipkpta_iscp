@@ -17,7 +17,7 @@ const TEST_DATABASE = 'sipkita_test_kp_d1_spp_20261105070147_1066f27b';
 const KP_DOCUMENTS = [
   ['BUKTI_BAYAR_PROPOSAL_KP', 'Bukti Pembayaran Proposal KP', 5, true],
   ['PROPOSAL_KP', 'Proposal KP', 10, true],
-  ['BUKTI_SPP_VARIABEL_KP', 'Bukti Pembayaran SPP Variabel KP', 5, false],
+  ['BUKTI_SPP_VARIABEL_KP', 'Bukti Pembayaran SPP Variabel', 5, false],
   ['SERTIFIKAT_SOSIALISASI_KP', 'Sertifikat Sosialisasi KP', 5, false],
   ['SURAT_PERNYATAAN_SOSIALISASI_KP', 'Surat Pernyataan Pengganti Sosialisasi', 5, false],
 ];
@@ -1510,6 +1510,66 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         method: 'POST', body: { dosen_id: lecturer.id, expected_dokumen_pengajuan_id: 1 },
       })).status, 404);
       assert.equal(await prisma.penugasanDosen.count({ where: { pengajuan_id: iscp.id } }), 0);
+
+      const batchRows = [];
+      const batchRecipients = [];
+      for (const label of ['X', 'Y']) {
+        const user = await createUser(`acc-batch-${label}`, studentRole);
+        batchRecipients.push(user.id);
+        const student = await prisma.mahasiswa.create({ data: {
+          user_id: user.id, program_studi_id: prodi.id, nim: `D2${label}${tag}`,
+          nama_lengkap: `Mahasiswa Batch ${label}`, tanggal_lahir: new Date('2002-03-03T00:00:00Z'),
+        } });
+        ids.students.push(student.id);
+        await addPersonalDocuments(prisma, student.id, user.id, REQUIRED_DOCUMENT_CODES);
+        await prisma.verifikasiDataDiri.update({ where: { mahasiswa_id: student.id }, data: { status_verifikasi: 'TERVERIFIKASI' } });
+        const token = await tokenFor(user, studentRole);
+        const created = await request(base, token, '/', { method: 'POST', body: formA });
+        assert.equal(created.status, 201);
+        const id = created.body.data.id;
+        for (const code of ['BUKTI_BAYAR_PROPOSAL_KP', 'PROPOSAL_KP', 'SERTIFIKAT_SOSIALISASI_KP', 'BUKTI_SPP_VARIABEL_KP']) {
+          assert.equal((await request(base, token, `/${id}/dokumen`, { method: 'POST', code, file: validPdf })).status, 201);
+        }
+        assert.equal((await request(base, token, `/${id}/kirim`, {
+          method: 'POST', body: { setuju_pernyataan: true },
+        })).status, 200);
+        const detail = await adminRequest(base, adminToken, `/${id}`);
+        assert.equal(detail.status, 200);
+        batchRows.push({ id, expected_snapshot: detail.body.data.snapshot });
+      }
+
+      const batch = (items, token = adminToken) => adminRequest(base, token, '/acc-terpilih', {
+        method: 'POST', body: { konfirmasi: true, items },
+      });
+      const decisionHistory = () => prisma.riwayatStatusPengajuan.count({ where: {
+        pengajuan_id: { in: batchRows.map(({ id }) => id) }, status_sesudah: 'ACC',
+      } });
+      const approvalNotifications = () => prisma.notifikasiPenerima.count({ where: {
+        penerima_user_id: { in: batchRecipients }, notifikasi: { judul: 'Administrasi KP disetujui' },
+      } });
+      assert.equal((await batch(batchRows, null)).status, 401);
+      assert.equal((await batch(batchRows, tokenA)).status, 403);
+      assert.equal((await batch([batchRows[0], batchRows[0]])).status, 400);
+      const conflict = await batch([batchRows[0], { ...batchRows[1], expected_snapshot: '0'.repeat(64) }]);
+      assert.equal(conflict.status, 409);
+      assert.equal(conflict.body.error.code, 'STALE_SNAPSHOT');
+      assert.deepEqual(conflict.body.error.details, [{ pengajuan_id: batchRows[1].id }]);
+      assert.equal(await decisionHistory(), 0);
+      assert.equal(await approvalNotifications(), 0);
+      const rolledBack = (await adminRequest(base, adminToken, `/${batchRows[0].id}`)).body.data;
+      assert.equal(rolledBack.snapshot, batchRows[0].expected_snapshot);
+
+      const approved = await batch([...batchRows].reverse());
+      assert.equal(approved.status, 200);
+      assert.equal(approved.body.data.total, 2);
+      for (const item of approved.body.data.items) {
+        assert.equal(item.status_pengajuan, 'ACC');
+        assert.equal(item.status_pemeriksaan_berkas, 'OK_LENGKAP');
+        assert.equal(item.status_pemeriksaan_akademik, 'OK_LENGKAP');
+      }
+      assert.equal((await batch(batchRows)).status, 409);
+      assert.equal(await decisionHistory(), 2);
+      assert.equal(await approvalNotifications(), 2);
 
       // TEST-only benchmark fixture is cleaned by the existing per-student cleanup.
       await prisma.pengajuan.createMany({ data: Array.from({ length: 1001 }, (_, i) => ({

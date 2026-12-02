@@ -1,3 +1,4 @@
+import { isContinuationStage, supervisorSourceStage } from '../../../services/academicStage.js';
 import { canPublishSupervisorDraft } from '../../../services/kaprodiFinalisasiKp.js';
 import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
 import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
@@ -64,7 +65,7 @@ export default function PembimbingTable({
   onRetry,
   stage = 'KP',
 }) {
-  const isIscp = stage === 'ISCP';
+  const hasInheritance = isContinuationStage(stage);
 
   const eligibleItems = items.filter(canPublishSupervisorDraft);
   const eligibleIds = eligibleItems.map((item) => item.id);
@@ -101,7 +102,7 @@ export default function PembimbingTable({
                 Proposal & Judul
               </th>
               <th scope="col" className="px-4 py-3.5 min-w-[160px]">
-                {isIscp ? 'Pilihan Topik' : 'Usulan Mahasiswa'}
+                {hasInheritance ? 'Pilihan Topik' : 'Usulan Mahasiswa'}
               </th>
               <th scope="col" className="px-4 py-3.5 min-w-[170px]">
                 Pembimbing Resmi
@@ -131,14 +132,14 @@ export default function PembimbingTable({
                 onResetFilter={onResetFilter}
                 icon={<IconBriefcase className="size-6 text-muted" />}
                 title={
-                  isIscp
-                    ? 'Belum ada antrean manajemen pembimbing ISCP'
+                  hasInheritance
+                    ? `Belum ada antrean manajemen pembimbing ${stage}`
                     : 'Belum ada antrean finalisasi KP'
                 }
                 filteredTitle="Tidak ada pengajuan yang sesuai"
                 description={
-                  isIscp
-                    ? 'Belum ada mahasiswa yang masuk dalam antrean manajemen pembimbing Information Systems Capstone Project.'
+                  hasInheritance
+                    ? `Belum ada mahasiswa yang masuk dalam antrean manajemen pembimbing ${stage}.`
                     : 'Belum ada mahasiswa yang masuk dalam antrean finalisasi dan penetapan pembimbing Kerja Praktik.'
                 }
                 filteredDescription="Coba sesuaikan kata kunci pencarian atau ubah filter status yang diterapkan."
@@ -159,7 +160,7 @@ export default function PembimbingTable({
                   item.pembimbing?.nama_lengkap || item.pembimbing?.dosen?.nama_lengkap;
                 const pembimbingKode =
                   item.pembimbing?.kode_dosen || item.pembimbing?.dosen?.kode_dosen;
-                const pembimbingSumber = item.pembimbing?.sumber_penugasan;
+                const pembimbingSumber = item.pembimbing?.tipe ?? item.pembimbing?.sumber_penugasan;
                 const showSupervisorSource = pembimbingSumber === 'WARISAN' || pembimbingSumber === 'DIGANTI';
 
                 return (
@@ -222,7 +223,7 @@ export default function PembimbingTable({
 
                     {/* Dosen Usulan Mahasiswa (KP) atau Pilihan Topik (ISCP) */}
                     <td className="px-4 py-3.5">
-                      {isIscp ? (
+                      {hasInheritance ? (
                         <div className="space-y-0.5">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${
@@ -263,7 +264,7 @@ export default function PembimbingTable({
                                 </span>
                               )}
                               {showSupervisorSource && (
-                                <SupervisorSourceBadge source={pembimbingSumber} />
+                                <SupervisorSourceBadge source={pembimbingSumber} stage={stage} />
                               )}
                             </div>
                           )}
@@ -280,6 +281,7 @@ export default function PembimbingTable({
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <FinalisasiStatusBadge
                         status={item.status_finalisasi}
+                        stage={stage}
                         reasons={item.alasan || item.reasons}
                       />
                       {item.draf_pembimbing?.pilihan && <p className="mt-1 text-xs text-brand">
@@ -294,7 +296,7 @@ export default function PembimbingTable({
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                          title="Wariskan Dosen Pembimbing KP untuk ISCP"
+                          title={`Wariskan Dosen Pembimbing ${supervisorSourceStage(stage)} untuk ${stage}`}
                         >
                           <IconCheckCircle className="size-3" />
                           <span>Susun draf warisan</span>
