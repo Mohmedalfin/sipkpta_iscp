@@ -103,7 +103,7 @@ export async function getDosen(prisma, id) {
   return publicDosen(record);
 }
 
-export async function createDosen(prisma, input) {
+export async function createDosen(prisma, actorUserId, input) {
   const prodiId = await authorizedProdiId(prisma);
   if (input.program_studi_id !== prodiId) {
     throw new MasterDosenError(403, 'PRODI_FORBIDDEN', 'Prodi tidak diizinkan.');
@@ -111,6 +111,13 @@ export async function createDosen(prisma, input) {
   const passwordHash = await hashPassword(birthDatePassword(input.tanggal_lahir));
   try {
     const record = await prisma.$transaction(async (tx) => {
+      const role = await tx.role.findUnique({
+        where: { kode_peran: 'PEMBIMBING' },
+        select: { id: true },
+      });
+      if (!role) {
+        throw new MasterDosenError(503, 'ROLE_UNAVAILABLE', 'Role Pembimbing belum tersedia.');
+      }
       const user = await tx.user.create({
         data: {
           login_id: input.kode_dosen,
@@ -120,7 +127,7 @@ export async function createDosen(prisma, input) {
         },
         select: { id: true },
       });
-      return tx.dosen.create({
+      const dosen = await tx.dosen.create({
         data: {
           user_id: user.id,
           program_studi_id: prodiId,
@@ -134,6 +141,14 @@ export async function createDosen(prisma, input) {
         },
         select: dosenSelect,
       });
+      await tx.userRole.create({
+        data: {
+          user_id: user.id,
+          role_id: role.id,
+          assigned_by_user_id: actorUserId,
+        },
+      });
+      return dosen;
     });
     return publicDosen(record);
   } catch (error) {

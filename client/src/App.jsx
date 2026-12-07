@@ -31,6 +31,7 @@ const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage
 const PengajuanTaPage = lazy(() => import('./pages/mahasiswa/PengajuanTaPage.jsx'));
 const VerifikasiPengajuanIscpPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanIscpPage.jsx'));
 const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanTaPage.jsx'));
+const ManajemenAkunPage = lazy(() => import('./pages/admin-prodi/ManajemenAkunPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
 const PenyelesaianIscpPage = lazy(() => import('./pages/pembimbing/PenyelesaianIscpPage.jsx'));
@@ -123,6 +124,7 @@ export default function App() {
         <Route path="dashboard" element={<DashboardAdminProdiPage />} />
         <Route path="master/mahasiswa" element={<MasterMahasiswaPage />} />
         <Route path="master/dosen" element={<MasterDosenPage />} />
+        <Route path="manajemen-akun" element={<LoadedPage><ManajemenAkunPage /></LoadedPage>} />
         <Route path="verifikasi-data-diri" element={<VerifikasiDataDiriPage />} />
         <Route path="verifikasi-pengajuan-kp" element={<VerifikasiPengajuanKpPage />} />
         <Route path="verifikasi-pengajuan-iscp" element={<LoadedPage><VerifikasiPengajuanIscpPage /></LoadedPage>} />

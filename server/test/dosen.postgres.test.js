@@ -8,6 +8,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { hashPassword, verifyPassword } from '../src/security/password.js';
+import { createDosen } from '../src/services/dosen.service.js';
 
 const TEST_DATABASE = 'sipkita_master_dosen_test';
 const shouldRun = process.env.SIPKITA_DOSEN_REAL_DB === '1';
@@ -64,6 +65,10 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
       data: { kode_peran: 'ADMIN_PRODI', nama_peran: 'Admin Prodi Test' },
     });
     created.roles.push(adminRole.id);
+    const pembimbingRole = await prisma.role.create({
+      data: { kode_peran: 'PEMBIMBING', nama_peran: 'Pembimbing Test' },
+    });
+    created.roles.push(pembimbingRole.id);
     const admin = await prisma.user.create({
       data: {
         login_id: `test.admin.${randomUUID().slice(0, 8)}`,
@@ -108,24 +113,22 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
     created.users.push(dosenUser.id);
     assert.equal(dosenUser.email, payload.email);
     assert.equal(await verifyPassword('05041980', dosenUser.password_hash), true);
-    assert.equal(await prisma.userRole.count({ where: { user_id: dosenUser.id } }), 0);
+    assert.deepEqual(await prisma.userRole.findMany({
+      where: { user_id: dosenUser.id }, select: { role_id: true, assigned_by_user_id: true },
+    }), [{ role_id: pembimbingRole.id, assigned_by_user_id: admin.id }]);
     assert.equal(await prisma.dosen.count({
       where: { id: dosenId, user_id: dosenUser.id, program_studi_id: prodi.id },
     }), 1);
 
-    const noRoleLogin = await request(base, '/api/auth/login', {
+    const dosenLogin = await request(base, '/api/auth/login', {
       method: 'POST', body: { login_id: payload.kode_dosen, password: '05041980' },
     });
-    assert.equal(noRoleLogin.status, 401);
-    const noRoleSessionId = randomUUID();
-    await prisma.authSession.create({
-      data: {
-        id: noRoleSessionId, user_id: dosenUser.id,
-        role_version: 0, expires_at: new Date(Date.now() + 60 * 60 * 1000),
-      },
-    });
-    const noRoleToken = (await signAccessToken(dosenUser.id, noRoleSessionId, null, 0)).token;
-    assert.equal((await request(base, '/api/master/dosen', { token: noRoleToken })).status, 401);
+    assert.equal(dosenLogin.status, 200);
+    assert.deepEqual(dosenLogin.body.data.user.roles, ['PEMBIMBING']);
+    assert.equal(dosenLogin.body.data.user.activeRole, 'PEMBIMBING');
+    const dosenToken = dosenLogin.body.data.accessToken;
+    assert.equal((await request(base, '/api/master/dosen', { token: dosenToken })).status, 403);
+    const dosenSession = await prisma.authSession.findFirstOrThrow({ where: { user_id: dosenUser.id } });
 
     const list = await request(base, '/api/master/dosen?page=1&limit=5&search=Integration', {
       token: adminToken,
@@ -151,9 +154,7 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
     assert.equal(patched.body.data.email, 'baru@example.test');
     assert.equal((await prisma.user.findUnique({ where: { id: dosenUser.id } })).password_hash, originalHash);
     assert.equal(JSON.stringify(patched.body).includes('password_hash'), false);
-    assert.equal((await request(base, '/api/auth/login', {
-      method: 'POST', body: { login_id: payload.kode_dosen, password: '05041980' },
-    })).status, 401);
+    assert.equal((await request(base, '/api/auth/me', { token: dosenToken })).status, 200);
 
     const beforeDuplicate = await counts(prisma);
     const duplicate = await request(base, '/api/master/dosen', {
@@ -169,6 +170,12 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
     });
     assert.equal(rollback.status, 409);
     assert.equal(await prisma.user.count({ where: { login_id: rollbackCode } }), 0);
+    assert.deepEqual(await counts(prisma), beforeDuplicate);
+    // Aktor yang tidak ada memicu kegagalan FK saat relasi role disimpan.
+    await assert.rejects(createDosen(prisma, 0, {
+      ...payload, kode_dosen: rollbackCode, nidn: '0123456788',
+      email: 'rollback-role@example.test', tanggal_lahir: new Date(payload.tanggal_lahir),
+    }), { code: 'P2003' });
     assert.deepEqual(await counts(prisma), beforeDuplicate);
 
     const reviewerRole = await prisma.role.create({
@@ -221,7 +228,7 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
     assert.equal(inactive.status, 200);
     assert.equal(inactive.body.data.status_data, 'AKTIF');
     assert.equal(await prisma.authSession.count({ where: { user_id: dosenUser.id, revoked_at: null } }), 0);
-    assert.equal((await request(base, '/api/auth/me', { token: noRoleToken })).status, 401);
+    assert.equal((await request(base, '/api/auth/me', { token: dosenToken })).status, 401);
     assert.equal((await request(base, `/api/master/dosen/${dosenId}/status`, {
       method: 'PATCH', token: adminToken, body: { status_akun: 'AKTIF' },
     })).status, 200);
@@ -229,7 +236,8 @@ test('Master Dosen: integrasi HTTP dan PostgreSQL terisolasi', { skip: !shouldRu
     assert.equal((await request(base, `/api/master/dosen/${dosenId}`, {
       method: 'DELETE', token: adminToken,
     })).status, 409);
-    await prisma.authSession.delete({ where: { id: noRoleSessionId } });
+    await prisma.refreshToken.deleteMany({ where: { session_id: dosenSession.id } });
+    await prisma.authSession.delete({ where: { id: dosenSession.id } });
     assert.equal((await request(base, `/api/master/dosen/${dosenId}`, {
       method: 'DELETE', token: adminToken,
     })).status, 204);

@@ -71,7 +71,7 @@ const lecturerSelect = { id: true, kode_dosen: true, nama_lengkap: true };
 
 async function candidate(prisma, id, prodiId) {
   const dosen = await prisma.dosen.findFirst({ where: { id, ...reviewerCandidateWhere(prodiId) },
-    select: { ...lecturerSelect, user_id: true } });
+    select: { ...lecturerSelect, user_id: true, program_studi_id: true } });
   if (!dosen) throw new PenugasanReviewerKpError(422, 'INVALID_REVIEWER', 'Dosen bukan kandidat Reviewer aktif pada Prodi ini.');
   return dosen;
 }
@@ -243,6 +243,8 @@ async function requireReviewerMutable(tx, id) {
 
 async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null) {
   await requireAssignmentQuota(tx, 'REVIEWER', id, dosen.id);
+  // Kuota mengambil lock yang juga digunakan saat role Reviewer diubah.
+  await candidate(tx, dosen.id, dosen.program_studi_id);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: dosen.id, jenis_penugasan: JENIS,
     sumber_penugasan: SUMBER, ditetapkan_oleh_user_id: actorUserId,

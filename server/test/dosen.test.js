@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { createApp } from '../src/app.js';
-import { login } from '../src/services/auth.service.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { verifyPassword } from '../src/security/password.js';
 
 process.env.JWT_ACCESS_SECRET_BASE64 ||= randomBytes(32).toString('base64url');
 
-function fakePrisma({ prodiIds = [1], failProfile = false } = {}) {
+function fakePrisma({ prodiIds = [1], failProfile = false, failRole = false, hasPembimbing = true } = {}) {
+  const pembimbing = { id: 3, kode_peran: 'PEMBIMBING' };
   const state = {
     prodis: prodiIds.map((id) => ({ id, kode_prodi: `P${id}`, nama_prodi: `Prodi ${id}` })),
     users: [{ id: 1, login_id: 'admin.prodi', email: 'admin@example.test', status_akun: 'AKTIF',
@@ -41,6 +41,18 @@ function fakePrisma({ prodiIds = [1], failProfile = false } = {}) {
     jadwalProses: { async findMany() { return []; } },
     state,
     programStudi: { async findMany({ take }) { return state.prodis.slice(0, take); } },
+    role: {
+      async findUnique({ where }) {
+        return hasPembimbing && where.kode_peran === pembimbing.kode_peran ? pembimbing : null;
+      },
+    },
+    userRole: {
+      async create({ data }) {
+        if (failRole) throw new Error('simulated role membership failure');
+        const user = state.users.find(({ id }) => id === data.user_id);
+        user.user_roles_diperoleh.push({ ...data, role: pembimbing });
+      },
+    },
     user: {
       async findUnique({ where }) {
         return state.users.find((user) =>
@@ -140,7 +152,7 @@ const payload = {
   tanggal_lahir: '1980-04-05',
 };
 
-test('master dosen: POST, list, detail, PATCH dan akun awal tanpa role', async () => {
+test('master dosen: POST dengan role Pembimbing, list, detail dan PATCH', async () => {
   const prisma = fakePrisma();
   await withServer(prisma, async (base, token) => {
     const created = await request(base, token, '', 'POST', payload);
@@ -148,9 +160,10 @@ test('master dosen: POST, list, detail, PATCH dan akun awal tanpa role', async (
     assert.equal(created.body.data.kode_dosen, payload.kode_dosen);
     assert.equal(JSON.stringify(created.body).includes('password_hash'), false);
     assert.equal(prisma.state.users[1].login_id, payload.kode_dosen);
-    assert.equal(prisma.state.users[1].user_roles_diperoleh.length, 0);
+    const memberships = prisma.state.users[1].user_roles_diperoleh;
+    assert.deepEqual(memberships.map(({ role }) => role.kode_peran), ['PEMBIMBING']);
+    assert.equal(memberships[0].assigned_by_user_id, 1);
     assert.equal(await verifyPassword('05041980', prisma.state.users[1].password_hash), true);
-    assert.equal(await login(prisma, payload.kode_dosen, '05041980'), null);
     const originalHash = prisma.state.users[1].password_hash;
 
     const listed = await request(base, token, '?page=1&limit=5&search=dosen');
@@ -203,6 +216,32 @@ test('master dosen: kegagalan profil me-rollback User', async () => {
   } finally {
     console.error = originalError;
   }
+  assert.equal(prisma.state.users.length, 1);
+  assert.equal(prisma.state.dosen.length, 0);
+});
+
+test('master dosen: kegagalan pemasangan role me-rollback akun dan profil', async () => {
+  const prisma = fakePrisma({ failRole: true });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await withServer(prisma, async (base, token) => {
+      assert.equal((await request(base, token, '', 'POST', payload)).status, 500);
+    });
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(prisma.state.users.length, 1);
+  assert.equal(prisma.state.dosen.length, 0);
+});
+
+test('master dosen: role Pembimbing yang belum tersedia menolak pembuatan akun', async () => {
+  const prisma = fakePrisma({ hasPembimbing: false });
+  await withServer(prisma, async (base, token) => {
+    const result = await request(base, token, '', 'POST', payload);
+    assert.equal(result.status, 503);
+    assert.equal(result.body.error.code, 'ROLE_UNAVAILABLE');
+  });
   assert.equal(prisma.state.users.length, 1);
   assert.equal(prisma.state.dosen.length, 0);
 });

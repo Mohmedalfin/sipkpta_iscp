@@ -38,7 +38,24 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     assert.equal(matches.length, 1);
     assert.deepEqual({ ...matches[0].methods }, { get: true });
   }
-  const existing = routes.filter(({ path }) => !addedPaths.has(path));
+  const additionalRoutes = new Set();
+  for (const [mount, path, method] of [
+    ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
+    ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
+    ['/api/admin-prodi', '/accounts', 'get'],
+    ['/api/admin-prodi', '/accounts/:userId', 'get'],
+    ['/api/admin-prodi', '/manageable-roles', 'get'],
+    ['/api/admin-prodi', '/accounts/:userId/roles', 'post'],
+    ['/api/admin-prodi', '/accounts/:userId/roles/:roleCode/revoke', 'post'],
+    ['/api/admin-prodi', '/accounts/:userId/role-history', 'get'],
+  ]) {
+    const matches = routes.filter((route) => route.path === path && route.scope.length === 1
+      && new RegExp(route.scope[0]).test(mount));
+    assert.equal(matches.length, 1);
+    assert.deepEqual({ ...matches[0].methods }, { [method]: true });
+    additionalRoutes.add(matches[0]);
+  }
+  const existing = routes.filter((route) => !addedPaths.has(route.path) && !additionalRoutes.has(route));
   assert.equal(existing.length, baseline.routeCount);
   assert.equal(hash(existing.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
 });

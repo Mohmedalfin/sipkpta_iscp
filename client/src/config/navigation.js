@@ -196,6 +196,11 @@ export const ADMIN_PRODI_NAVIGATION = [
     group: 'Pengaturan',
     items: [{
       type: 'link',
+      label: 'Manajemen Akun',
+      to: '/admin-prodi/manajemen-akun',
+      icon: IconUsers,
+    }, {
+      type: 'link',
       label: 'Pengaturan Akademik',
       to: '/admin-prodi/pengaturan-akademik',
       icon: IconCalendarClock,
@@ -397,6 +402,10 @@ export const ROUTE_BREADCRUMBS = {
   '/admin-prodi/master/dosen': [
     { label: 'Master Data' },
     { label: 'Data Dosen' },
+  ],
+  '/admin-prodi/manajemen-akun': [
+    { label: 'Pengaturan' },
+    { label: 'Manajemen Akun' },
   ],
   '/admin-prodi/pengaturan-akademik': [
     { label: 'Pengaturan' },

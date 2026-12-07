@@ -125,6 +125,26 @@ async function inheritIfReady(tx, row, actorUserId, publishedDraft = false, stag
   }
   // The lecturer lock also orders this write against manual quota checks.
   await lockSemesterQuota(tx, 'PEMBIMBING', row.dosen_warisan_id);
+  let eligibleLecturer;
+  try {
+    // Transaksi pemeriksaan dapat memakai Serializable. Kunci membership untuk mendeteksi snapshot yang sudah usang.
+    [eligibleLecturer] = await tx.$queryRaw`SELECT ur.user_id FROM dosen d
+      JOIN users u ON u.id = d.user_id
+      JOIN user_roles ur ON ur.user_id = u.id
+      JOIN roles r ON r.id = ur.role_id
+      WHERE d.id = ${row.dosen_warisan_id} AND r.kode_peran = ${JENIS}
+        AND d.status_data = 'AKTIF' AND u.status_akun = 'AKTIF'
+      FOR KEY SHARE OF ur`;
+  } catch (error) {
+    if (error.code === 'P2010' && error.meta?.code === '40001') {
+      conflict('CONCURRENT_UPDATE', 'Role Pembimbing berubah bersamaan. Silakan muat ulang dan coba lagi.');
+    }
+    throw error;
+  }
+  if (!eligibleLecturer) {
+    const current = await readRegularFinalization(tx, row.id, undefined, stage);
+    return { result: 'not_inherited', ...presentRegularFinalization(current) };
+  }
   try {
     await requireAssignmentPeriod(tx, row.periode_akademik_id);
   } catch (error) {
@@ -195,6 +215,7 @@ export async function assignRegularSupervisorInTransaction(tx, row, prodi, actor
   await requireSupervisorDisposition(tx, stage, row.periode_akademik_id);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
   await requireAssignmentQuota(tx, 'PEMBIMBING', id, input.dosenId);
+  await requireSupervisorCandidate(tx, input.dosenId, prodi);
   await createSupervisor(tx, {
     id,
     dosenId: input.dosenId,
@@ -225,6 +246,7 @@ export async function replaceRegularSupervisorInTransaction(tx, row, prodi, acto
   await requireSupervisorDisposition(tx, stage, row.periode_akademik_id);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
   await requireAssignmentQuota(tx, 'PEMBIMBING', id, input.dosenId);
+  await requireSupervisorCandidate(tx, input.dosenId, prodi);
   const now = new Date();
   await tx.penugasanDosen.update({
     where: {

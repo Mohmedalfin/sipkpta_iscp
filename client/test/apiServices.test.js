@@ -3,6 +3,8 @@ import test from 'node:test';
 import axios from 'axios';
 import api from '../src/services/api.js';
 import { getSession, saveSession } from '../src/services/session.js';
+import { login, selectActiveRole } from '../src/services/auth.js';
+import { changeAccountRole, fetchAccount, fetchAccounts, fetchManageableRoles } from '../src/services/accountManagement.js';
 import { apiBlobErrorMessage, apiErrorMessage } from '../src/services/apiError.js';
 import { fetchMahasiswaList, mahasiswaErrorMessage } from '../src/services/masterMahasiswa.js';
 import { fetchDosenList } from '../src/services/masterDosen.js';
@@ -10,6 +12,64 @@ import { fetchAdminDataDiriList } from '../src/services/adminDataDiri.js';
 import { listSettings } from '../src/services/academicSettings.js';
 import { approveSelectedAdminKp } from '../src/services/adminPengajuanKp.js';
 import { fetchReviewerTasks, fetchReviewerTask, fetchReviewerPdf, reviewerError } from '../src/services/reviewerKp.js';
+
+test('login multi-role dan switch memakai token baru serta mempertahankan refresh token', async (t) => {
+  const previous = globalThis.sessionStorage;
+  const storage = new Map();
+  globalThis.sessionStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  t.after(() => { globalThis.sessionStorage = previous; });
+  const user = { id: 7, login_id: 'dosen-uji', roles: ['KAPRODI', 'PEMBIMBING', 'REVIEWER'] };
+  const credentials = { login_id: user.login_id, password: 'password-fixture' };
+  const post = t.mock.method(api, 'post', async (path, body) => ({ data: { data: path === '/api/auth/login'
+    ? { accessToken: 'login-token', refreshToken: 'refresh-fixture', user: { ...user, activeRole: null } }
+    : { accessToken: `token-${body.role}`, user: { ...user, activeRole: body.role } },
+  } }));
+
+  assert.deepEqual(saveSession(await login(credentials)).user, { ...user, activeRole: null });
+  for (const role of ['PEMBIMBING', 'REVIEWER', 'KAPRODI']) {
+    saveSession(await selectActiveRole(role));
+    assert.equal(getSession().user.activeRole, role);
+    assert.deepEqual(getSession().user.roles, user.roles);
+    assert.equal(getSession().accessToken, `token-${role}`);
+    assert.equal(getSession().refreshToken, 'refresh-fixture');
+  }
+  assert.deepEqual(post.mock.calls.map(({ arguments: args }) => args), [
+    ['/api/auth/login', credentials],
+    ...['PEMBIMBING', 'REVIEWER', 'KAPRODI'].map((role) => ['/api/auth/active-role', { role }]),
+  ]);
+});
+
+test('Manajemen Akun memakai kontrak daftar, detail dan mutasi role tanpa input alasan', async (t) => {
+  const signal = new AbortController().signal;
+  const data = { items: [], pagination: { page: 1, limit: 20, total: 0 } };
+  const get = t.mock.method(api, 'get', async (_path, config) => {
+    assert.equal(config.signal, signal);
+    return { data: { success: true, data } };
+  });
+  const post = t.mock.method(api, 'post', async () => ({ data: { success: true, data: { user_id: 12 } } }));
+  const params = { type: 'DOSEN', page: 1, limit: 20, status: 'AKTIF', search: 'Dosen' };
+  assert.deepEqual(await fetchAccounts(params, signal), data);
+  await fetchAccount(12, signal);
+  await fetchManageableRoles(signal);
+  assert.deepEqual(get.mock.calls.map(({ arguments: args }) => args), [
+    ['/api/admin-prodi/accounts', { params, signal }],
+    ['/api/admin-prodi/accounts/12', { signal }],
+    ['/api/admin-prodi/manageable-roles', { signal }],
+  ]);
+  const input = { code: 'REVIEWER' };
+  assert.deepEqual(await changeAccountRole(12, input), { user_id: 12 });
+  await changeAccountRole(12, { ...input, revoke: true });
+  await changeAccountRole(12, { code: 'PEMBIMBING', revoke: true });
+  assert.deepEqual(post.mock.calls.map(({ arguments: args }) => args), [
+    ['/api/admin-prodi/accounts/12/roles', { role_code: 'REVIEWER' }],
+    ['/api/admin-prodi/accounts/12/roles/REVIEWER/revoke', {}],
+    ['/api/admin-prodi/accounts/12/roles/PEMBIMBING/revoke', {}],
+  ]);
+});
 
 test('ACC administratif terpilih mengirim ID dan snapshot dalam satu request', async (t) => {
   const rows = [{ id: 8, expected_snapshot: 'a'.repeat(64) }, { id: 9, expected_snapshot: 'b'.repeat(64) }];

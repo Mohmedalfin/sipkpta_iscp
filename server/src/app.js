@@ -29,6 +29,7 @@ import { createBimbinganMahasiswaRoutes } from './routes/bimbingan-mahasiswa.rou
 import { createBimbinganPembimbingRoutes } from './routes/bimbingan-pembimbing.routes.js';
 import { createStudentCompletionRoutes, createSupervisorCompletionRoutes } from './routes/penyelesaian-kp.routes.js';
 import { createKonfigurasiAkademikRoutes } from './routes/konfigurasi-akademik.routes.js';
+import { createAccountManagementRoutes } from './routes/manajemen-akun.routes.js';
 import { createKetersediaanAkademikRoutes } from './routes/ketersediaan-akademik.routes.js';
 import { openapiSpecification } from './config/swagger.js';
 
@@ -97,6 +98,7 @@ export function createApp({ prisma = getPrisma(), mailService = createMailServic
   app.use('/api/admin-prodi/pengajuan-ta', createAdminPengajuanTaRoutes({ prisma }));
   app.use('/api/admin-prodi/pengajuan', createAdminPengajuanKpRoutes({ prisma }));
   app.use('/api/admin-prodi/konfigurasi', createKonfigurasiAkademikRoutes({ prisma }));
+  app.use('/api/admin-prodi', createAccountManagementRoutes({ prisma }));
   app.use('/api/konfigurasi/akademik', createKetersediaanAkademikRoutes({ prisma }));
   app.use('/api/kaprodi', createKaprodiWorkspaceRoutes({ prisma }));
   app.use('/api/kaprodi', createPenugasanReviewerRoutes({ prisma }));

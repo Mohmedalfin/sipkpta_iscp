@@ -234,6 +234,7 @@ export async function assignKpSupervisorInTransaction(tx, actorUserId, prodiId, 
   await requireKpDisposition(tx, item);
   await candidate(tx, dosenId, prodiId);
   await requireAssignmentQuota(tx, 'PEMBIMBING', id, dosenId);
+  await candidate(tx, dosenId, prodiId);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: dosenId, jenis_penugasan: 'PEMBIMBING',
     sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',
@@ -312,6 +313,7 @@ export async function replaceKpSupervisorInTransaction(tx, actorUserId, prodiId,
   await tx.penugasanDosen.update({ where: { id: old.id }, data: {
     status_penugasan: 'NONAKTIF', berakhir_at: now, alasan_perubahan: reason } });
   await requireAssignmentQuota(tx, 'PEMBIMBING', id, newDosenId);
+  await candidate(tx, newDosenId, prodiId);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: newDosenId, jenis_penugasan: 'PEMBIMBING',
     sumber_penugasan: 'KAPRODI', status_penugasan: 'AKTIF',

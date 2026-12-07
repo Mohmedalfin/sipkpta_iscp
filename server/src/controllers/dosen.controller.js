@@ -125,7 +125,8 @@ export function createDosenController(prisma) {
     const input = parseDosenBody(request.body, true);
     if (!input) return validationError(response);
     try {
-      response.status(201).json({ success: true, data: await createDosen(prisma, input) });
+      const data = await createDosen(prisma, request.auth.user.id, input);
+      response.status(201).json({ success: true, data });
     } catch (error) {
       respondError(error, response, next);
     }

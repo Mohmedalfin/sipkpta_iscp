@@ -8,7 +8,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { hashPassword, verifyPassword } from '../src/security/password.js';
-import { confirmImport } from '../src/services/master-import.service.js';
+import { parseDosenBody } from '../src/controllers/dosen.controller.js';
+import { confirmImport, previewImport } from '../src/services/master-import.service.js';
 
 const shouldRun = process.env.SIPKITA_IMPORT_REAL_DB === '1';
 
@@ -74,6 +75,9 @@ test('Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL teris
       });
       const studentRole = await prisma.role.create({
         data: { kode_peran: 'MAHASISWA', nama_peran: 'Mahasiswa Test' },
+      });
+      const pembimbingRole = await prisma.role.create({
+        data: { kode_peran: 'PEMBIMBING', nama_peran: 'Pembimbing Test' },
       });
       const reviewerRole = await prisma.role.create({
         data: { kode_peran: 'REVIEWER', nama_peran: 'Reviewer Test' },
@@ -329,7 +333,22 @@ test('Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL teris
       assert.equal(await prisma.dosen.count({ where: { kode_dosen: 'D001', nidn: '000123' } }), 1);
       const dosenUser = await prisma.user.findUnique({ where: { login_id: 'D001' } });
       assert.equal(await verifyPassword('05041980', dosenUser.password_hash), true);
-      assert.equal(await prisma.userRole.count({ where: { user_id: dosenUser.id } }), 0);
+      const expectedMembership = [{ role_id: pembimbingRole.id, assigned_by_user_id: admin.id }];
+      const dosenMemberships = () => prisma.userRole.findMany({
+        where: { user_id: dosenUser.id }, select: { role_id: true, assigned_by_user_id: true },
+      });
+      assert.deepEqual(await dosenMemberships(), expectedMembership);
+      const duplicateCsv = Buffer.from(csv(dosenHeaders, [
+        ['D001', '000123', 'Dosen Satu', '1980-04-05', 'dosen1@example.test'],
+      ]));
+      const duplicatePreview = await previewImport(prisma, 'dosen', admin.id, {
+        originalname: 'master.csv', buffer: duplicateCsv, size: duplicateCsv.length,
+      }, parseDosenBody);
+      assert.equal(duplicatePreview.valid, 0);
+      assert.equal(duplicatePreview.invalid, 1);
+      const replay = await confirmImport(prisma, 'dosen', admin.id, dosenPreview.body.data.previewId, parseDosenBody);
+      assert.deepEqual(replay, dosenCommit.body.data);
+      assert.deepEqual(await dosenMemberships(), expectedMembership);
       assert.equal((await request(base, '/api/master/dosen/import', {
         method: 'POST', token: reviewerToken,
         body: { previewId: dosenPreview.body.data.previewId, confirmValidOnly: true },
@@ -365,7 +384,7 @@ test('Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL teris
           await prisma.userRole.deleteMany({ where: { user_id: { in: userIds } } });
           await prisma.user.deleteMany({ where: { id: { in: userIds } } });
         }
-        await prisma.role.deleteMany({ where: { kode_peran: { in: ['ADMIN_PRODI', 'MAHASISWA', 'REVIEWER'] } } });
+        await prisma.role.deleteMany({ where: { kode_peran: { in: ['ADMIN_PRODI', 'MAHASISWA', 'PEMBIMBING', 'REVIEWER'] } } });
         await prisma.programStudi.deleteMany({ where: { kode_prodi: { in: ['IMPORT_TEST', 'IMPORT_OTHER'] } } });
         assert.deepEqual(await counts(prisma), {
           users: 0, mahasiswa: 0, dosen: 0, userRoles: 0,

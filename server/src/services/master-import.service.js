@@ -309,7 +309,7 @@ export async function confirmImport(prisma, kind, actorUserId, id, validate) {
       try {
         const input = current.inputs.get(row.row);
         if (kind === 'mahasiswa') await createMahasiswa(prisma, actorUserId, input);
-        else await createDosen(prisma, input);
+        else await createDosen(prisma, actorUserId, input);
         imported++;
       } catch (error) {
         addError(errors, row.row, null, error.status === 409 ? 'Data sudah terdaftar saat impor' : 'Gagal menyimpan baris');
