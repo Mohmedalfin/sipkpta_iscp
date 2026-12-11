@@ -18,8 +18,6 @@ function ProgressItem({ queue }) {
           className="mt-2.5 h-2" />
         <p className="mt-2 text-xs text-secondary">{summary}</p>
       </> : <p className="mt-2.5 text-xs text-secondary">{queue.total === 0 ? emptyText : 'Data belum tersedia.'}</p>}
-      {queue.belumLengkap > 0 &&
-        <p className="mt-1 text-xs text-muted">{queue.belumLengkap} mahasiswa belum melengkapi dokumen.</p>}
     </li>
   );
 }
