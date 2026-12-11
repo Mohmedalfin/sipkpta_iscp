@@ -98,12 +98,6 @@ export function AdminDashboardQueues({ allQueues }) {
           </tbody>
         </table>
       </div>
-      <ul className="mt-2 space-y-1 text-xs text-muted">
-        <li>Antrean Data Diri mencakup seluruh Prodi. Antrean pengajuan mengikuti periode yang dipilih.</li>
-        <li>Menunggu Perbaikan berarti hasil pemeriksaan meminta mahasiswa memperbaiki data, berkas, atau nilai. Satu pengajuan
-          dapat tercatat di Perlu Diperiksa dan Menunggu Perbaikan sekaligus bila berkas dan nilainya berbeda status.</li>
-        <li>Tanda — berarti kolom tidak berlaku untuk antrean tersebut atau datanya belum tersedia.</li>
-      </ul>
     </section>
   );
 }
