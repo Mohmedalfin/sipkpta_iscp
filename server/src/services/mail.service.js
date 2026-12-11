@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { buildPasswordResetEmail } from './password-reset-email.js';
 
 function requiredValue(value, name) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -34,15 +35,6 @@ function readMailConfig(environment) {
   return { host, port, secure, user, password, from, resetUrl };
 }
 
-function resetInstructions(resetUrl, token) {
-  if (!resetUrl) {
-    return `Token reset: ${token}`;
-  }
-  const url = new URL(resetUrl);
-  url.searchParams.set('token', token);
-  return `Tautan reset: ${url.toString()}`;
-}
-
 export function createMailService({
   environment = process.env,
   createTransport = nodemailer.createTransport,
@@ -67,13 +59,7 @@ export function createMailService({
       await smtp.sendMail({
         from: config.from,
         to,
-        subject: 'Reset password SIPKITA',
-        text: [
-          'Permintaan reset password SIPKITA telah diterima.',
-          resetInstructions(config.resetUrl, token),
-          `Token berlaku selama ${expiresMinutes} menit dan hanya dapat digunakan satu kali.`,
-          'Abaikan email ini jika Anda tidak meminta reset password.',
-        ].join('\n\n'),
+        ...buildPasswordResetEmail({ resetUrl: config.resetUrl, token, expiresMinutes }),
       });
     },
   };
