@@ -5,6 +5,31 @@ export function selectAdminDashboardPeriod(periods, selectedId) {
     null;
 }
 
+/** Menyeragamkan ringkasan verifikasi Data Diri dengan bentuk antrean pengajuan. */
+export function toIdentityQueue(result, to) {
+  const summary = result?.summary;
+  return {
+    code: 'Data Diri', to,
+    perluDiperiksa: summary?.belumDiverifikasi,
+    perluPerbaikan: summary?.perluPerbaikan,
+    belumLengkap: summary?.belumLengkap,
+    selesai: summary?.terverifikasi,
+    total: result?.pagination?.total_items,
+  };
+}
+
+/** Menyeragamkan ringkasan pengajuan per tahap; `selesai` berarti pengajuan berstatus ACC. */
+export function toApplicationQueue(code, result, to) {
+  const { sudahAcc, ...summary } = result?.summary ?? {};
+  return { code, to, ...summary, selesai: sudahAcc, total: result?.pagination?.total };
+}
+
+/** Rasio selesai 0–1, atau null bila data belum tersedia/tidak ada yang dihitung. */
+export function adminQueueProgress({ selesai, total }) {
+  if (!Number.isInteger(selesai) || !Number.isInteger(total) || total <= 0) return null;
+  return Math.min(selesai / total, 1);
+}
+
 export function adminQueueTotal(queues, field) {
   if (!queues.every((queue) => Number.isInteger(queue[field]))) return null;
   return queues.reduce((total, queue) => total + queue[field], 0);

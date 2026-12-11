@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import ProgressBar from '../../common/ProgressBar.jsx';
 import { IconChevronRight, IconClipboardCheck, IconClock, IconDocumentText } from '../../common/Icons.jsx';
 import { APPLICATION_TYPE_LABEL, dashboardGuidancePath, dashboardGuidanceSessions,
   GUIDANCE_COMPLETION_LABELS } from '../../../utils/studentDashboard.js';
@@ -7,11 +8,8 @@ import { dashboardPanelClass } from './DashboardOverview.jsx';
 function SessionProgress({ count, target }) {
   return (
     <div className="flex items-center gap-3">
-      <div role="progressbar" aria-label="Progres sesi tervalidasi" aria-valuemin={0} aria-valuemax={target}
-        aria-valuenow={Math.min(count, target)} aria-valuetext={`${count} dari ${target} sesi tervalidasi`}
-        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-subtle">
-        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(count / target, 1) * 100}%` }} />
-      </div>
+      <ProgressBar value={count} max={target} label="Progres sesi tervalidasi"
+        valueText={`${count} dari ${target} sesi tervalidasi`} />
       <span className="shrink-0 text-xs font-medium text-secondary">{count} / {target} sesi</span>
     </div>
   );

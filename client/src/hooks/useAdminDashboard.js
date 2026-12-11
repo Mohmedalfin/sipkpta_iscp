@@ -6,13 +6,17 @@ import { fetchAdminKpApplications } from '../services/adminPengajuanKp.js';
 import { adminIscpApplicationApi } from '../services/adminPengajuanIscp.js';
 import { adminTaApplicationApi } from '../services/adminPengajuanTa.js';
 import { ADMIN_ISCP_LIST_QUERY, ADMIN_TA_LIST_QUERY } from '../services/realtimeQueries.js';
-import { selectAdminDashboardPeriod } from '../utils/adminDashboard.js';
+import { selectAdminDashboardPeriod, toApplicationQueue, toIdentityQueue } from '../utils/adminDashboard.js';
 
+const IDENTITY_QUEUE_PATH = '/admin-prodi/verifikasi-data-diri';
 const stages = [
   { code: 'KP', family: 'admin-kp-list', fetch: fetchAdminKpApplications },
   { code: 'ISCP', family: ADMIN_ISCP_LIST_QUERY, fetch: adminIscpApplicationApi.list },
   { code: 'TA', family: ADMIN_TA_LIST_QUERY, fetch: adminTaApplicationApi.list },
 ];
+
+const stageQueuePath = (code, periodId) =>
+  `/admin-prodi/verifikasi-pengajuan-${code.toLowerCase()}` + (periodId ? `?periode=${periodId}` : '');
 
 export default function useAdminDashboard() {
   const [selection, setSelection] = useState('');
@@ -37,18 +41,14 @@ export default function useAdminDashboard() {
     queryFn: ({ signal }) => listSettings('schedules', { periode: periodId, jenis_proses: 'PENGAJUAN_REGULER', limit: 20 }, { signal }),
     enabled: Boolean(periodId),
   });
-  const queues = stages.map(({ code }, index) => ({
-    code, ...applications[index].data?.summary,
-    to: `/admin-prodi/verifikasi-pengajuan-${code.toLowerCase()}` + (periodId ? `?periode=${periodId}` : ''),
-  }));
-  const personalQueue = {
-    code: 'Data Diri', to: '/admin-prodi/verifikasi-data-diri',
-    perluDiperiksa: identity.data?.summary?.belumDiverifikasi,
-  };
+  const queues = stages.map(({ code }, index) =>
+    toApplicationQueue(code, applications[index].data, stageQueuePath(code, periodId)));
+  const personalQueue = toIdentityQueue(identity.data, IDENTITY_QUEUE_PATH);
   const relevant = [periods, identity, ...(periodId ? [...applications, schedules] : [])];
   const failed = relevant.filter((query) => query.isError);
   return {
     options, period, setSelection, personalQueue, queues,
+    allQueues: [personalQueue, ...queues],
     schedules: stages.map(({ code }) => ({
       code, data: schedules.data?.data?.find((schedule) => schedule.tahap_akademik?.kode_tahap === code),
     })),
