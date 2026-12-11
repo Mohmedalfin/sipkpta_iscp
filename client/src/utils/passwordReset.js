@@ -31,14 +31,4 @@ export function passwordRequirements(newPassword, confirmPassword) {
   ];
 }
 
-export const RESET_FAILURE = Object.freeze({ INVALID_TOKEN: 'invalidToken', POLICY: 'policy', OTHER: 'other' });
-
-const POLICY_MESSAGE = 'Kata sandi tidak boleh berupa tanggal lahir Anda. Gunakan kata sandi lain.';
-
-/** Memetakan error reset dari server ke keadaan UI tanpa memakai teks teknis server. */
-export function classifyResetFailure(error) {
-  const code = error?.response?.data?.error?.code;
-  if (code === 'INVALID_RESET_TOKEN') return { type: RESET_FAILURE.INVALID_TOKEN };
-  if (code === 'PASSWORD_POLICY_ERROR') return { type: RESET_FAILURE.POLICY, message: POLICY_MESSAGE };
-  return { type: RESET_FAILURE.OTHER };
-}
+export const RESET_POLICY_MESSAGE = 'Kata sandi tidak boleh berupa tanggal lahir Anda. Gunakan kata sandi lain.';

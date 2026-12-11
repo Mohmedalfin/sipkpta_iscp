@@ -20,7 +20,7 @@ export default function ForgotPasswordPage() {
             description={<>Jika <span className="font-semibold text-ink break-all">{flow.email}</span> terdaftar dan aktif, tautan untuk membuat kata sandi baru telah dikirim.</>} />
           <ForgotPasswordSent cooldown={flow.cooldown} pending={flow.pending} error={flow.error}
             onResend={flow.resend} onChangeEmail={flow.changeEmail} />
-          <BackToLoginLink className="mt-6" />
+          <BackToLoginLink />
         </>
       ) : (
         <>
@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
             description="Masukkan email yang terdaftar di SIPKITA. Kami akan mengirim tautan untuk membuat kata sandi baru." />
           <div className="page-entrance-item [--entrance-delay:180ms]">
             <ForgotPasswordForm defaultEmail={flow.email} pending={flow.pending} serverError={flow.error} onSubmit={flow.send} />
-            <BackToLoginLink className="mt-6" />
+            <BackToLoginLink />
           </div>
           <AuthFootnote>Tidak memiliki akses ke email terdaftar? Hubungi Admin Program Studi.</AuthFootnote>
         </>

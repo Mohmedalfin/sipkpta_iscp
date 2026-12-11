@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { authErrorMessage, resetPassword } from '../services/auth.js';
-import { classifyResetFailure, isResetToken, RESET_FAILURE } from '../utils/passwordReset.js';
+import { authErrorCode, authErrorMessage, resetPassword } from '../services/auth.js';
+import { isResetToken, RESET_POLICY_MESSAGE } from '../utils/passwordReset.js';
 
 export const RESET_VIEW = Object.freeze({ FORM: 'form', INVALID: 'invalid', SUCCESS: 'success' });
 
@@ -37,9 +37,9 @@ export default function useResetPassword({ onSuccess }) {
       onSuccess();
       setView(RESET_VIEW.SUCCESS);
     } catch (requestError) {
-      const failure = classifyResetFailure(requestError);
-      if (failure.type === RESET_FAILURE.INVALID_TOKEN) setView(RESET_VIEW.INVALID);
-      else if (failure.type === RESET_FAILURE.POLICY) setPolicyError(failure.message);
+      const code = authErrorCode(requestError);
+      if (code === 'INVALID_RESET_TOKEN') setView(RESET_VIEW.INVALID);
+      else if (code === 'PASSWORD_POLICY_ERROR') setPolicyError(RESET_POLICY_MESSAGE);
       else setError(authErrorMessage(requestError, 'Kata sandi belum dapat diperbarui. Coba lagi.'));
     } finally {
       setPending(false);

@@ -7,8 +7,36 @@ import { IconCheckCircle, IconExclamationTriangle, IconLockClosed } from '../com
 import { useAuth } from '../context/AuthContext.jsx';
 import useResetPassword, { RESET_VIEW } from '../hooks/useResetPassword.js';
 
-const EYEBROW = 'Atur ulang kata sandi';
-const sectionClass = 'page-entrance-item [--entrance-delay:180ms]';
+const HEADERS = Object.freeze({
+  [RESET_VIEW.FORM]: { title: 'Buat kata sandi baru', icon: IconLockClosed, tone: 'brand',
+    description: 'Kata sandi baru akan menggantikan kata sandi lama untuk semua peran pada akun Anda.' },
+  [RESET_VIEW.INVALID]: { title: 'Tautan tidak dapat digunakan', icon: IconExclamationTriangle, tone: 'warning',
+    description: 'Tautan reset sudah kedaluwarsa, pernah dipakai, atau tidak lengkap. Demi keamanan, setiap tautan hanya berlaku sebentar dan satu kali pakai.' },
+  [RESET_VIEW.SUCCESS]: { title: 'Kata sandi berhasil diperbarui', icon: IconCheckCircle, tone: 'success',
+    description: 'Silakan masuk kembali menggunakan kata sandi baru Anda.' },
+});
+
+function ResetPasswordBody({ flow }) {
+  if (flow.view === RESET_VIEW.SUCCESS) {
+    return (
+      <div className="space-y-6">
+        <p className="rounded-xl border border-line bg-white p-4 text-sm text-secondary">
+          Demi keamanan, akun Anda telah dikeluarkan dari semua perangkat yang sebelumnya masuk.
+        </p>
+        <Link to="/login" replace className="primary-button">Masuk ke SIPKITA</Link>
+      </div>
+    );
+  }
+  return (
+    <>
+      {flow.view === RESET_VIEW.INVALID
+        ? <Link to="/lupa-kata-sandi" replace className="primary-button">Minta tautan baru</Link>
+        : <ResetPasswordForm pending={flow.pending} serverError={flow.error} policyError={flow.policyError}
+          onPasswordChange={flow.clearPolicyError} onSubmit={flow.submit} />}
+      <BackToLoginLink />
+    </>
+  );
+}
 
 export default function ResetPasswordPage() {
   const { clear } = useAuth();
@@ -16,39 +44,10 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthLayout>
-      {flow.view === RESET_VIEW.SUCCESS && (
-        <>
-          <AuthHeader eyebrow={EYEBROW} title="Kata sandi berhasil diperbarui" icon={IconCheckCircle} tone="success"
-            description="Silakan masuk kembali menggunakan kata sandi baru Anda." />
-          <div className={sectionClass + ' space-y-6'}>
-            <p className="rounded-xl border border-line bg-white p-4 text-sm text-secondary">
-              Demi keamanan, akun Anda telah dikeluarkan dari semua perangkat yang sebelumnya masuk.
-            </p>
-            <Link to="/login" replace className="primary-button">Masuk ke SIPKITA</Link>
-          </div>
-        </>
-      )}
-      {flow.view === RESET_VIEW.INVALID && (
-        <>
-          <AuthHeader eyebrow={EYEBROW} title="Tautan tidak dapat digunakan" icon={IconExclamationTriangle} tone="warning"
-            description="Tautan reset sudah kedaluwarsa, pernah dipakai, atau tidak lengkap. Demi keamanan, setiap tautan hanya berlaku sebentar dan satu kali pakai." />
-          <div className={sectionClass}>
-            <Link to="/lupa-kata-sandi" replace className="primary-button">Minta tautan baru</Link>
-            <BackToLoginLink className="mt-6" />
-          </div>
-        </>
-      )}
-      {flow.view === RESET_VIEW.FORM && (
-        <>
-          <AuthHeader eyebrow={EYEBROW} title="Buat kata sandi baru" icon={IconLockClosed}
-            description="Kata sandi baru akan menggantikan kata sandi lama untuk semua peran pada akun Anda." />
-          <div className={sectionClass}>
-            <ResetPasswordForm pending={flow.pending} serverError={flow.error} policyError={flow.policyError}
-              onPasswordChange={flow.clearPolicyError} onSubmit={flow.submit} />
-            <BackToLoginLink className="mt-6" />
-          </div>
-        </>
-      )}
+      <AuthHeader eyebrow="Atur ulang kata sandi" {...HEADERS[flow.view]} />
+      <div className="page-entrance-item [--entrance-delay:180ms]">
+        <ResetPasswordBody flow={flow} />
+      </div>
     </AuthLayout>
   );
 }

@@ -5,8 +5,8 @@ import { buildSync } from 'esbuild';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { classifyResetFailure, isResetToken, normalizeEmail, passwordRequirements, RESET_FAILURE,
-  validateResetEmail } from '../src/utils/passwordReset.js';
+import { authErrorCode } from '../src/services/auth.js';
+import { isResetToken, normalizeEmail, passwordRequirements, validateResetEmail } from '../src/utils/passwordReset.js';
 
 const require = createRequire(import.meta.url);
 const { outputFiles: [bundle] } = buildSync({
@@ -58,13 +58,9 @@ test('syarat kata sandi: panjang minimal dan kecocokan konfirmasi', () => {
   assert.deepEqual(met('x'.repeat(1025), 'x'.repeat(1025)), [false, true]);
 });
 
-test('error server dipetakan ke keadaan UI', () => {
-  const failure = (code) => classifyResetFailure({ response: { data: { error: { code } } } });
-  assert.equal(failure('INVALID_RESET_TOKEN').type, RESET_FAILURE.INVALID_TOKEN);
-  assert.equal(failure('PASSWORD_POLICY_ERROR').type, RESET_FAILURE.POLICY);
-  assert.match(failure('PASSWORD_POLICY_ERROR').message, /tanggal lahir/);
-  assert.equal(failure('VALIDATION_ERROR').type, RESET_FAILURE.OTHER);
-  assert.equal(classifyResetFailure(new Error('network')).type, RESET_FAILURE.OTHER);
+test('kode error auth dibaca dari respons API dan kosong untuk error jaringan', () => {
+  assert.equal(authErrorCode({ response: { data: { error: { code: 'INVALID_RESET_TOKEN' } } } }), 'INVALID_RESET_TOKEN');
+  assert.equal(authErrorCode(new Error('network')), undefined);
 });
 
 test('form lupa kata sandi menampilkan kolom email, petunjuk, dan error server', () => {
