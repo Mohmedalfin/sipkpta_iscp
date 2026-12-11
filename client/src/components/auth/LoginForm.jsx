@@ -80,10 +80,10 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
           onClick={() => setShowForgotNote((prev) => !prev)}
           className="text-[13px] 3xl:text-[12px] font-bold text-brand hover:text-brand-hover hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded cursor-pointer"
         >
-          Lupa Password?
+          Lupa kata sandi?
         </button>
         {showForgotNote && (
-          <div className="mt-2.5 w-full rounded-lg bg-blue-50/80 p-3 3xl:p-2.5 text-xs 3xl:text-[11px] leading-relaxed border border-blue-100 text-secondary transition-all">
+          <div className="page-entrance-item mt-2.5 w-full rounded-lg bg-blue-50/80 p-3 3xl:p-2.5 text-xs 3xl:text-[11px] leading-relaxed border border-blue-100 text-secondary">
             <p className="font-semibold text-ink">Bantuan Pemulihan Akun</p>
             <p className="mt-0.5 text-muted">
               Silakan hubungi Admin Program Studi atau gunakan email akademik yang terdaftar di SIPKITA untuk pemulihan kata sandi.
