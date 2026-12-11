@@ -11,7 +11,7 @@ import {
 } from './index.js';
 import { refreshQueries } from '../../../utils/refreshQueries.js';
 import useAdminBulkApproval from '../../../hooks/useAdminBulkApproval.js';
-import { usePrefetchDetail } from '../../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../../hooks/useDetailQuery.js';
 import ApplicationBulkApproval from './ApplicationBulkApproval.jsx';
 
 const PAGE_SIZE = 15;
@@ -23,7 +23,7 @@ const EMPTY_COUNTS = { perluDiperiksa: 0, perluPerbaikan: 0, siapPutusan: 0, sud
  */
 export default function AdminApplicationReviewWorkspace({ stage, prerequisiteStage, description, api: applicationApi, listQueryKey }) {
   const queryClient = useQueryClient();
-  const prefetchDetail = usePrefetchDetail();
+  const prefetchDetail = useDetailPrefetch(applicationApi.detailQuery);
   const [params] = useSearchParams();
 
   const [page, setPage] = useState(1);
@@ -201,7 +201,7 @@ export default function AdminApplicationReviewWorkspace({ stage, prerequisiteSta
         pagination={pagination}
         onPageChange={setPage}
         onOpenDetail={handleOpenWorkspace}
-        onPrefetch={(id) => prefetchDetail(applicationApi.detailQuery(id), { live: true })}
+        onPrefetch={prefetchDetail}
         loading={loading}
         error={error}
         onRetry={reloadData}

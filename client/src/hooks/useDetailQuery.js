@@ -1,45 +1,48 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from '../context/ToastContext.jsx';
-import { detailErrorMessage, detailStaleTime } from '../utils/detailQuery.js';
+import { detailCacheOptions } from '../services/realtimeQueries.js';
+import { detailErrorMessage } from '../utils/detailQuery.js';
 
 /**
  * Detail data for a modal, served from the shared query cache.
  *
  * A record opened before shows at once and refreshes in the background, so reopening it does not
  * wait for the network. `placeholder` (such as the list row) fills the view before the first
- * response. `live` marks reads that realtime events keep fresh, which may stay cached longer.
+ * response. Reads in a realtime family stay cached longer, because events refresh them.
  *
  * @param {{ queryKey: unknown[], queryFn: Function }} options Query options from the domain service.
+ * @param {object} [settings]
+ * @param {boolean} [settings.enabled] Read only while true, such as while the modal is open.
+ * @param {(error: unknown) => string} settings.errorMessage Domain message for a failed read.
+ * @param {boolean} [settings.notifyError] Show a toast for each failed read.
  */
 export default function useDetailQuery(options, {
   enabled = true,
-  live = false,
   placeholder,
   errorMessage,
-  notifyError = false,
+  notifyError = true,
 } = {}) {
   const toast = useToast();
   const client = useQueryClient();
   const query = useQuery({
     ...options,
+    ...detailCacheOptions(options.queryKey),
     enabled,
     placeholderData: placeholder ?? undefined,
-    staleTime: detailStaleTime(live),
   });
   const error = query.isError ? detailErrorMessage(query.error, errorMessage) : '';
 
   useEffect(() => {
-    if (notifyError && query.isError && !query.isFetching) toast.error(detailErrorMessage(query.error, errorMessage));
+    if (notifyError && error) toast.error(error);
     // Notify once per failed read, not on every render that still shows the error.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query.errorUpdateCount]);
 
   return {
-    data: query.data,
+    data: query.data ?? null,
     loading: query.isPending,
     placeholder: query.isPlaceholderData,
-    refreshing: query.isFetching,
     error,
     refetch: () => query.refetch({ cancelRefetch: false }),
     /** Store a fresh copy returned by an action, without another request. */
@@ -47,24 +50,32 @@ export default function useDetailQuery(options, {
   };
 }
 
-/** Warm the cache for a record the user is about to open (hover, focus, or the next item in a queue). */
-export function usePrefetchDetail() {
+/**
+ * Warm the cache for records the user is about to open. Returns `prefetch(id)` for the control
+ * that opens a record (see `prefetchOnIntent`). While a queue modal is open (`enabled`), the
+ * records before and after `items[index]` are warmed as well, so Previous/Next feel instant.
+ *
+ * @param {(id: number|string) => { queryKey: unknown[], queryFn: Function }} toOptions Query options for a record.
+ */
+export function useDetailPrefetch(toOptions, { items = [], index = -1, enabled = false } = {}) {
   const client = useQueryClient();
-  return useCallback((options, { live = false } = {}) => {
-    if (!options) return;
-    void client.prefetchQuery({ ...options, staleTime: detailStaleTime(live) });
-  }, [client]);
-}
+  const toOptionsRef = useRef(toOptions);
+  toOptionsRef.current = toOptions;
 
-/** While a queue modal is open, warm the records just before and after the current one. */
-export function usePrefetchQueueNeighbors({ ids, index, toOptions, enabled = true, live = false }) {
-  const prefetch = usePrefetchDetail();
-  const previous = ids[index - 1];
-  const next = ids[index + 1];
+  const prefetch = useCallback((id) => {
+    if (id == null) return;
+    const options = toOptionsRef.current(id);
+    void client.prefetchQuery({ ...options, ...detailCacheOptions(options.queryKey) });
+  }, [client]);
+
+  const queued = index >= 0;
+  const previous = queued ? items[index - 1]?.id : undefined;
+  const next = queued ? items[index + 1]?.id : undefined;
   useEffect(() => {
     if (!enabled) return;
-    for (const id of [previous, next]) if (id != null) prefetch(toOptions(id), { live });
-    // `toOptions` is a pure factory; the neighbour ids decide what to warm.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, previous, next, live, prefetch]);
+    prefetch(previous);
+    prefetch(next);
+  }, [enabled, previous, next, prefetch]);
+
+  return prefetch;
 }

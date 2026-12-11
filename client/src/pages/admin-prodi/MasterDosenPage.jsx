@@ -25,14 +25,14 @@ import {
   dosenDetailQuery,
 } from '../../services/masterDosen.js';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterDosenPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const prefetchDetail = usePrefetchDetail();
+  const prefetchDetail = useDetailPrefetch(dosenDetailQuery);
 
   // State Data & Loading
   const [initialLoading, setInitialLoading] = useState(true);
@@ -386,7 +386,7 @@ export default function MasterDosenPage() {
 
       {/* 5. Tabel Data Dosen */}
       <DosenTable
-        onPrefetch={(row) => prefetchDetail(dosenDetailQuery(row.id))}
+        onPrefetch={prefetchDetail}
         refreshing={isFetching}
         lecturers={lecturers}
         loading={initialLoading || (isFetching && loadedListKey !== listKey)}

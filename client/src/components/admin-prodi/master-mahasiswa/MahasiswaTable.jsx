@@ -121,7 +121,7 @@ export default function MahasiswaTable({
                       <button
                         type="button"
                         onClick={() => onView && onView(student)}
-                        {...prefetchOnIntent(() => onPrefetch?.(student))}
+                        {...prefetchOnIntent(() => onPrefetch?.(student.id))}
                         className="p-1.5 rounded-lg text-slate-600 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Lihat Detail Profil"
                       >

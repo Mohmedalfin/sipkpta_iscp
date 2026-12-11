@@ -39,6 +39,14 @@ const studentGuidanceFamilies = new Set([
   ...Object.values(BIMBINGAN_QUERY), 'iscp-student-completion', 'iscp-ta',
 ]);
 
+/** Reads that realtime events keep fresh may stay cached longer than the client default. */
+export const LIVE_DETAIL_STALE_TIME_MS = 120_000;
+
+/** Cache options for a detail read: a longer `staleTime` only when realtime events refresh its family. */
+export function detailCacheOptions(queryKey) {
+  return isRealtimeQuery(queryKey) ? { staleTime: LIVE_DETAIL_STALE_TIME_MS } : {};
+}
+
 export function shouldSyncOnInitialRealtimeConnection({ queryKey, state }, events) {
   const [family, , , applicationIds] = queryKey;
   const isGuidanceRead = family === STUDENT_DASHBOARD_QUERY || studentGuidanceFamilies.has(family) ||
