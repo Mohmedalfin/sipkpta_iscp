@@ -26,6 +26,7 @@ import {
 } from '../../services/masterDosen.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
+import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterDosenPage() {
@@ -165,7 +166,7 @@ export default function MasterDosenPage() {
 
   // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
   const reloadAfterChange = () => {
-    void queryClient.invalidateQueries({ queryKey: [DOSEN_DETAIL_QUERY] });
+    void refreshQueries(queryClient, [DOSEN_DETAIL_QUERY]);
     loadDosenList();
   };
 

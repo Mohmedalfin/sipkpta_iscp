@@ -26,6 +26,7 @@ import {
 } from '../../services/masterMahasiswa.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
+import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterMahasiswaPage() {
@@ -171,7 +172,7 @@ export default function MasterMahasiswaPage() {
 
   // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
   const reloadAfterChange = () => {
-    void queryClient.invalidateQueries({ queryKey: [MAHASISWA_DETAIL_QUERY] });
+    void refreshQueries(queryClient, [MAHASISWA_DETAIL_QUERY]);
     loadStudentList();
   };
 
