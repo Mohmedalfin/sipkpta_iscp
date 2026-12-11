@@ -11,6 +11,7 @@ import {
   IconUser,
 } from '../../common/Icons.jsx';
 import DosenStatusBadge from './DosenStatusBadge.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 export default function DosenTable({
   lecturers = [],
@@ -21,6 +22,7 @@ export default function DosenTable({
   hasActiveFilter = false,
   onResetFilter,
   onView,
+  onPrefetch,
   onEdit,
   onToggleStatus,
   onDelete,
@@ -127,6 +129,7 @@ export default function DosenTable({
                       <button
                         type="button"
                         onClick={() => onView && onView(lecturer)}
+                        {...prefetchOnIntent(() => onPrefetch?.(lecturer))}
                         className="p-1.5 rounded-lg text-slate-600 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Lihat Detail Profil Dosen"
                       >

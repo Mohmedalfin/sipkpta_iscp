@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconAcademicCap,
@@ -16,10 +16,10 @@ import {
 import DosenStatusBadge from './DosenStatusBadge.jsx';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import {
-  fetchDosenDetail,
+  dosenDetailQuery,
   dosenErrorMessage,
 } from '../../../services/masterDosen.js';
-import { useToast } from '../../../context/ToastContext.jsx';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 
 /**
  * Format string ISO ke format tanggal Indonesia lengkap (contoh: 14 Mei 1982)
@@ -68,49 +68,20 @@ export default function DosenDetailModal({
   onToggleStatus,
   onDelete,
 }) {
-  const toast = useToast();
   const modalRef = useRef(null);
-
-  const [detailData, setDetailData] = useState(lecturer || null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const detail = useDetailQuery(dosenDetailQuery(lecturer?.id), {
+    enabled: open && lecturer?.id != null,
+    placeholder: lecturer,
+    errorMessage: (reason) => dosenErrorMessage(reason, 'Gagal memuat rincian dosen.'),
+    notifyError: true,
+  });
+  const { error } = detail;
 
   useFocusTrap(modalRef, open, onClose);
 
-  // Ambil data detail profil mutakhir saat modal terbuka
-  useEffect(() => {
-    if (!open || !lecturer?.id) return;
-
-    let active = true;
-    const controller = new AbortController();
-    setDetailData(lecturer);
-    setLoading(true);
-    setError('');
-
-    fetchDosenDetail(lecturer.id, { signal: controller.signal })
-      .then((data) => {
-        if (!active) return;
-        setDetailData(data);
-      })
-      .catch((err) => {
-        if (!active) return;
-        const msg = dosenErrorMessage(err, 'Gagal memuat rincian dosen.');
-        setError(msg);
-        toast.error(msg);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [open, lecturer, toast]);
-
   if (!open || !lecturer) return null;
 
-  const current = detailData?.id === lecturer.id ? detailData : lecturer;
+  const current = detail.data ?? lecturer;
 
   // Inisial avatar dosen
   const initials = current.nama_lengkap
@@ -172,7 +143,7 @@ export default function DosenDetailModal({
         {/* ================= 2. ISI DETAIL (SCROLLABLE) ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {/* Indikator Loading Data Mutakhir */}
-          {loading && (
+          {detail.placeholder && (
             <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-50 border border-slate-900/[0.06] text-xs text-muted">
               <IconSpinner className="size-3.5 text-brand" />
               <span>Memperbarui informasi dosen terbaru…</span>

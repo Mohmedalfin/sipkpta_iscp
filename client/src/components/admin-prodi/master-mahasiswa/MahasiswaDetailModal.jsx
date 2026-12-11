@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconAcademicCap,
@@ -16,10 +16,10 @@ import MahasiswaStatusBadge from './MahasiswaStatusBadge.jsx';
 import StatusBadge from '../shared/StatusBadge.jsx';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import {
-  fetchMahasiswaDetail,
+  mahasiswaDetailQuery,
   mahasiswaErrorMessage,
 } from '../../../services/masterMahasiswa.js';
-import { useToast } from '../../../context/ToastContext.jsx';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 
 /**
  * Format string ISO ke format tanggal Indonesia lengkap (contoh: 15 Mei 2003)
@@ -68,49 +68,20 @@ export default function MahasiswaDetailModal({
   onEdit,
   onToggleStatus,
 }) {
-  const toast = useToast();
   const modalRef = useRef(null);
-
-  const [detailData, setDetailData] = useState(student || null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const detail = useDetailQuery(mahasiswaDetailQuery(student?.id), {
+    enabled: open && student?.id != null,
+    placeholder: student,
+    errorMessage: (reason) => mahasiswaErrorMessage(reason, 'Gagal memuat rincian mahasiswa.'),
+    notifyError: true,
+  });
+  const { error } = detail;
 
   useFocusTrap(modalRef, open, onClose);
 
-  // Ambil data detail profil paling mutakhir saat modal terbuka
-  useEffect(() => {
-    if (!open || !student?.id) return;
-
-    let active = true;
-    const controller = new AbortController();
-    setDetailData(student);
-    setLoading(true);
-    setError('');
-
-    fetchMahasiswaDetail(student.id, { signal: controller.signal })
-      .then((data) => {
-        if (!active) return;
-        setDetailData(data);
-      })
-      .catch((err) => {
-        if (!active) return;
-        const msg = mahasiswaErrorMessage(err, 'Gagal memuat rincian mahasiswa.');
-        setError(msg);
-        toast.error(msg);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [open, student, toast]);
-
   if (!open || !student) return null;
 
-  const current = detailData?.id === student.id ? detailData : student;
+  const current = detail.data ?? student;
 
   // Inisial avatar mahasiswa
   const initials = current.nama_lengkap
@@ -170,7 +141,7 @@ export default function MahasiswaDetailModal({
         {/* ================= 2. ISI DETAIL (SCROLLABLE) ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {/* Indikator Loading Data Mutakhir */}
-          {loading && (
+          {detail.placeholder && (
             <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-50 border border-slate-900/[0.06] text-xs text-muted">
               <IconSpinner className="size-3.5 text-brand" />
               <span>Memperbarui informasi mahasiswa terbaru…</span>

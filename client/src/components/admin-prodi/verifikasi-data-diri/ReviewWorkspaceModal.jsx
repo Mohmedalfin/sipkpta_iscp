@@ -16,13 +16,14 @@ import WorkspacePdfViewer from './WorkspacePdfViewer.jsx';
 import { currentDocumentVersions } from './dataDiriApproval.js';
 import {
   adminDataDiriErrorMessage,
-  fetchAdminDataDiriDetail,
+  adminDataDiriDetailQuery,
   fetchAdminDataDiriDocumentFile,
   verifyAdminDataDiriDocument,
   verifyAllAdminDataDiri,
 } from '../../../services/adminDataDiri.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 
 function formatFileSize(bytes) {
   if (!bytes || Number.isNaN(bytes)) return '-';
@@ -46,12 +47,15 @@ function formatDate(isoString) {
   }
 }
 
+const EMPTY_PREVIEW = { loading: false, url: null, error: '', fileName: '' };
+
 export default function ReviewWorkspaceModal({
   open,
   studentId,
   onClose,
   onStatusUpdated,
   onDetailLoaded,
+  previewStudent,
   queueIndex = 0,
   queueTotal = 0,
   onPrevStudent,
@@ -60,18 +64,17 @@ export default function ReviewWorkspaceModal({
   const toast = useToast();
   const modalRef = useRef(null);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [detail, setDetail] = useState(null);
+  const detailQuery = useDetailQuery(adminDataDiriDetailQuery(studentId), {
+    enabled: open && studentId != null,
+    errorMessage: (reason) => adminDataDiriErrorMessage(reason, 'Gagal memuat detail data diri mahasiswa.'),
+    notifyError: true,
+  });
+  const { loading, error } = detailQuery;
+  const detail = detailQuery.data ?? null;
 
   // Active document selected for preview
   const [selectedDocCode, setSelectedDocCode] = useState(null);
-  const [previewState, setPreviewState] = useState({
-    loading: false,
-    url: null,
-    error: '',
-    fileName: '',
-  });
+  const [previewState, setPreviewState] = useState(EMPTY_PREVIEW);
 
   // Action states
   const [actionLoading, setActionLoading] = useState(false);
@@ -84,59 +87,21 @@ export default function ReviewWorkspaceModal({
 
   useFocusTrap(modalRef, open, onClose);
 
-  // Fetch student detail when studentId changes
+  // Pindah mahasiswa atau tutup modal: kosongkan pilihan berkas dan pratinjau sebelumnya.
   useEffect(() => {
-    if (!open || !studentId) {
-      setDetail(null);
-      setLoading(true);
-      setSelectedDocCode(null);
-      setPreviewState({ loading: false, url: null, error: '', fileName: '' });
-      return;
-    }
-
-    let active = true;
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
-    setDetail(null);
     setSelectedDocCode(null);
-
-    // Clean up preview URL
-    if (previewState.url) {
-      URL.revokeObjectURL(previewState.url);
-      setPreviewState({ loading: false, url: null, error: '', fileName: '' });
-    }
-
-    fetchAdminDataDiriDetail(studentId, { signal: controller.signal })
-      .then((data) => {
-        if (!active) return;
-        if (data?.mahasiswa?.id == null || String(data.mahasiswa.id) !== String(studentId)) {
-          setError('Detail mahasiswa tidak tersedia. Buka ulang pemeriksaan.');
-          return;
-        }
-        setDetail(data);
-        onDetailLoaded?.(data);
-        // Default select first uploaded document for instant preview
-        const firstUploaded = data.dokumen?.find((d) => d.is_uploaded && d.dokumen_terkini);
-        if (firstUploaded) {
-          setSelectedDocCode(firstUploaded.kode_jenis);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        const msg = adminDataDiriErrorMessage(err, 'Gagal memuat detail data diri mahasiswa.');
-        setError(msg);
-        toast.error(msg);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    setPreviewState(EMPTY_PREVIEW);
   }, [open, studentId]);
+
+  // Data baru (dari cache atau server): pertahankan berkas terpilih, atau pilih berkas unggahan pertama.
+  useEffect(() => {
+    if (!detail) return;
+    onDetailLoaded?.(detail);
+    setSelectedDocCode((code) => detail.dokumen?.some((d) => d.kode_jenis === code)
+      ? code
+      : detail.dokumen?.find((d) => d.is_uploaded && d.dokumen_terkini)?.kode_jenis ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
 
   // Load PDF when selected document changes
   useEffect(() => {
@@ -207,9 +172,7 @@ export default function ReviewWorkspaceModal({
         expectedVersion: docItem.dokumen_terkini.versi,
       });
       toast.success(`Dokumen ${docItem.nama_jenis} berhasil disetujui.`);
-      // Refresh detail data
-      const updated = await fetchAdminDataDiriDetail(studentId);
-      setDetail(updated);
+      await detailQuery.refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal menyetujui dokumen.');
@@ -238,9 +201,7 @@ export default function ReviewWorkspaceModal({
       toast.success(`Permintaan perbaikan untuk ${targetRevisionDoc.nama_jenis} telah dikirim.`);
       setRevisionModalOpen(false);
       setTargetRevisionDoc(null);
-      // Refresh detail data
-      const updated = await fetchAdminDataDiriDetail(studentId);
-      setDetail(updated);
+      await detailQuery.refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal mengirim catatan perbaikan.');
@@ -258,8 +219,7 @@ export default function ReviewWorkspaceModal({
       await verifyAllAdminDataDiri(studentId, currentDocumentVersions(detail.dokumen));
       toast.success('Seluruh 6 berkas data diri mahasiswa berhasil diverifikasi!');
       setConfirmVerifyAllOpen(false);
-      const updated = await fetchAdminDataDiriDetail(studentId);
-      setDetail(updated);
+      await detailQuery.refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal memverifikasi seluruh dokumen.');
@@ -269,10 +229,11 @@ export default function ReviewWorkspaceModal({
     }
   }
 
-  const visibleDetail = detail?.mahasiswa?.id != null &&
-    String(detail.mahasiswa.id) === String(studentId) ? detail : null;
+  const visibleDetail = detail;
   const showDetailLoading = loading || (!error && !visibleDetail);
   const student = visibleDetail?.mahasiswa;
+  // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
+  const headerStudent = student ?? previewStudent;
   const verifikasi = visibleDetail?.verifikasi;
   const kelengkapan = visibleDetail?.kelengkapan;
   const documents = visibleDetail?.dokumen || [];
@@ -301,8 +262,8 @@ export default function ReviewWorkspaceModal({
             <span className="inline-flex items-center gap-2.5">
               <span className="relative shrink-0 inline-flex">
                 <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center text-white font-bold text-[11px] sm:text-xs tracking-tight select-none">
-                  {student?.nama_lengkap
-                    ? student.nama_lengkap.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
+                  {headerStudent?.nama_lengkap
+                    ? headerStudent.nama_lengkap.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
                     : 'M'}
                 </span>
                 <span
@@ -311,12 +272,12 @@ export default function ReviewWorkspaceModal({
                   aria-hidden="true"
                 />
               </span>
-              <span className="truncate">{student ? student.nama_lengkap : 'Memuat data mahasiswa…'}</span>
+              <span className="truncate">{headerStudent ? headerStudent.nama_lengkap : 'Memuat data mahasiswa…'}</span>
             </span>
           }
           subtitle={
             <span>
-              NIM: <span className="font-mono font-semibold text-white">{student?.nim || '-'}</span>
+              NIM: <span className="font-mono font-semibold text-white">{headerStudent?.nim || '-'}</span>
               {student?.program_studi && ` • ${student.program_studi.nama_prodi}`}
             </span>
           }

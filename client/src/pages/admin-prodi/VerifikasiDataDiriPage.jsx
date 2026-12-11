@@ -7,19 +7,24 @@ import QueueSummaryCards from '../../components/admin-prodi/verifikasi-data-diri
 import ReviewWorkspaceModal from '../../components/admin-prodi/verifikasi-data-diri/ReviewWorkspaceModal.jsx';
 import VerificationToolbar from '../../components/admin-prodi/verifikasi-data-diri/VerificationToolbar.jsx';
 import {
+  ADMIN_DATA_DIRI_DETAIL_QUERY,
+  adminDataDiriDetailQuery,
   adminDataDiriErrorMessage,
   fetchAdminDataDiriList,
   verifySelectedAdminDataDiri,
 } from '../../services/adminDataDiri.js';
+import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../context/ToastContext.jsx';
 
 import DataDiriTable from '../../components/admin-prodi/verifikasi-data-diri/DataDiriTable.jsx';
 import { dataDiriApprovalCopy, dataDiriApprovalPolicy } from '../../components/admin-prodi/verifikasi-data-diri/dataDiriApproval.js';
 import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
 import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
+import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
 
 export default function VerifikasiDataDiriPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
 
   // Differentiate initial mount loading from in-place background fetching
   const [initialLoading, setInitialLoading] = useState(true);
@@ -156,14 +161,20 @@ export default function VerifikasiDataDiriPage() {
     }
   };
 
+  const prefetchDetail = usePrefetchDetail();
+  usePrefetchQueueNeighbors({ ids: students.map((student) => student.id), index: reviewModal.queueIndex,
+    toOptions: adminDataDiriDetailQuery, enabled: reviewModal.open });
+
   // After approval or revision in modal, silently reload table and counts
+  // Detail yang tersimpan di cache ditandai usang agar dibuka ulang dengan data terbaru.
   const handleStatusUpdated = () => {
+    void queryClient.invalidateQueries({ queryKey: [ADMIN_DATA_DIRI_DETAIL_QUERY], refetchType: 'none' });
     loadStudentList();
   };
 
   // Stable total count of all students across statuses
   const approval = useAdminBulkApproval({ items: students, scopeKey: JSON.stringify([page, activeSearch, activeStatus]),
-    reload: loadStudentList, approveSelected: verifySelectedAdminDataDiri,
+    reload: handleStatusUpdated, approveSelected: verifySelectedAdminDataDiri,
     errorMessage: adminDataDiriErrorMessage, policy: dataDiriApprovalPolicy });
 
   const totalAllStudents =
@@ -238,6 +249,7 @@ export default function VerifikasiDataDiriPage() {
         disabled={initialLoading || isFetching || Boolean(error)} />
       <DataDiriTable students={students} pagination={pagination} initialLoading={initialLoading}
         isFetching={isFetching} error={error} loadStudentList={loadStudentList} handleOpenReview={handleOpenReview}
+        onPrefetch={(id) => prefetchDetail(adminDataDiriDetailQuery(id))}
         hasActiveFilter={Boolean(activeSearch || activeStatus)} onPageChange={setPage} selection={approval}
         onResetFilter={() => { handleClearSearch(); setActiveStatus(''); setPage(1); }} />
 
@@ -245,6 +257,7 @@ export default function VerifikasiDataDiriPage() {
       <ReviewWorkspaceModal
         open={reviewModal.open}
         studentId={reviewModal.studentId}
+        previewStudent={students.find((student) => student.id === reviewModal.studentId)}
         onClose={() => setReviewModal({ open: false, studentId: null, queueIndex: 0 })}
         onStatusUpdated={handleStatusUpdated}
         onDetailLoaded={approval.rememberDetail}

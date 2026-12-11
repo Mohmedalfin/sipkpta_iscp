@@ -10,6 +10,7 @@ import {
 } from '../../common/Icons.jsx';
 import AdminPagination from '../../admin-prodi/shared/AdminPagination.jsx';
 import { canAssignReviewer, canPublishReviewerDraft } from '../../../services/kaprodiReviewerKp.js';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -91,6 +92,7 @@ const columnCount = 7;
  * @param {Function} props.onToggleSelect - Handler centang satu baris
  * @param {Function} props.onToggleSelectAll - Handler centang semua baris di halaman aktif
  * @param {Function} props.onOpenAssign - Handler saat tombol "Tugaskan" atau "Kelola" diklik
+ * @param {Function} [props.onPrefetch] - Memuat detail lebih awal saat tombol aksi ditunjuk
  * @param {Function} props.onResetFilter - Handler reset filter pada empty state
  * @param {boolean} [props.hasActiveFilter] - Penanda ada filter aktif
  * @param {string} [props.stage='KP'] - Tahap akademik ('KP' | 'ISCP')
@@ -104,6 +106,7 @@ export default function ReviewerTable({
   onToggleSelect,
   onToggleSelectAll,
   onOpenAssign,
+  onPrefetch,
   onResetFilter,
   hasActiveFilter = false,
   error = '',
@@ -269,6 +272,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/90 hover:bg-white text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                           title="Lihat rincian proposal & penugasan"
                         >
@@ -279,6 +283,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                         >
                           <IconDocumentSearch className="size-3" />
@@ -288,6 +293,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/90 hover:bg-white text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                         >
                           <IconUsers className="size-3" />

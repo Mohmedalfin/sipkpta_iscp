@@ -1,5 +1,6 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 const BASE_PATH = '/api/admin-prodi/pengajuan';
 
@@ -95,6 +96,15 @@ export async function fetchAdminKpApplications({
 export async function fetchAdminKpDetail(id, { signal } = {}) {
   const response = await api.get(`${BASE_PATH}/${id}`, { signal });
   return response.data.data;
+}
+
+/** Query options for the review workspace; realtime events refresh this family. */
+export function adminKpDetailQuery(id) {
+  return {
+    queryKey: ['admin-kp-detail', id],
+    queryFn: async ({ signal }) => requireDetail(await fetchAdminKpDetail(id, { signal }), id,
+      'Detail pengajuan tidak tersedia. Coba lagi.'),
+  };
 }
 
 /**

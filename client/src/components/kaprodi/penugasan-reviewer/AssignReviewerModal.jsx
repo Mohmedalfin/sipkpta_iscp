@@ -1,6 +1,6 @@
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
 import { useRef, useState } from 'react';
-import useAssignmentModalDetail from '../../../hooks/useAssignmentModalDetail.js';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 import { getAssignmentInitials } from '../assignmentDisplay.js';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
@@ -22,10 +22,11 @@ import {
 import ReviewerDraftEditor from './ReviewerDraftEditor.jsx';
 import {
   downloadProposalDocument,
-  fetchKaprodiKpDetail,
+  kaprodiReviewerDetailQuery,
   kaprodiReviewerKpErrorMessage,
 } from '../../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
+import { SplitModalSkeleton } from '../../common/ModalSkeleton.jsx';
 
 /**
  * Format ukuran file ke satuan manusia
@@ -58,16 +59,6 @@ function formatDateTime(isoString) {
   }
 }
 
-const detailSettings = {
-  queryKey: (id, stage) => ['kaprodi-reviewer-detail', id, stage],
-  fetchDetail: fetchKaprodiKpDetail,
-  unwrap: (response) => response?.item || response,
-  clearOnReload: true,
-  missingMessage: 'Detail pengajuan tidak tersedia. Coba lagi.',
-  errorMessage: kaprodiReviewerKpErrorMessage,
-  errorFallback: 'Gagal memuat detail pengajuan atau daftar kandidat reviewer.',
-};
-
 /**
  * Modal Kerja Detail Pengajuan & Penugasan Reviewer KP Kaprodi
  *
@@ -75,6 +66,7 @@ const detailSettings = {
  * @param {boolean} props.open - State modal terbuka
  * @param {Function} props.onClose - Handler saat modal ditutup
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
+ * @param {{ nama_lengkap?: string, nim?: string }} [props.previewMahasiswa] - Mahasiswa dari baris antrean, ditampilkan selama detail dimuat
  * @param {Function} [props.onDraftSaved] - Callback dengan draf yang tersimpan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
@@ -85,6 +77,7 @@ export default function AssignReviewerModal({
   open = false,
   onClose,
   pengajuanId,
+  previewMahasiswa,
   onDraftSaved,
   queueIndex = 1,
   queueTotal = 1,
@@ -95,9 +88,14 @@ export default function AssignReviewerModal({
   const toast = useToast();
   const mutationInFlight = useRef(false);
 
-  const { detail, setDetail, loading, error } = useAssignmentModalDetail({
-    open, id: pengajuanId, stage, settings: detailSettings,
+  const detailQuery = useDetailQuery(kaprodiReviewerDetailQuery(pengajuanId, stage), {
+    enabled: open && pengajuanId != null,
+    live: true,
+    errorMessage: (reason) => kaprodiReviewerKpErrorMessage(reason, 'Gagal memuat detail pengajuan atau daftar kandidat reviewer.'),
+    notifyError: true,
   });
+  const { loading, error, replace: setDetail } = detailQuery;
+  const detail = detailQuery.data ?? null;
   const candidateQuery = useModalCandidates('reviewer', open, pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
@@ -143,8 +141,10 @@ export default function AssignReviewerModal({
     }
   };
 
-  const mahasiswaNama = detail?.mahasiswa?.nama_lengkap || 'Memuat...';
-  const mahasiswaNim = detail?.mahasiswa?.nim || '-';
+  // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
+  const headerMahasiswa = detail?.mahasiswa ?? previewMahasiswa;
+  const mahasiswaNama = headerMahasiswa?.nama_lengkap || 'Memuat...';
+  const mahasiswaNim = headerMahasiswa?.nim || '-';
   const periode = detail?.periode_akademik
     ? `${detail.periode_akademik.tahun_ajaran} (${detail.periode_akademik.semester})`
     : '';
@@ -231,10 +231,7 @@ export default function AssignReviewerModal({
           )}
 
           {showDetailLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-muted">
-              <IconSpinner className="size-7 animate-spin text-brand mb-2" />
-              <p className="text-xs font-semibold">Memuat rincian pengajuan & kandidat reviewer…</p>
-            </div>
+            <SplitModalSkeleton label="Memuat rincian pengajuan & kandidat reviewer" />
           ) : error && !detail ? null : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Kolom Kiri: Rincian Proposal (5 Cols) */}

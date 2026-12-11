@@ -9,6 +9,7 @@ import {
 } from '../../common/Icons.jsx';
 import AdminPagination from '../shared/AdminPagination.jsx';
 import ApprovalCheckbox from '../verifikasi-pengajuan-bersama/ApprovalCheckbox.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -94,6 +95,7 @@ function StatusPengajuanBadge({ status }) {
  * @param {object} props.pagination - Data pagination { page, limit, total, total_pages }
  * @param {Function} props.onPageChange - Handler ganti halaman
  * @param {Function} props.onOpenDetail - Handler saat tombol 'Periksa' diklik
+ * @param {Function} [props.onPrefetch] - Memuat detail lebih awal saat tombol 'Periksa' ditunjuk
  * @param {boolean} [props.loading] - State loading
  */
 export default function KpAdminTable({
@@ -101,6 +103,7 @@ export default function KpAdminTable({
   pagination = { page: 1, limit: 20, total: 0, total_pages: 1 },
   onPageChange,
   onOpenDetail,
+  onPrefetch,
   loading = false,
   error = '',
   onRetry,
@@ -229,6 +232,7 @@ export default function KpAdminTable({
                       <button
                         type="button"
                         onClick={() => onOpenDetail(item.id)}
+                        {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-2xs transition focus:outline-hidden ${
                           item.status_pengajuan === 'DIAJUKAN'
                             ? 'bg-brand text-white hover:bg-brand-hover'

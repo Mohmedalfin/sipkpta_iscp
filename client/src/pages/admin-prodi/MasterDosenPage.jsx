@@ -21,11 +21,17 @@ import {
   deleteDosen,
   dosenErrorMessage,
   fetchDosenList,
+  DOSEN_DETAIL_QUERY,
+  dosenDetailQuery,
 } from '../../services/masterDosen.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterDosenPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
+  const prefetchDetail = usePrefetchDetail();
 
   // State Data & Loading
   const [initialLoading, setInitialLoading] = useState(true);
@@ -157,6 +163,12 @@ export default function MasterDosenPage() {
     return () => { requestSeqRef.current += 1; requestControllerRef.current?.abort(); };
   }, [loadDosenList]);
 
+  // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
+  const reloadAfterChange = () => {
+    void queryClient.invalidateQueries({ queryKey: [DOSEN_DETAIL_QUERY] });
+    loadDosenList();
+  };
+
   // ================= ACTION HANDLERS (Tahap 2) =================
 
   // Buka Modal Tambah Dosen Baru
@@ -220,7 +232,7 @@ export default function MasterDosenPage() {
         targetStatus: 'AKTIF',
         loading: false,
       });
-      loadDosenList();
+      reloadAfterChange();
     } catch (err) {
       const msg = dosenErrorMessage(err, 'Gagal mengubah status akun dosen.');
       toast.error(msg);
@@ -275,7 +287,7 @@ export default function MasterDosenPage() {
 
   // Callback sukses setelah submit form create/edit
   const handleFormSuccess = () => {
-    loadDosenList();
+    reloadAfterChange();
   };
 
   // Buka Modal Impor CSV (Tahap 3)
@@ -288,7 +300,7 @@ export default function MasterDosenPage() {
   }, []);
 
   const handleImportSuccess = () => {
-    loadDosenList();
+    reloadAfterChange();
   };
 
   const isSearchActive = searchInput !== activeSearch || (isFetching && Boolean(activeSearch));
@@ -373,6 +385,7 @@ export default function MasterDosenPage() {
 
       {/* 5. Tabel Data Dosen */}
       <DosenTable
+        onPrefetch={(row) => prefetchDetail(dosenDetailQuery(row.id))}
         refreshing={isFetching}
         lecturers={lecturers}
         loading={initialLoading || (isFetching && loadedListKey !== listKey)}

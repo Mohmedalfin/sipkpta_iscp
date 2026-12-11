@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconCheckCircle,
@@ -34,10 +35,14 @@ export default function ApplicationReviewWorkspaceModal({
 }) {
   const toast = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [detail, setDetail] = useState(null);
-  const detailRequest = useRef(null);
+  const detailQuery = useDetailQuery(api.detailQuery(pengajuanId), {
+    enabled: open && pengajuanId != null,
+    live: true,
+    errorMessage: (reason) => api.errorMessage(reason),
+  });
+  const { loading, error } = detailQuery;
+  const detail = detailQuery.data ?? null;
+  const loadDetail = detailQuery.refetch;
 
   // Berkas yang sedang aktif dipratinjau
   const [selectedDocId, setSelectedDocId] = useState(null);
@@ -58,47 +63,20 @@ export default function ApplicationReviewWorkspaceModal({
     loading: false,
   });
 
-  // Memuat Detail Pengajuan
-  const loadDetail = async () => {
-    if (!open || !pengajuanId) return;
-    detailRequest.current?.abort();
-    const request = new AbortController();
-    detailRequest.current = request;
-    const { signal } = request;
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.detail(pengajuanId, { signal });
-      if (signal.aborted) return;
-      setDetail(data);
-      onDetailLoaded?.(data);
-
-      // Inisialisasi state review berkas
-      const initialFileReviews = {};
-      const docs = data.dokumen_pengajuan || [];
-      docs.forEach((doc) => {
-        initialFileReviews[doc.id] = {
-          status: doc.status_pemeriksaan || 'BELUM_DIPERIKSA',
-          catatan: doc.catatan_pemeriksaan || '',
-        };
-      });
-      setFileReviews(initialFileReviews);
-
-      // Inisialisasi berkas yang dipilih untuk preview
-      setSelectedDocId((id) => docs.some((doc) => doc.id === id) ? id : docs[0]?.id ?? null);
-    } catch (err) {
-      if (!signal.aborted) setError(api.errorMessage(err));
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  };
-
+  // Formulir pemeriksaan berkas mengikuti snapshot server: diisi ulang saat data pengajuan berubah
+  // (setelah simpan, atau perubahan dari pengguna lain), bukan pada setiap render.
+  const detailVersion = detail ? detail.snapshot ?? detail : null;
   useEffect(() => {
-    setDetail(null);
-    setSelectedDocId(null);
-    loadDetail();
-    return () => detailRequest.current?.abort();
-  }, [open, pengajuanId]);
+    if (!detail) return;
+    onDetailLoaded?.(detail);
+    const docs = detail.dokumen_pengajuan || [];
+    setFileReviews(Object.fromEntries(docs.map((doc) => [doc.id, {
+      status: doc.status_pemeriksaan || 'BELUM_DIPERIKSA',
+      catatan: doc.catatan_pemeriksaan || '',
+    }])));
+    setSelectedDocId((id) => docs.some((doc) => doc.id === id) ? id : docs[0]?.id ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailVersion]);
 
   function selectDocument(id) {
     setSelectedDocId(id);

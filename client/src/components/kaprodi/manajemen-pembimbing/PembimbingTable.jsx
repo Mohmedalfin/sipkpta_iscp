@@ -14,6 +14,7 @@ import {
   FinalisasiStatusBadge,
   SupervisorSourceBadge,
 } from './PembimbingStatusBadge.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -43,6 +44,7 @@ function formatShortDate(isoString) {
  * @param {Function} props.onToggleSelect - Handler pemilihan satu baris
  * @param {Function} props.onToggleSelectAll - Handler pilih semua baris eligible di halaman aktif
  * @param {Function} props.onOpenAction - Handler klik tombol aksi kontekstual per baris
+ * @param {Function} [props.onPrefetch] - Memuat detail lebih awal saat tombol aksi ditunjuk
  * @param {object} props.pagination - Metadata pagination
  * @param {Function} props.onPageChange - Handler perubahan halaman
  * @param {boolean} props.hasActiveFilter - Status apakah filter aktif
@@ -57,6 +59,7 @@ export default function PembimbingTable({
   onToggleSelect,
   onToggleSelectAll,
   onOpenAction,
+  onPrefetch,
   pagination = { page: 1, limit: 15, total: 0, total_pages: 1 },
   onPageChange,
   hasActiveFilter = false,
@@ -295,6 +298,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                           title={`Wariskan Dosen Pembimbing ${supervisorSourceStage(stage)} untuk ${stage}`}
                         >
@@ -307,6 +311,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                           title="Tetapkan Dosen Pembimbing untuk pengajuan ini"
                         >
@@ -317,6 +322,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white hover:bg-slate-50 text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                           title="Kelola atau ganti Dosen Pembimbing"
                         >
@@ -327,6 +333,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
+                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
                           className="inline-flex items-center gap-1 rounded-lg border border-amber-200/80 bg-amber-50/70 hover:bg-amber-100/70 text-amber-800 px-2.5 py-1.5 text-xs font-medium shadow-none transition-colors cursor-pointer"
                           title="Periksa rincian syarat kelayakan yang belum terpenuhi"
                         >

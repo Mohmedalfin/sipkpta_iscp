@@ -1,6 +1,7 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 import { readListResponse } from './apiResponse.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 export function mahasiswaErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada data mahasiswa.') {
   return apiErrorMessage(error, { fallback: defaultMessage,
@@ -33,6 +34,17 @@ export async function fetchMahasiswaList({
 export async function fetchMahasiswaDetail(id, { signal } = {}) {
   const response = await api.get(`/api/master/mahasiswa/${encodeURIComponent(id)}`, { signal });
   return response.data.data;
+}
+
+export const MAHASISWA_DETAIL_QUERY = 'master-mahasiswa-detail';
+
+/** Query options for the detail modal: one cache entry per mahasiswa. */
+export function mahasiswaDetailQuery(id) {
+  return {
+    queryKey: [MAHASISWA_DETAIL_QUERY, id],
+    queryFn: async ({ signal }) => requireDetail(await fetchMahasiswaDetail(id, { signal }), id,
+      'Rincian mahasiswa tidak tersedia.'),
+  };
 }
 
 /**

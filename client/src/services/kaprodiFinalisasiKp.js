@@ -1,6 +1,7 @@
 import api from './api.js';
 import { isContinuationStage } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 const supervisorWorkspace = '/api/kaprodi/manajemen-pembimbing';
 const quotaPath = supervisorWorkspace + '/kuota';
@@ -249,6 +250,15 @@ export async function fetchKaprodiFinalisasiKpDetail(id, { signal, stage } = {})
 
   const data = response.data?.data;
   return data?.item || data;
+}
+
+/** Query options for the supervisor finalisation modal; realtime events refresh this family. */
+export function kaprodiFinalisasiDetailQuery(id, stage) {
+  return {
+    queryKey: ['kaprodi-finalisasi-kp-detail', stage, id],
+    queryFn: async ({ signal }) => requireDetail(await fetchKaprodiFinalisasiKpDetail(id, { stage, signal }), id,
+      'Data pengajuan tidak ditemukan atau tidak tersedia.'),
+  };
 }
 
 /**

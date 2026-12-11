@@ -10,6 +10,7 @@ import {
   IconUser,
 } from '../../common/Icons.jsx';
 import MahasiswaStatusBadge from './MahasiswaStatusBadge.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 export default function MahasiswaTable({
   students = [],
@@ -20,6 +21,7 @@ export default function MahasiswaTable({
   hasActiveFilter = false,
   onResetFilter,
   onView,
+  onPrefetch,
   onEdit,
   onToggleStatus,
   onDelete,
@@ -119,6 +121,7 @@ export default function MahasiswaTable({
                       <button
                         type="button"
                         onClick={() => onView && onView(student)}
+                        {...prefetchOnIntent(() => onPrefetch?.(student))}
                         className="p-1.5 rounded-lg text-slate-600 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Lihat Detail Profil"
                       >

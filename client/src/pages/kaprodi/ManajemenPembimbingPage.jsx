@@ -4,8 +4,9 @@ import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentD
 import ProcessScheduleSettings from '../../components/kaprodi/ProcessScheduleSettings.jsx';
 import {
   canPublishSupervisorDraft, fetchDispositionSchedules, fetchKaprodiFinalisasiKpList,
-  kaprodiFinalisasiKpErrorMessage, publishSupervisorDrafts, saveDispositionSchedule,
+  kaprodiFinalisasiKpErrorMessage, publishSupervisorDrafts, saveDispositionSchedule, kaprodiFinalisasiDetailQuery,
 } from '../../services/kaprodiFinalisasiKp.js';
+import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
@@ -75,6 +76,11 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
   const currentIndex = list.items.findIndex((item) => item.id === selectedPengajuanId);
   const queueIndex = currentIndex >= 0 ? currentIndex + 1 : 1;
   const queueTotal = list.items.length;
+
+  const toDetailQuery = (id) => kaprodiFinalisasiDetailQuery(id, stage);
+  const prefetchDetail = usePrefetchDetail();
+  usePrefetchQueueNeighbors({ ids: list.items.map((item) => item.id), index: currentIndex,
+    toOptions: toDetailQuery, enabled: workspaceModalOpen && currentIndex >= 0, live: true });
 
   const handlePrevStudent = () => {
     if (currentIndex > 0) {
@@ -172,6 +178,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         onToggleSelect={selection.toggle}
         onToggleSelectAll={selection.togglePage}
         onOpenAction={handleOpenAction}
+        onPrefetch={(id) => prefetchDetail(toDetailQuery(id), { live: true })}
         pagination={list.pagination}
         onPageChange={list.setPage}
         hasActiveFilter={Boolean(
@@ -188,6 +195,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         open={workspaceModalOpen}
         onClose={handleCloseWorkspace}
         pengajuanId={selectedPengajuanId}
+        previewMahasiswa={list.items[currentIndex]?.mahasiswa}
         onDraftSaved={selection.draftSaved}
         queueIndex={queueIndex}
         queueTotal={queueTotal}
