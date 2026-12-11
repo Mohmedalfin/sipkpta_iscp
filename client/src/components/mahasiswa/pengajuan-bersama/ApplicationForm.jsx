@@ -114,9 +114,6 @@ export default function ApplicationForm({
             <p className="mt-1 text-xs text-secondary leading-relaxed">
               {prerequisiteStage === 'KP' ? 'Melanjutkan penelitian dari Kerja Praktik.' : 'Melanjutkan penelitian dari ISCP.'}
             </p>
-            <div className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand">
-              Pembimbing Otomatis Diwariskan
-            </div>
           </button>
 
           {/* Opsi B: Jalur BARU (Topik Baru ISCP) */}
@@ -142,9 +139,6 @@ export default function ApplicationForm({
             <p className="mt-1 text-xs text-secondary leading-relaxed">
               Mengajukan judul baru yang berbeda dari {prerequisiteStage}.
             </p>
-            <div className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-              Penetapan Pembimbing oleh Kaprodi
-            </div>
           </button>
         </div>
 

@@ -4,14 +4,14 @@ import axios from 'axios';
 import api from '../src/services/api.js';
 import { getSession, saveSession } from '../src/services/session.js';
 import { login, selectActiveRole } from '../src/services/auth.js';
-import { changeAccountRole, fetchAccount, fetchAccounts, fetchManageableRoles } from '../src/services/accountManagement.js';
 import { apiBlobErrorMessage, apiErrorMessage } from '../src/services/apiError.js';
 import { fetchMahasiswaList, mahasiswaErrorMessage } from '../src/services/masterMahasiswa.js';
 import { fetchDosenList } from '../src/services/masterDosen.js';
 import { fetchAdminDataDiriList } from '../src/services/adminDataDiri.js';
 import { listSettings } from '../src/services/academicSettings.js';
 import { approveSelectedAdminKp } from '../src/services/adminPengajuanKp.js';
-import { fetchReviewerTasks, fetchReviewerTask, fetchReviewerPdf, reviewerError } from '../src/services/reviewerKp.js';
+import { changeAccountRole, fetchAccount, fetchAccounts, fetchManageableRoles } from '../src/services/accountManagement.js';
+import { fetchReviewerTasks, fetchReviewerTask, fetchReviewerPdf, reviewerError } from '../src/services/reviewerProposal.js';
 
 test('login multi-role dan switch memakai token baru serta mempertahankan refresh token', async (t) => {
   const previous = globalThis.sessionStorage;

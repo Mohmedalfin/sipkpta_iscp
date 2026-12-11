@@ -1,7 +1,7 @@
 import TableSkeletonRows from '../../common/TableSkeletonRows.jsx';
 import TableEmptyState, { TableErrorState } from '../../common/TableEmptyState.jsx';
 import AdminPagination from '../../admin-prodi/shared/AdminPagination.jsx';
-import BimbinganStatusBadge, { BimbinganJenisBadge } from './BimbinganStatusBadge.jsx';
+import BimbinganStatusBadge, { BimbinganJenisBadge } from '../../common/BimbinganStatusBadge.jsx';
 import {
   IconCalendar,
   IconEdit,
@@ -9,6 +9,8 @@ import {
   IconPaperClip,
   IconUsers,
 } from '../../common/Icons.jsx';
+
+const COLUMN_COUNT = 7;
 
 function formatShortDate(isoString) {
   if (!isoString) return '-';
@@ -58,14 +60,17 @@ export default function BimbinganTable({
   return (
     <div className="rounded-xl border border-line bg-white overflow-hidden shadow-2xs relative z-0">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] text-left text-xs border-collapse">
+        <table className="w-full min-w-[980px] text-left text-xs border-collapse">
           <thead className="border-b border-line bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-secondary">
             <tr>
               <th scope="col" className="px-4 py-3.5 w-16 text-center whitespace-nowrap">
                 Sesi #
               </th>
-              <th scope="col" className="px-4 py-3.5 w-44 whitespace-nowrap">
-                Jenis & Tanggal
+              <th scope="col" className="px-4 py-3.5 w-36 whitespace-nowrap">
+                Jenis Bimbingan
+              </th>
+              <th scope="col" className="px-4 py-3.5 w-36 whitespace-nowrap">
+                Tanggal Bimbingan
               </th>
               <th scope="col" className="px-4 py-3.5 min-w-[240px]">
                 Ringkasan Materi Bimbingan
@@ -84,12 +89,12 @@ export default function BimbinganTable({
 
           <tbody className="divide-y divide-slate-900/[0.05] text-ink">
             {loading ? (
-              <TableSkeletonRows count={5} columns={6} />
+              <TableSkeletonRows count={5} columns={COLUMN_COUNT} />
             ) : error ? (
-              <TableErrorState colSpan={6} title="Gagal Memuat Catatan Bimbingan" error={error} onRetry={onRetry} retrying={retrying} />
+              <TableErrorState colSpan={COLUMN_COUNT} title="Gagal Memuat Catatan Bimbingan" error={error} onRetry={onRetry} retrying={retrying} />
             ) : items.length === 0 ? (
               <TableEmptyState
-                colSpan={6}
+                colSpan={COLUMN_COUNT}
                 icon={IconUsers}
                 title="Belum Ada Catatan Bimbingan"
                 description="Catatan sesi konsultasi dengan Dosen Pembimbing akan muncul di sini."
@@ -116,18 +121,17 @@ export default function BimbinganTable({
                       #{sessionNum > 0 ? sessionNum : index + 1}
                     </td>
 
-                    {/* Kolom 2: Jenis & Tanggal */}
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="flex flex-col items-start gap-1">
-                        <BimbinganJenisBadge jenis={item.jenis_bimbingan} />
-                        <div className="flex items-center gap-1 text-[11px] text-secondary font-medium whitespace-nowrap">
-                          <IconCalendar className="size-3 text-muted shrink-0" />
-                          <span>{tanggalPertemuan || tanggalPengiriman}</span>
-                        </div>
+                      <BimbinganJenisBadge jenis={item.jenis_bimbingan} />
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center gap-1 text-[11px] font-medium text-secondary">
+                        <IconCalendar className="size-3 shrink-0 text-muted" />
+                        <span>{tanggalPertemuan || tanggalPengiriman}</span>
                       </div>
                     </td>
 
-                    {/* Kolom 3: Ringkasan Materi */}
+                    {/* Kolom 4: Ringkasan Materi */}
                     <td className="px-4 py-3.5">
                       <div className="max-w-md">
                         <p className="font-semibold text-ink line-clamp-2 leading-relaxed">
@@ -141,12 +145,12 @@ export default function BimbinganTable({
                       </div>
                     </td>
 
-                    {/* Kolom 4: Status */}
+                    {/* Kolom 5: Status */}
                     <td className="px-4 py-3.5 align-middle w-44 whitespace-nowrap shrink-0">
                       <BimbinganStatusBadge status={item.status_bimbingan} />
                     </td>
 
-                    {/* Kolom 5: Catatan Pembimbing */}
+                    {/* Kolom 6: Catatan Pembimbing */}
                     <td className="px-4 py-3.5">
                       <div className="max-w-xs">
                         {item.catatan_pembimbing_terakhir ? (
@@ -168,7 +172,7 @@ export default function BimbinganTable({
                       </div>
                     </td>
 
-                    {/* Kolom 6: Aksi */}
+                    {/* Kolom 7: Aksi */}
                     <td className="px-4 py-3.5 text-right align-middle whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap shrink-0">
                         {isDraft && onEditDraft ? (

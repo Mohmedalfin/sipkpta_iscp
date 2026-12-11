@@ -5,10 +5,10 @@ import { buildKpFormPayload, selectKpApplication, validateKpDraftNumbers } from 
 test('periode baru tidak tertutup oleh pengajuan semester lama', () => {
   const previous = { id: 9, periode_akademik: { id: 1 } };
   const current = { id: 10, periode_akademik: { id: 2 } };
-  assert.equal(selectKpApplication([previous], 2).selected, null);
-  assert.equal(selectKpApplication([current, previous], 2).selected, current);
-  assert.equal(selectKpApplication([current, previous], 2, 9).selected, previous);
-  assert.equal(selectKpApplication([current, previous], null).selected, current);
+  assert.equal(selectKpApplication([previous], 2), null);
+  assert.equal(selectKpApplication([previous, current], 2), current);
+  assert.equal(selectKpApplication([current, previous], null), current);
+  assert.equal(selectKpApplication([], null), null);
 });
 
 test('deklarasi belum dijawab tetap null pada draf', () => {

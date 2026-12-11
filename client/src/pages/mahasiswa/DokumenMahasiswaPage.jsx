@@ -244,7 +244,7 @@ export default function DokumenMahasiswaPage() {
       <ErrorBanner title="Gagal Menyegarkan Data" message={loadError} onRetry={retryLoad} retrying={isFetching} />
 
       {/* 2. Banner Ringkasan Progres Kelengkapan (Translucent Surface) */}
-      <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none">
+      <div className="page-entrance-item rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Kolom Kiri: Progress & Status */}
           <div className="lg:col-span-7 space-y-3.5">
@@ -331,7 +331,7 @@ export default function DokumenMahasiswaPage() {
       </div>
 
       {/* 3. Daftar 6 Dokumen Wajib (Opsi A: Structured Row Cards) */}
-      <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none space-y-4">
+      <div className="page-entrance-item [--entrance-delay:40ms] rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-900/[0.06] gap-2">
           <div>
             <div className="flex items-center gap-2">

@@ -14,6 +14,7 @@ import {
   Pager,
   secondaryButton,
   SectionHeader,
+  SettingsTable,
 } from './SettingsUi.jsx';
 import {
   IconCalendar,
@@ -236,99 +237,97 @@ export default function PeriodPanel({ onPeriodChange }) {
       {/* ================= 5. TABEL DAFTAR PERIODE ================= */}
       {!list.loading && !list.error && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="py-3.5 pl-6 pr-3">Tahun & Semester</th>
-                  <th className="py-3.5 px-3">Rentang Kalender</th>
-                  <th className="py-3.5 px-3">Status</th>
-                  <th className="py-3.5 px-3">Keterkaitan Data</th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {list.data.map((row) => {
-                  const isCurrent = row.status_periode === 'AKTIF' || row.is_berjalan;
-                  return (
-                    <tr
-                      key={row.id}
-                      className={`hover:bg-slate-50/70 transition-colors duration-150 ${
-                        isCurrent ? 'bg-blue-50/20' : ''
-                      }`}
-                    >
-                      {/* 1. Tahun & Semester */}
-                      <td className="py-3.5 pl-6 pr-3 align-middle">
-                        <div className="font-semibold text-xs sm:text-sm text-ink">
-                          Semester {row.semester} {row.tahun_ajaran}
-                        </div>
-                        <div className="text-[11px] text-muted mt-0.5">
-                          {row.is_berjalan ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-brand">
-                              <span className="size-1.5 rounded-full bg-brand animate-pulse" />
-                              Sedang Berjalan
-                            </span>
-                          ) : row.is_mendatang ? (
-                            <span className="text-secondary font-medium">Periode Mendatang</span>
-                          ) : (
-                            <span className="text-slate-400">Tahun Ajaran {row.tahun_ajaran}</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 2. Rentang Kalender */}
-                      <td className="py-3.5 px-3 align-middle text-secondary whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-700">
-                          <IconCalendar className="size-3.5 text-muted shrink-0" />
-                          <span>
-                            {formatDateIndo(row.tanggal_mulai)} – {formatDateIndo(row.tanggal_selesai)}
+          <SettingsTable>
+            <thead>
+              <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th scope="col">Tahun & Semester</th>
+                <th scope="col">Rentang Kalender</th>
+                <th scope="col">Status</th>
+                <th scope="col">Keterkaitan Data</th>
+                <th scope="col" className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900/[0.06] text-xs">
+              {list.data.map((row) => {
+                const isCurrent = row.status_periode === 'AKTIF' || row.is_berjalan;
+                return (
+                  <tr
+                    key={row.id}
+                    className={`hover:bg-slate-50/70 transition-colors duration-150 ${
+                      isCurrent ? 'bg-blue-50/20' : ''
+                    }`}
+                  >
+                    {/* 1. Tahun & Semester */}
+                    <td className="align-middle">
+                      <div className="text-xs font-semibold text-ink">
+                        Semester {row.semester} {row.tahun_ajaran}
+                      </div>
+                      <div className="text-[11px] text-muted mt-0.5">
+                        {row.is_berjalan ? (
+                          <span className="inline-flex items-center gap-1 text-brand">
+                            <span className="size-1.5 rounded-full bg-brand animate-pulse" />
+                            Sedang Berjalan
                           </span>
-                        </div>
-                      </td>
+                        ) : row.is_mendatang ? (
+                          <span className="text-secondary">Periode Mendatang</span>
+                        ) : (
+                          <span className="text-slate-400">Tahun Ajaran {row.tahun_ajaran}</span>
+                        )}
+                      </div>
+                    </td>
 
-                      {/* 3. Status */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <AcademicStatusBadge status={row.status_periode} />
-                      </td>
+                    {/* 2. Rentang Kalender */}
+                    <td className="align-middle text-secondary whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-700">
+                        <IconCalendar className="size-3.5 text-muted shrink-0" />
+                        <span>
+                          {formatDateIndo(row.tanggal_mulai)} – {formatDateIndo(row.tanggal_selesai)}
+                        </span>
+                      </div>
+                    </td>
 
-                      {/* 4. Keterkaitan Data */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <div className="text-xs text-secondary flex items-center gap-1.5">
-                          <span className="font-semibold text-ink">{row.jumlah?.jadwal ?? 0}</span>
-                          <span className="text-muted text-[11px]">Jadwal</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="font-semibold text-ink">{row.jumlah?.pengajuan ?? 0}</span>
-                          <span className="text-muted text-[11px]">Pengajuan</span>
-                        </div>
-                      </td>
+                    {/* 3. Status */}
+                    <td className="align-middle whitespace-nowrap">
+                      <AcademicStatusBadge regular status={row.status_periode} />
+                    </td>
 
-                      {/* 5. Aksi */}
-                      <td className="py-3.5 pl-3 pr-6 align-middle text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => edit(row)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Ubah data periode"
-                          >
-                            <IconEdit className="size-3.5 text-slate-500" />
-                            <span>Ubah</span>
-                          </button>
-                          <StatusAction
-                            resource="periods"
-                            row={row}
-                            refresh={handleRefresh}
-                            toast={toast}
-                            label="Periode"
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    {/* 4. Keterkaitan Data */}
+                    <td className="align-middle whitespace-nowrap">
+                      <div className="text-xs text-secondary flex items-center gap-1.5">
+                        <span className="text-ink">{row.jumlah?.jadwal ?? 0}</span>
+                        <span className="text-muted text-[11px]">Jadwal</span>
+                        <span className="text-slate-300">•</span>
+                        <span className="text-ink">{row.jumlah?.pengajuan ?? 0}</span>
+                        <span className="text-muted text-[11px]">Pengajuan</span>
+                      </div>
+                    </td>
+
+                    {/* 5. Aksi */}
+                    <td className="align-middle text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => edit(row)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
+                          title="Ubah data periode"
+                        >
+                          <IconEdit className="size-3.5 text-slate-500" />
+                          <span>Ubah</span>
+                        </button>
+                        <StatusAction
+                          resource="periods"
+                          row={row}
+                          refresh={handleRefresh}
+                          toast={toast}
+                          label="Periode"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </SettingsTable>
           <div className="border-t border-line px-6">
             <Pager pagination={list.pagination}
               onPage={(page) => setFilters((current) => ({ ...current, page }))}

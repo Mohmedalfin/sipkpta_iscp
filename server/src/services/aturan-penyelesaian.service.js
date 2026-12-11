@@ -1,5 +1,12 @@
 import { authorizedProdiId } from './mahasiswa.service.js';
 import { KonfigurasiError } from './konfigurasi-akademik.service.js';
+import { TA_POLICY } from './ta-policy.service.js';
+
+function requireConfigurableStage(stage) {
+  if (stage === TA_POLICY.stage) {
+    throw new KonfigurasiError(409, 'ATURAN_TA_TETAP', 'Minimum bimbingan TA ditetapkan oleh sistem.');
+  }
+}
 
 const details = {
   tahap_akademik: { select: { id: true, kode_tahap: true, nama_tahap: true } },
@@ -50,6 +57,7 @@ export async function createCompletionRule(db, actorId, input) {
       if (!period || !['KP', 'ISCP', 'TA'].includes(stage?.kode_tahap)) {
         throw new KonfigurasiError(400, 'VALIDATION_ERROR', 'Tahap atau periode akademik tidak valid.');
       }
+      requireConfigurableStage(stage.kode_tahap);
       const row = await tx.aturanPenyelesaianTahap.create({
         data: { ...input, ditetapkan_oleh_user_id: actorId }, include: details,
       });
@@ -72,6 +80,7 @@ export async function updateCompletionRule(db, actorId, id, input) {
     // ACC takes a shared lock on the same row until it commits.
     await tx.$queryRaw`SELECT id FROM aturan_penyelesaian_tahap WHERE id = ${id} FOR UPDATE`;
     const row = await loadRule(tx, id);
+    requireConfigurableStage(row.tahap_akademik.kode_tahap);
     const keys = Object.keys(input).filter((key) => row[key] !== input[key]);
     if (!keys.length) return present(row);
     if (row._count.penyelesaian) {

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REVIEW_LABELS, bulkReviewPayload, reviewPayload } from '../src/services/reviewerKp.js';
+import api from '../src/services/api.js';
+import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
+import { reviewerDetailKey, reviewerListKey, reviewerPdfKey } from '../src/services/reviewerQueries.js';
+import { REVIEW_LABELS, bulkReviewPayload, reviewPayload, fetchReviewerTasks,
+  fetchReviewerTask, fetchReviewerPdf, saveReviewerResult, saveBulkReviewerResult, downloadReviewerZip } from '../src/services/reviewerProposal.js';
 
 const detail = {
   pengajuan_id: 12,
@@ -38,6 +42,47 @@ test('REVIEW_LABELS memiliki pemetaan status bahasa Indonesia yang konsisten', (
   assert.equal(REVIEW_LABELS.BELUM_DIREVIEW, 'Belum direview');
   assert.equal(REVIEW_LABELS.LAYAK, 'Layak');
   assert.equal(REVIEW_LABELS.TIDAK_LAYAK, 'Tidak layak');
+});
+
+test('Review TA mengirim tahap untuk antrean, detail, PDF, keputusan, bulk, dan ZIP', async (t) => {
+  const calls = [];
+  t.mock.method(api, 'get', async (url, options) => {
+    calls.push({ url, options });
+    return { data: { data: { riwayat_saya: [{ putaran_ke: 1 }] } } };
+  });
+  t.mock.method(api, 'post', async (url, body, options) => {
+    calls.push({ url, body, options });
+    return { data: { data: {} } };
+  });
+  const stage = 'TA';
+  const signal = new AbortController().signal;
+  await fetchReviewerTasks({ page: 1 }, { stage, signal });
+  assert.deepEqual((await fetchReviewerTask(12, { stage })).riwayat_saya, [{ putaran_ke: 1 }]);
+  await fetchReviewerPdf(12, { stage, signal, proposalId: 42 });
+  await saveReviewerResult(12, reviewPayload(detail, 'LAYAK'), stage);
+  await saveBulkReviewerResult([detail], stage);
+  await downloadReviewerZip([12], stage);
+  assert.deepEqual(calls.map(({ url }) => url), ['/api/reviewer/pengajuan', '/api/reviewer/pengajuan/12',
+    '/api/reviewer/pengajuan/12/proposal/file', '/api/reviewer/pengajuan/12/review',
+    '/api/reviewer/review/bulk-layak', '/api/reviewer/proposal/download-bulk']);
+  assert.ok(calls.every(({ options }) => options.params.tahap === 'TA'));
+  assert.equal(calls[2].options.responseType, 'blob');
+  assert.equal(calls[2].options.signal, signal);
+  assert.equal(calls[2].options.params.expected_dokumen_pengajuan_id, 42);
+  assert.equal(calls[3].body.expected_versi_topik_id, 7);
+  assert.equal(calls[4].body.items[0].expected_versi_topik_id, 7);
+});
+
+test('perubahan proposal TA menyegarkan antrean TA tanpa menyegarkan KP atau ISCP', () => {
+  const events = [{ tahap: 'TA', resource_id: 12, type: 'pengajuan.review.updated' }];
+  assert.equal(isRealtimeQuery([reviewerListKey('TA'), {}], events), true);
+  assert.equal(isRealtimeQuery([reviewerListKey('ISCP'), {}], events), false);
+  assert.equal(isRealtimeQuery([reviewerListKey('KP'), {}], events), false);
+  assert.equal(isRealtimeQuery(reviewerDetailKey('TA', 12), events), true);
+  assert.equal(isRealtimeQuery(reviewerDetailKey('TA', 13), events), false);
+  assert.equal(isRealtimeQuery(reviewerDetailKey('ISCP', 12), events), false);
+  assert.equal(isRealtimeQuery(reviewerPdfKey('TA', 12, 42), events), false);
+  assert.notDeepEqual(reviewerPdfKey('TA', 12, 42), reviewerPdfKey('TA', 12, 43));
 });
 
 test('perhitungan ringkasan beban review mengagregasi status secara akurat', () => {

@@ -1,5 +1,6 @@
 export const TA_POLICY = Object.freeze({
   stage: "TA",
+  minimumGuidanceSessions: 10,
   prerequisiteStage: "ISCP",
   proposalEnvironment: "SIPKITA_TA_PROPOSAL_CODE",
   forbiddenProposalCodes: Object.freeze(["PROPOSAL_KP", "PROPOSAL_ISCP"]),

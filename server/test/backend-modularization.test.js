@@ -29,33 +29,32 @@ function routeInventory(stack, scope = [], routes = []) {
 
 test('modularisasi mempertahankan semua method/path dan alias baseline R0', () => {
   const routes = routeInventory(createApp({ prisma: {} })._router.stack);
-  const addedPaths = new Set([
-    '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan',
-    '/akademik/penugasan-reviewer/kuota/:periodeId/dosen/:dosenId/penugasan',
-  ]);
-  for (const detailPath of addedPaths) {
-    const matches = routes.filter(({ path }) => path === detailPath);
-    assert.equal(matches.length, 1);
-    assert.deepEqual({ ...matches[0].methods }, { get: true });
-  }
-  const additionalRoutes = new Set();
-  for (const [mount, path, method] of [
-    ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
-    ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
+  const additions = [
     ['/api/admin-prodi', '/accounts', 'get'],
     ['/api/admin-prodi', '/accounts/:userId', 'get'],
     ['/api/admin-prodi', '/manageable-roles', 'get'],
     ['/api/admin-prodi', '/accounts/:userId/roles', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/roles/:roleCode/revoke', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/role-history', 'get'],
-  ]) {
+    ['/api/kaprodi', '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan', 'get'],
+    ['/api/kaprodi', '/akademik/penugasan-reviewer/kuota/:periodeId/dosen/:dosenId/penugasan', 'get'],
+    ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
+    ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
+    ['/api/mahasiswa/pengajuan-ta', '/bimbingan/konteks', 'get'],
+    ...['bimbingan', 'bimbingan-iscp', 'bimbingan-ta'].flatMap((path) => [
+      ['/api/pembimbing', '/' + path + '/mahasiswa', 'get'],
+      ['/api/pembimbing', '/' + path + '/mahasiswa/:mahasiswaId', 'get'],
+    ]),
+  ];
+  const addedRoutes = new Set();
+  for (const [mount, path, method] of additions) {
     const matches = routes.filter((route) => route.path === path && route.scope.length === 1
       && new RegExp(route.scope[0]).test(mount));
     assert.equal(matches.length, 1);
     assert.deepEqual({ ...matches[0].methods }, { [method]: true });
-    additionalRoutes.add(matches[0]);
+    addedRoutes.add(matches[0]);
   }
-  const existing = routes.filter((route) => !addedPaths.has(route.path) && !additionalRoutes.has(route));
+  const existing = routes.filter((route) => !addedRoutes.has(route));
   assert.equal(existing.length, baseline.routeCount);
   assert.equal(hash(existing.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
 });

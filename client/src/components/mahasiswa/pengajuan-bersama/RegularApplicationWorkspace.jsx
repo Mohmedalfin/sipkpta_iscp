@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import RefreshButton from "../../common/RefreshButton.jsx";
 import ErrorBanner from "../../common/ErrorBanner.jsx";
 import StudentPageLoadError from "../StudentPageLoadError.jsx";
 import StudentPageSkeleton from "../StudentPageSkeleton.jsx";
@@ -22,7 +21,7 @@ import {
   selectIscpPeriod,
   validateIscpDraftNumbers,
 } from "../../../utils/iscpForm.js";
-import { canEditApplicationDraft, hasCurrentProposalRejection, selectApplicationPath } from "../../../utils/iscpForm.js";
+import { canEditApplicationDraft, hasCurrentProposalRejection, selectApplicationPath, shouldReadCurrentProposalReviews } from "../../../utils/iscpForm.js";
 import { useToast } from "../../../context/ToastContext.jsx";
 
 const INITIAL_FORM_STATE = Object.freeze({
@@ -95,11 +94,9 @@ export default function RegularApplicationWorkspace({ config }) {
   });
   const trackedApplication = (isTa ? taDetailQuery.data : null) ?? activePengajuan;
   const reviewHistory = useQuery({
-    queryKey: ['ta-history', activePengajuan?.id],
+    queryKey: [`${stage.toLowerCase()}-history`, activePengajuan?.id],
     queryFn: ({ signal }) => api.getHistory(activePengajuan.id, { signal }),
-    enabled: isTa && trackedApplication?.status_pengajuan === 'DIAJUKAN'
-      && trackedApplication.finalisasi?.proposal_terkini != null
-      && trackedApplication.finalisasi.jumlah_layak_versi_terkini < trackedApplication.finalisasi.jumlah_reviewer_aktif,
+    enabled: shouldReadCurrentProposalReviews(trackedApplication),
   });
 
   /**
@@ -333,22 +330,17 @@ export default function RegularApplicationWorkspace({ config }) {
   };
 
   const header = (
-    <div className="border-b border-line pb-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-            Portal Akademik Mahasiswa
-          </span>
-          <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
-            {title}
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-secondary">
-            {description}
-          </p>
-        </div>
-        {isTa && <RefreshButton onRefresh={loadPageData} disabled={isSavingDraft || isSubmitting || loading} />}
-      </div>
-    </div>
+    <header className="border-b border-line pb-5">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+        Portal Akademik Mahasiswa
+      </span>
+      <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+        {title}
+      </h1>
+      <p className="mt-1 text-xs sm:text-sm text-secondary">
+        {description}
+      </p>
+    </header>
   );
 
   // Loading Skeleton State (Selaras dengan Pengajuan KP)
@@ -374,123 +366,126 @@ export default function RegularApplicationWorkspace({ config }) {
       <ErrorBanner title={`Gagal Menyegarkan Pengajuan ${stage}`} message={error} onRetry={loadPageData} />
 
       {/* 1. Banner Jadwal Akademik & Prasyarat Terintegrasi (Bento Card) */}
-      <ApplicationScheduleBanner
-        {...viewStage}
-        canApply={canSave}
-        jadwal={
-          activePeriodInfo
-            ? {
-                tahun_ajaran: activePeriodInfo.periode?.tahun_ajaran,
-                semester: activePeriodInfo.periode?.semester,
-                tgl_mulai: activePeriodInfo.tanggal_buka,
-                tgl_selesai: activePeriodInfo.tanggal_tutup,
-                is_open: isPeriodOpen,
-              }
-            : null
-        }
-        isPrasyaratKp={hasPrerequisite}
-        prefillLanjut={eligibility?.prefill_lanjut}
-        isSubmittedState={isSubmittedState}
-      />
-
-      {/* 2. Tampilan Konten: Mode Tracking vs Mode Formulir */}
-      {isSubmittedState ? (
-        <section id="pelacakan-pengajuan" className="space-y-6">
-          <ApplicationTracker
-            {...viewStage}
-            guidanceEnabled={!isTa}
-            detail={trackedApplication}
-            needsProposalRevision={isTa ? hasCurrentProposalRejection(trackedApplication, reviewHistory.data) : undefined}
-            onOpenProposalRevision={() => setProposalRevisionModalOpen(true)}
-            onOpenHistory={() => setHistoryModalOpen(true)}
-          />
-
-          {/* Panel Revisi Administratif bila Admin Prodi memberi BELUM_OK */}
-          <ApplicationAdministrativeRevision
-            stage={stage}
-            reviseAdministration={api.reviseAdministration}
-            detail={trackedApplication}
-            onSuccess={loadPageData}
-          />
-
-          {/* Pengunggah Berkas (mode review / perbaikan bila BELUM_OK) */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-8">
-              <ApplicationDocumentUploader
-                stage={stage}
-                downloadDocument={api.downloadDocument}
-                errorMessage={errorMessage}
-                pengajuanId={activePengajuan?.id || null}
-                requirements={trackedApplication?.persyaratan || []}
-                dokumenList={trackedApplication?.dokumen_pengajuan || []}
-                onUpload={handleUploadDocument}
-                onDownload={handleDownloadDocument}
-                editable={
-                  trackedApplication?.status_pemeriksaan_berkas === "BELUM_OK"
+      <div className="page-entrance-item">
+        <ApplicationScheduleBanner
+          {...viewStage}
+          canApply={canSave}
+          jadwal={
+            activePeriodInfo
+              ? {
+                  tahun_ajaran: activePeriodInfo.periode?.tahun_ajaran,
+                  semester: activePeriodInfo.periode?.semester,
+                  tgl_mulai: activePeriodInfo.tanggal_buka,
+                  tgl_selesai: activePeriodInfo.tanggal_tutup,
+                  is_open: isPeriodOpen,
                 }
-                disabled={isSavingDraft || isSubmitting}
-              />
-            </div>
-            <div className="lg:col-span-4">
-              <ApplicationChecklistSidebar
-                stage={stage}
-                canSave={canSave}
-                formData={formData}
-                pilihanTopik={pilihanTopik}
-                requirements={trackedApplication?.persyaratan || []}
-                dokumenList={trackedApplication?.dokumen_pengajuan || []}
-                isPrasyaratKp={hasPrerequisite}
-                dataDiri={eligibility?.data_diri}
-                isOpen={isPeriodOpen}
-                canSend={Boolean(activePengajuan && canSave)}
-                setujuPernyataan={setujuPernyataan}
-                onTogglePernyataan={setSetujuPernyataan}
-                onSaveDraft={handleSaveDraft}
-                onSubmitPengajuan={() => setConfirmSubmitOpen(true)}
-                isSaving={isSavingDraft}
-                isSubmitting={isSubmitting}
-                readOnly={true}
-              />
-            </div>
-          </div>
-        </section>
-      ) : (
-        /* KONDISI B: Mode Formulir Pengisian Draf */
-        <div id="formulir-pengajuan" className="space-y-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Kolom Kiri: Formulir Utama & Pengunggah Dokumen */}
-            <div className="space-y-6 lg:col-span-8">
-              <ApplicationForm
-                {...viewStage}
-                canStartNew={activePengajuan ? pilihanTopik === "BARU" : activePeriodInfo?.can_create_jalur?.BARU === true}
-                formData={formData}
-                onChange={handleFormChange}
-                pilihanTopik={pilihanTopik}
-                onSelectPilihanTopik={handleSelectPilihanTopik}
-                errors={formErrors}
-                temaOptions={eligibility?.tema_penelitian || []}
-                prefillLanjut={eligibility?.prefill_lanjut}
-                canContinuation={Boolean(
-                  activePengajuan?.pilihan_topik === "LANJUT" ||
-                  (!activePengajuan && eligibility?.prefill_lanjut &&
-                    activePeriodInfo?.can_create_jalur?.LANJUT === true),
-                )}
-                disabled={isSavingDraft || isSubmitting}
-                readOnly={!canSave}
-              />
+              : null
+          }
+          isPrasyaratKp={hasPrerequisite}
+          prefillLanjut={eligibility?.prefill_lanjut}
+          isSubmittedState={isSubmittedState}
+        />
+      </div>
 
-              <ApplicationDocumentUploader
-                stage={stage}
-                downloadDocument={api.downloadDocument}
-                errorMessage={errorMessage}
-                pengajuanId={activePengajuan?.id || null}
-                requirements={effectiveRequirements}
-                dokumenList={trackedApplication?.dokumen_pengajuan || []}
-                onUpload={handleUploadDocument}
-                onDownload={handleDownloadDocument}
-                editable={true}
-                disabled={isSavingDraft || isSubmitting || !canSave}
-              />
+      <div className="page-entrance-item [--entrance-delay:40ms]">
+        {/* 2. Tampilan Konten: Mode Tracking vs Mode Formulir */}
+        {isSubmittedState ? (
+          <section id="pelacakan-pengajuan" className="space-y-6">
+            <ApplicationTracker
+              {...viewStage}
+              guidanceEnabled={!isTa}
+              detail={trackedApplication}
+              needsProposalRevision={hasCurrentProposalRejection(trackedApplication, reviewHistory.data)}
+              onOpenProposalRevision={() => setProposalRevisionModalOpen(true)}
+              onOpenHistory={() => setHistoryModalOpen(true)}
+            />
+
+            {/* Panel Revisi Administratif bila Admin Prodi memberi BELUM_OK */}
+            <ApplicationAdministrativeRevision
+              stage={stage}
+              reviseAdministration={api.reviseAdministration}
+              detail={trackedApplication}
+              onSuccess={loadPageData}
+            />
+
+            {/* Pengunggah Berkas (mode review / perbaikan bila BELUM_OK) */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-8">
+                <ApplicationDocumentUploader
+                  stage={stage}
+                  downloadDocument={api.downloadDocument}
+                  errorMessage={errorMessage}
+                  pengajuanId={activePengajuan?.id || null}
+                  requirements={trackedApplication?.persyaratan || []}
+                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
+                  onUpload={handleUploadDocument}
+                  onDownload={handleDownloadDocument}
+                  editable={
+                    trackedApplication?.status_pemeriksaan_berkas === "BELUM_OK"
+                  }
+                  disabled={isSavingDraft || isSubmitting}
+                />
+              </div>
+              <div className="lg:col-span-4">
+                <ApplicationChecklistSidebar
+                  stage={stage}
+                  canSave={canSave}
+                  formData={formData}
+                  pilihanTopik={pilihanTopik}
+                  requirements={trackedApplication?.persyaratan || []}
+                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
+                  isPrasyaratKp={hasPrerequisite}
+                  dataDiri={eligibility?.data_diri}
+                  isOpen={isPeriodOpen}
+                  canSend={Boolean(activePengajuan && canSave)}
+                  setujuPernyataan={setujuPernyataan}
+                  onTogglePernyataan={setSetujuPernyataan}
+                  onSaveDraft={handleSaveDraft}
+                  onSubmitPengajuan={() => setConfirmSubmitOpen(true)}
+                  isSaving={isSavingDraft}
+                  isSubmitting={isSubmitting}
+                  readOnly={true}
+                />
+              </div>
+            </div>
+          </section>
+        ) : (
+          /* KONDISI B: Mode Formulir Pengisian Draf */
+          <div id="formulir-pengajuan" className="space-y-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Kolom Kiri: Formulir Utama & Pengunggah Dokumen */}
+              <div className="space-y-6 lg:col-span-8">
+                <ApplicationForm
+                  {...viewStage}
+                  canStartNew={activePengajuan ? pilihanTopik === "BARU" : activePeriodInfo?.can_create_jalur?.BARU === true}
+                  formData={formData}
+                  onChange={handleFormChange}
+                  pilihanTopik={pilihanTopik}
+                  onSelectPilihanTopik={handleSelectPilihanTopik}
+                  errors={formErrors}
+                  temaOptions={eligibility?.tema_penelitian || []}
+                  prefillLanjut={eligibility?.prefill_lanjut}
+                  canContinuation={Boolean(
+                    activePengajuan?.pilihan_topik === "LANJUT" ||
+                    (!activePengajuan && eligibility?.prefill_lanjut &&
+                      activePeriodInfo?.can_create_jalur?.LANJUT === true),
+                  )}
+                  disabled={isSavingDraft || isSubmitting}
+                  readOnly={!canSave}
+                />
+
+                <ApplicationDocumentUploader
+                  stage={stage}
+                  downloadDocument={api.downloadDocument}
+                  errorMessage={errorMessage}
+                  pengajuanId={activePengajuan?.id || null}
+                  requirements={effectiveRequirements}
+                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
+                  onUpload={handleUploadDocument}
+                  onDownload={handleDownloadDocument}
+                  editable={true}
+                  disabled={isSavingDraft || isSubmitting || !canSave}
+                />
             </div>
 
             {/* Kolom Kanan: Sidebar Ringkasan & Aksi */}
@@ -518,6 +513,7 @@ export default function RegularApplicationWorkspace({ config }) {
           </div>
         </div>
       )}
+      </div>
 
       {/* Dialog Konfirmasi Submit Pengajuan */}
       <ConfirmDialog

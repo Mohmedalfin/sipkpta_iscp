@@ -54,9 +54,12 @@ function parseBody(body, kind) {
 
 function parseQuery(query) {
   if (!query || Object.keys(query).some((key) =>
-    !['page', 'limit', 'search', 'status_berkas', 'status_nilai', 'status_pengajuan'].includes(key))) return null;
+    !['page', 'limit', 'search', 'status_berkas', 'status_nilai', 'status_pengajuan', 'periode', 'ringkasan'].includes(key))) return null;
   const page = query.page === undefined ? 1 : positiveId(query.page);
   const limit = query.limit === undefined ? 20 : positiveId(query.limit);
+  const periode = query.periode === undefined ? null : positiveId(query.periode);
+  if ((query.periode !== undefined && !periode) ||
+      (query.ringkasan !== undefined && (query.ringkasan !== 'periode' || !periode))) return null;
   const search = query.search === undefined ? '' :
     (typeof query.search === 'string' ? query.search.trim() : null);
   const categoryStatuses = ['BELUM_DIPERIKSA', 'BELUM_OK', 'OK_LENGKAP'];
@@ -64,7 +67,7 @@ function parseQuery(query) {
       query.status_berkas && !categoryStatuses.includes(query.status_berkas) ||
       query.status_nilai && !categoryStatuses.includes(query.status_nilai) ||
       query.status_pengajuan && !['DIAJUKAN', 'ACC', 'TIDAK_ACC'].includes(query.status_pengajuan)) return null;
-  return { page, limit, search, status_berkas: query.status_berkas || null,
+  return { page, limit, search, periode, ringkasan: query.ringkasan, status_berkas: query.status_berkas || null,
     status_nilai: query.status_nilai || null, status_pengajuan: query.status_pengajuan || null };
 }
 

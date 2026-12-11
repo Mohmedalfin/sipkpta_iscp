@@ -201,7 +201,7 @@ export const ADMIN_PRODI_NAVIGATION = [
       icon: IconUsers,
     }, {
       type: 'link',
-      label: 'Pengaturan Akademik',
+      label: 'Persyaratan dan Fitur',
       to: '/admin-prodi/pengaturan-akademik',
       icon: IconCalendarClock,
     }],
@@ -403,13 +403,13 @@ export const ROUTE_BREADCRUMBS = {
     { label: 'Master Data' },
     { label: 'Data Dosen' },
   ],
+  '/admin-prodi/pengaturan-akademik': [
+    { label: 'Pengaturan' },
+    { label: 'Persyaratan dan Fitur' },
+  ],
   '/admin-prodi/manajemen-akun': [
     { label: 'Pengaturan' },
     { label: 'Manajemen Akun' },
-  ],
-  '/admin-prodi/pengaturan-akademik': [
-    { label: 'Pengaturan' },
-    { label: 'Pengaturan Akademik' },
   ],
   '/admin-prodi/verifikasi-data-diri': [
     { label: 'Verifikasi' },
@@ -549,6 +549,14 @@ export function getBreadcrumb(pathname, search = '') {
     pathname.length > 1 && pathname.endsWith('/')
       ? pathname.slice(0, -1)
       : pathname;
+
+  const guidanceRoute = cleanPath.match(/^(\/pembimbing\/bimbingan-(?:kp|iscp|ta))\/(antrean|mahasiswa\/[^/]+)$/);
+  if (guidanceRoute) {
+    const [, path, view] = guidanceRoute;
+    const [group, menu] = ROUTE_BREADCRUMBS[path];
+    return [group, { ...menu, to: path + search },
+      { label: view === 'antrean' ? 'Antrean Validasi' : 'Detail Bimbingan' }];
+  }
 
   const supervisorPath = '/kaprodi/manajemen-pembimbing';
   const reviewerPath = '/kaprodi/penugasan-reviewer';

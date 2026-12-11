@@ -24,58 +24,11 @@ function evaluateComponent(filePath, exportsExtractor, mockImports = {}) {
   return fn(...argValues);
 }
 
-test('KpApplicationHistory renders null when history is empty and no selectedId', () => {
-  const KpApplicationHistory = evaluateComponent(
-    'client/src/components/mahasiswa/pengajuan-kp/KpApplicationHistory.jsx',
-    'KpApplicationHistory'
-  );
-
-  const markupEmpty = renderToStaticMarkup(
-    createElement(KpApplicationHistory, { items: [], selectedId: null })
-  );
-  assert.equal(markupEmpty, '', 'Must render null when items is empty and no selectedId');
-
-  const markupWithItems = renderToStaticMarkup(
-    createElement(KpApplicationHistory, {
-      items: [
-        {
-          id: 10,
-          status_pengajuan: 'DITOLAK',
-          periode_akademik: { semester: 'Ganjil', tahun_ajaran: '2025/2026' },
-        },
-      ],
-      selectedId: null,
-      onSelect: () => {},
-      onReturn: () => {},
-    })
-  );
-  assert.match(markupWithItems, /Riwayat Pengajuan KP/);
-  assert.match(markupWithItems, /Ganjil 2025\/2026/);
-  assert.match(markupWithItems, /#10 · DITOLAK/);
-  assert.doesNotMatch(markupWithItems, /Kembali ke periode saat ini/);
-
-  const markupSelected = renderToStaticMarkup(
-    createElement(KpApplicationHistory, {
-      items: [
-        {
-          id: 10,
-          status_pengajuan: 'DITOLAK',
-          periode_akademik: { semester: 'Ganjil', tahun_ajaran: '2025/2026' },
-        },
-      ],
-      selectedId: 10,
-      onSelect: () => {},
-      onReturn: () => {},
-    })
-  );
-  assert.match(markupSelected, /Kembali ke periode saat ini/);
-});
-
 test('StudentPageSkeleton renders accessible skeleton for student stages', () => {
-  const ListSkeleton = (props) => createElement('div', { 'data-testid': 'list-skeleton' });
-  const { default: StudentPageSkeleton, StudentGuidanceProgressSkeleton, StudentGuidanceSkeleton } = evaluateComponent(
+  const ListSkeleton = ({ bare }) => createElement('div', { 'data-bare': bare });
+  const { default: StudentPageSkeleton, StudentGuidanceSkeleton } = evaluateComponent(
     'client/src/components/mahasiswa/StudentPageSkeleton.jsx',
-    '{ default: StudentPageSkeleton, StudentGuidanceProgressSkeleton, StudentGuidanceSkeleton }',
+    '{ default: StudentPageSkeleton, StudentGuidanceSkeleton }',
     { ListSkeleton }
   );
 
@@ -96,24 +49,19 @@ test('StudentPageSkeleton renders accessible skeleton for student stages', () =>
   const guidanceMarkup = renderToStaticMarkup(createElement(StudentGuidanceSkeleton));
   assert.match(guidanceMarkup, /role="status"/);
   assert.match(guidanceMarkup, /aria-label="Memuat informasi bimbingan"/);
+  assert.match(guidanceMarkup, /data-bare="true"/);
 
-  const progressMarkup = renderToStaticMarkup(createElement(StudentGuidanceProgressSkeleton));
-  assert.match(progressMarkup, /role="status"/);
-  assert.match(progressMarkup, /aria-label="Memuat progres bimbingan"/);
 });
 
-test('StudentPageLoadError renders alert container with retry handler and title', () => {
-  const ContentStatePanel = ({ error, title, description, onAction, busy }) =>
-    createElement('div', { role: error ? 'alert' : 'status' }, [
-      createElement('h2', { key: 't' }, title),
-      createElement('p', { key: 'd' }, description),
-      createElement('button', { key: 'b', onClick: onAction, disabled: busy }, 'Coba Lagi'),
-    ]);
+const StudentPageState = evaluateComponent('client/src/components/mahasiswa/StudentPageState.jsx',
+  'StudentPageState', { illustration: '/assets/image.png' });
+const dummyIcon = () => createElement('svg');
 
+test('StudentPageLoadError shows a borderless illustration, alert and retry button', () => {
   const StudentPageLoadError = evaluateComponent(
     'client/src/components/mahasiswa/StudentPageLoadError.jsx',
     'StudentPageLoadError',
-    { ContentStatePanel }
+    { StudentPageState, IconRefresh: dummyIcon }
   );
 
   const markup = renderToStaticMarkup(
@@ -122,7 +70,7 @@ test('StudentPageLoadError renders alert container with retry handler and title'
       title: 'Gagal Memuat Formulir',
       description: 'Koneksi database bermasalah.',
       onRetry: () => {},
-      retrying: false,
+      retrying: true,
     })
   );
 
@@ -131,6 +79,21 @@ test('StudentPageLoadError renders alert container with retry handler and title'
   assert.match(markup, /Gagal Memuat Formulir/);
   assert.match(markup, /Koneksi database bermasalah\./);
   assert.match(markup, /Coba Lagi/);
+  assert.match(markup, /src="\/assets\/image\.png"/);
+  assert.match(markup, /disabled="" aria-busy="true"/);
+  assert.doesNotMatch(markup, /border-line|bg-white|shadow/);
+});
+
+test('inactive guidance uses the illustration and keeps the student navigation shortcuts', () => {
+  const BimbinganLockedState = evaluateComponent('client/src/components/mahasiswa/bimbingan/BimbinganLockedState.jsx',
+    'BimbinganLockedState', { useAcademicStage: () => 'KP', StudentPageState,
+      Link: ({ to, children }) => createElement('a', { href: to }, children),
+      IconArrowRight: dummyIcon, IconBriefcase: dummyIcon });
+  const markup = renderToStaticMarkup(createElement(BimbinganLockedState));
+  assert.match(markup, /Modul Bimbingan Belum Aktif/);
+  assert.match(markup, /src="\/assets\/image\.png"/);
+  assert.match(markup, /href="\/mahasiswa\/pengajuan\/kp"/);
+  assert.match(markup, /href="\/mahasiswa\/dashboard"/);
 });
 
 test('ApplicationDocumentUploader disables upload button and renders prompt when pengajuanId is not saved', () => {

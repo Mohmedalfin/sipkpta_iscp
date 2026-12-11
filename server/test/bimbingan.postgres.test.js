@@ -410,6 +410,36 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal(result.status, 200);
         assert.equal(result.body.data.jumlah.tervalidasi, 0);
         assert.equal((await req(`/api/pengajuan/${next.id}/bimbingan/${ids.first}`, student.token)).status, 404);
+        const empty = await db.pengajuan.create({ data: { mahasiswa_id: outsider.profileId,
+          periode_akademik_id: ids.period, tahap_akademik_id: stageId,
+          jenis_pengajuan: 'REGULER', pilihan_topik: 'BARU', status_pengajuan: 'ACC' } });
+        ids.applications.push(empty.id);
+        const emptyAssignment = await db.penugasanDosen.create({ data: { pengajuan_id: empty.id,
+          dosen_id: mentor.profileId, jenis_penugasan: 'PEMBIMBING', sumber_penugasan: 'KAPRODI' } });
+        const roster = supervisor('/mahasiswa');
+        assert.equal((await req(roster, null)).status, 401);
+        assert.equal((await req(roster, reviewer.token)).status, 403);
+        assert.equal((await req(roster + '?periode_id=invalid', mentor.token)).status, 400);
+        const firstPage = (await req(roster + '?limit=1', mentor.token)).body.data;
+        assert.equal(firstPage.pagination.total, 2);
+        assert.equal(firstPage.items.length, 1);
+        const secondPage = (await req(roster + '?limit=1&page=2', mentor.token)).body.data;
+        assert.notEqual(firstPage.items[0].id, secondPage.items[0].id);
+        assert.equal(secondPage.items[0].jumlah_sesi, 0);
+        assert.deepEqual(firstPage.items[0].pengajuan.map((item) => item.id), [next.id, application.id]);
+        const filtered = (await req(roster + '?periode_id=' + ids.secondPeriod, mentor.token)).body.data;
+        assert.deepEqual(filtered.items.map((item) => [item.id, item.jumlah_sesi]), [[student.profileId, 0]]);
+        assert.deepEqual(filtered.items[0].pengajuan, [{
+          id: next.id, periode_akademik_id: ids.secondPeriod, judul_penelitian: null,
+        }]);
+        const studentPath = roster + '/' + student.profileId;
+        const detail = (await req(studentPath, mentor.token)).body.data;
+        assert.deepEqual(detail.pengajuan.map(({ id, boleh_validasi }) => [id, boleh_validasi]),
+          [[next.id, false], [application.id, true]]);
+        assert.equal((await req(studentPath, otherMentor.token)).status, 404);
+        await db.penugasanDosen.update({ where: { id: emptyAssignment.id },
+          data: { status_penugasan: 'NONAKTIF', berakhir_at: new Date() } });
+        assert.equal((await req(roster + '/' + outsider.profileId, mentor.token)).status, 404);
       });
       await t.test('ringkasan menghitung lebih dari 100 kiriman aktif dan mengabaikan draf', async () => {
         const endpoint = supervisor('/ringkasan');

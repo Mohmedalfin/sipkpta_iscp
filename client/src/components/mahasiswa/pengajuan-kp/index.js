@@ -11,4 +11,3 @@ export { default as KpChecklistSidebar } from './KpChecklistSidebar.jsx';
 export { default as KpApplicationTracker } from './KpApplicationTracker.jsx';
 export { default as KpProposalRevisionModal } from './KpProposalRevisionModal.jsx';
 export { default as KpAdministrativeRevision } from './KpAdministrativeRevision.jsx';
-export { default as KpApplicationHistory } from './KpApplicationHistory.jsx';

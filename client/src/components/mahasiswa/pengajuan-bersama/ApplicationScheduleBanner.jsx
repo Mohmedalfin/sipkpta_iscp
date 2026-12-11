@@ -1,3 +1,4 @@
+import ApplicationRegistrationStatus from './ApplicationRegistrationStatus.jsx';
 import ApplicationPrerequisiteNotice from "./ApplicationPrerequisiteNotice.jsx";
 import {
   IconArrowRight,
@@ -57,7 +58,7 @@ function calculateRemainingDays(tglSelesai) {
 /**
  * Komponen Banner Status Jadwal, Periode Akademik & Prasyarat Terintegrasi ISCP (Bento Card)
  * Mengadopsi visual style modern:
- * 1. Baris Atas: Ikon kotak, Judul Periode, Badge {stage === 'TA' ? 'TA · Tugas Akhir' : 'ISCP · Capstone Project'}, Subtitle, & Status Pendaftaran
+ * 1. Baris Atas: Judul periode dan status pendaftaran.
  * 2. Baris Tengah: Tanggal Mulai, Batas Akhir + Countdown, & Skema/Jalur Topik
  * 3. Baris Bawah: Prasyarat Status Strip (Lulus KP / Berkas Data Diri) + Tombol Aksi Kontras Tinggi
  *
@@ -122,40 +123,15 @@ export default function ApplicationScheduleBanner({
       {/* ============================================================ */}
       {/* 1. Baris Atas: Identitas Periode & Status Pendaftaran        */}
       {/* ============================================================ */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-ink tracking-tight">
-                {periodeTitle}
-              </h2>
-              <span className="inline-flex items-center rounded-lg border border-line bg-subtle px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                {stage === 'TA' ? 'TA · Tugas Akhir' : 'ISCP · Capstone Project'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {isOpen ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 shadow-2xs shrink-0">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-              Pendaftaran Dibuka
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-1 text-xs font-semibold text-secondary shadow-2xs shrink-0">
-              <span className="size-2 rounded-full bg-slate-400" />
-              Pendaftaran Ditutup
-            </span>
-          )}
-          {!isSubmittedState && !isPrasyaratKp && (
-            <ApplicationPrerequisiteNotice prerequisiteStage={prerequisiteStage} />
-          )}
-        </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2 className="text-base font-bold tracking-tight text-ink sm:text-lg">
+          {periodeTitle}
+        </h2>
+        <ApplicationRegistrationStatus isOpen={isOpen} />
       </div>
 
       {/* ============================================================ */}
-      {/* 2. Baris Tengah: Tanggal Mulai, Batas Akhir & Jalur Topik    */}
+      {/* 2. Baris Tengah: Jadwal, Jalur Topik, dan Prasyarat          */}
       {/* ============================================================ */}
       <div className="mt-4 pt-3.5 border-t border-slate-900/[0.06] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-secondary">
         <div className="flex items-center gap-1.5">
@@ -200,6 +176,12 @@ export default function ApplicationScheduleBanner({
             </strong>
           </span>
         </div>
+
+        {!isSubmittedState && !isPrasyaratKp && (
+          <div className="ml-auto">
+            <ApplicationPrerequisiteNotice prerequisiteStage={prerequisiteStage} />
+          </div>
+        )}
       </div>
 
       {/* ============================================================ */}

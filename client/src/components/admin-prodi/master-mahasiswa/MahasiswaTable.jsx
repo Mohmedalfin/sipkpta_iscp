@@ -6,7 +6,6 @@ import {
   IconEdit,
   IconEye,
   IconLockClosed,
-  IconSearch,
   IconTrash,
   IconUser,
 } from '../../common/Icons.jsx';
@@ -28,16 +27,17 @@ export default function MahasiswaTable({
 }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm shadow-none">
-      <div className="overflow-x-auto">
-        <table aria-busy={loading || refreshing} className="w-full text-left border-collapse text-xs">
+      <div className="overflow-x-auto scrollbar-thin focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+        role="region" aria-label="Daftar mahasiswa" tabIndex={0}>
+        <table aria-busy={loading || refreshing} className="w-full min-w-[64rem] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-900/[0.06] bg-slate-50/70 text-[10px] font-bold text-secondary uppercase tracking-wider">
-              <th scope="col" className="py-3.5 pl-6 pr-3 w-[15%]">NIM / NIK</th>
-              <th scope="col" className="py-3.5 px-3 w-[26%]">Nama Lengkap & Akun</th>
-              <th scope="col" className="py-3.5 px-3 w-[18%]">Prodi & Angkatan</th>
-              <th scope="col" className="py-3.5 px-3 w-[23%]">Kontak & Domisili</th>
-              <th scope="col" className="py-3.5 px-3 w-[10%]">Status Akun</th>
-              <th scope="col" className="py-3.5 pl-3 pr-6 text-right w-[8%]">Aksi</th>
+              <th scope="col" className="min-w-36 py-3.5 pl-6 pr-3">NIM / NIK</th>
+              <th scope="col" className="min-w-64 px-3 py-3.5">Nama Lengkap & Akun</th>
+              <th scope="col" className="min-w-44 px-3 py-3.5">Prodi & Angkatan</th>
+              <th scope="col" className="min-w-52 px-3 py-3.5">Kontak & Domisili</th>
+              <th scope="col" className="min-w-24 px-3 py-3.5">Status Akun</th>
+              <th scope="col" className="min-w-40 py-3.5 pl-3 pr-6 text-right">Aksi</th>
             </tr>
           </thead>
 
@@ -61,7 +61,7 @@ export default function MahasiswaTable({
               students.map((student) => (
                 <tr
                   key={student.id}
-                  className="hover:bg-slate-50/70 transition-colors duration-150 group"
+                  className="whitespace-nowrap hover:bg-slate-50/70 transition-colors duration-150 group"
                 >
                   {/* Kolom 1: NIM / NIK */}
                   <td className="py-3.5 pl-6 pr-3 align-middle">
@@ -74,11 +74,11 @@ export default function MahasiswaTable({
                   </td>
 
                   {/* Kolom 2: Nama Lengkap & Email */}
-                  <td className="py-3.5 px-3 align-middle max-w-[240px]">
-                    <div className="font-semibold text-xs sm:text-sm text-ink truncate">
+                  <td className="py-3.5 px-3 align-middle">
+                    <div className="font-semibold text-xs sm:text-sm text-ink">
                       {student.nama_lengkap}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate" title={student.email}>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
                       {student.email || '-'}
                     </div>
                   </td>
@@ -87,7 +87,7 @@ export default function MahasiswaTable({
                   <td className="py-3.5 px-3 align-middle">
                     <div className="text-xs font-medium text-ink flex items-center gap-1.5">
                       <IconAcademicCap className="size-3.5 text-muted shrink-0" />
-                      <span className="truncate">{student.program_studi?.nama_prodi || 'Sistem Informasi'}</span>
+                      <span>{student.program_studi?.nama_prodi || 'Sistem Informasi'}</span>
                     </div>
                     <div className="mt-1">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/60">
@@ -101,7 +101,7 @@ export default function MahasiswaTable({
                     <div className="text-xs text-ink font-medium">
                       {student.no_telepon || '-'}
                     </div>
-                    <div className="text-[11px] text-muted mt-0.5 truncate max-w-[180px]" title={student.alamat || student.tempat_lahir}>
+                    <div className="text-[11px] text-muted mt-0.5">
                       {student.tempat_lahir ? `${student.tempat_lahir}, ` : ''}
                       {student.alamat || '-'}
                     </div>

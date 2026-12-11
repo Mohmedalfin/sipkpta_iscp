@@ -11,12 +11,13 @@ export default function TableSkeletonRows({ count = 5, columns = 6 }) {
   ));
 }
 
-export function ListSkeleton({ columns = 5 }) {
-  return <div role="status" aria-label="Memuat data" className="overflow-hidden rounded-[18px] border border-slate-900/[0.08] bg-white">
-    <span className="sr-only">Memuat data?</span>
+export function ListSkeleton({ columns = 5, bare = false }) {
+  return <div role={bare ? undefined : 'status'} aria-label={bare ? undefined : 'Memuat data'}
+    className={bare ? undefined : 'overflow-hidden rounded-[18px] border border-slate-900/[0.08] bg-white'}>
+    {!bare && <span className="sr-only">Memuat data?</span>}
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px]" aria-hidden="true">
-        <thead><tr className="border-b border-line bg-slate-50/50">
+        <thead><tr className={bare ? 'border-b border-line' : 'border-b border-line bg-slate-50/50'}>
           {Array.from({ length: columns }, (_, index) => <th key={index} className="px-4 py-3.5">
             <div className="h-2.5 w-20 rounded bg-slate-200/70 motion-safe:animate-pulse" />
           </th>)}

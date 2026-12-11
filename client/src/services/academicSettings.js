@@ -3,6 +3,13 @@ import api from './api.js';
 export async function fetchSupervisorDispositionNotice(signal) {
   return (await api.get('/api/konfigurasi/akademik/jadwal-disposisi-pembimbing', { signal })).data.data;
 }
+
+export async function fetchAcademicAvailability(stage, { signal } = {}) {
+  const { data } = await api.get('/api/konfigurasi/akademik/ketersediaan', {
+    params: { tahap: stage, jenis_proses: 'PENGAJUAN_REGULER' }, signal,
+  });
+  return data.data;
+}
 import { apiErrorMessage } from './apiError.js';
 
 const root = '/api/admin-prodi/konfigurasi';
@@ -13,13 +20,19 @@ const resources = Object.freeze({
   stages: 'tahap-akademik',
   documents: 'jenis-dokumen',
   requirements: 'persyaratan-pengajuan',
-  rules: 'aturan-penyelesaian',
 });
 
 function path(resource, id) {
   const name = resources[resource];
   if (!name) throw new Error('Sumber konfigurasi tidak dikenal.');
   return `${root}/${name}${id === undefined ? '' : `/${encodeURIComponent(id)}`}`;
+}
+
+export const ADMIN_APPLICATION_PERIODS_KEY = ['admin-application-periods'];
+
+export async function listAdminApplicationPeriods({ signal } = {}) {
+  const payload = await listSettings('periods', { limit: 100 }, { signal });
+  return Array.isArray(payload) ? payload : payload?.data ?? payload?.items ?? [];
 }
 
 export async function listSettings(resource, params = {}, { signal } = {}) {

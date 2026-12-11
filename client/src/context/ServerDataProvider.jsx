@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './AuthContext.jsx';
 import { connectRealtime } from '../services/realtime.js';
-import { isRealtimeQuery } from '../services/realtimeQueries.js';
+import { isRealtimeQuery, shouldSyncOnInitialRealtimeConnection } from '../services/realtimeQueries.js';
 
 const RealtimeChangesContext = createContext(null);
 
@@ -21,6 +21,8 @@ function ScopedDataProvider({ user, children }) {
     const controller = new AbortController();
     const changed = new Map();
     let refreshAll = false;
+    let initialSync = false;
+    let connected = false;
     let timer;
     const flush = () => {
       clearTimeout(timer);
@@ -28,10 +30,17 @@ function ScopedDataProvider({ user, children }) {
       if (document.visibilityState === 'hidden') return;
       const events = [...changed.values()];
       const all = refreshAll;
+      const firstConnection = initialSync;
       changed.clear();
       refreshAll = false;
+      initialSync = false;
       // Cancel stale in-flight reads, then refetch only observed queries.
-      const filters = { predicate: (query) => isRealtimeQuery(query.queryKey, all ? null : events) };
+      // The initial handshake has no missed events for reads already loading their first result.
+      const filters = {
+        predicate: (query) => firstConnection
+          ? shouldSyncOnInitialRealtimeConnection(query, events)
+          : isRealtimeQuery(query.queryKey, all ? null : events, query.state.data),
+      };
       void client.cancelQueries(filters).then(() => {
         if (!controller.signal.aborted) return client.invalidateQueries(filters);
       });
@@ -45,7 +54,12 @@ function ScopedDataProvider({ user, children }) {
     const visible = () => { if (document.visibilityState !== 'hidden' && (refreshAll || changed.size)) schedule(); };
     document.addEventListener('visibilitychange', visible);
     void connectRealtime({ signal: controller.signal, onEvent: (type, data) => {
-      if (type === 'ready') { refreshAll = true; schedule(); }
+      if (type === 'ready') {
+        initialSync = !connected;
+        connected = true;
+        refreshAll = true;
+        schedule();
+      }
       if (type === 'change' && data.schema_version === 1 &&
         ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated', 'bimbingan.updated', 'bimbingan.draft.updated', 'notifikasi.updated'].includes(data.type) &&
         Number.isSafeInteger(data.resource_id)) {

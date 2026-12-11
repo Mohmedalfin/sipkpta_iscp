@@ -160,7 +160,7 @@ export function kaprodiFinalisasiKpErrorMessage(
   const code = errData?.code;
 
   if (isSupervisorQuotaStageUnavailable(error)) {
-    return 'Cakupan ini memerlukan tahap akademik yang aktif. Periksa status tahap di Pengaturan Akademik.';
+    return 'Cakupan ini memerlukan tahap akademik yang aktif. Periksa status tahap di Persyaratan dan Fitur.';
   }
   if (code === 'INVALID_SUPERVISOR') {
     return 'Dosen yang dipilih bukan kandidat Pembimbing aktif pada Program Studi ini.';

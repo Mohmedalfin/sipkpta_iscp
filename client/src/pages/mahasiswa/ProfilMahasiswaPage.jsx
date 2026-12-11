@@ -163,7 +163,7 @@ export default function ProfilMahasiswaPage() {
       <ErrorBanner title="Gagal Menyegarkan Data" message={loadError} onRetry={retryLoad} retrying={isFetching} />
 
       {/* 2. Notice Banner - Translucent Flat Surface */}
-      <div className="rounded-[16px] border border-slate-900/[0.08] bg-white/65 p-4 flex items-start gap-3 shadow-none">
+      <div className="page-entrance-item rounded-[16px] border border-slate-900/[0.08] bg-white/65 p-4 flex items-start gap-3 shadow-none">
         <IconInformationCircle className="size-4.5 text-slate-500 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-semibold text-ink leading-snug">
@@ -178,7 +178,7 @@ export default function ProfilMahasiswaPage() {
       {/* 3. Main Grid (2 Kolom Asimetris: 4 vs 8) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* ==================== KOLOM KIRI (Hero & Dokumen Summary) ==================== */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="page-entrance-item [--entrance-delay:40ms] lg:col-span-4 space-y-6">
           {/* Kartu 1: Identitas Ringkas Mahasiswa */}
           <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 shadow-none flex flex-col items-start text-left">
             {/* Header: Foto Profil (Kiri) & Stick Figure Asset (Kanan) */}
@@ -313,7 +313,7 @@ export default function ProfilMahasiswaPage() {
         </div>
 
         {/* ==================== KOLOM KANAN (Master Data & Editable Form) ==================== */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="page-entrance-item [--entrance-delay:80ms] lg:col-span-8 space-y-6">
           {/* Kartu 3: Data Akademik Resmi (Clean Minimalist Grid) */}
           <div className="rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none">
             <div className="flex items-center justify-between pb-4 border-b border-slate-900/[0.06] mb-6">

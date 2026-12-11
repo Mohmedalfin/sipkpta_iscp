@@ -1,6 +1,7 @@
 import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import { Link } from 'react-router-dom';
-import { IconArrowRight, IconBriefcase, IconLockClosed } from '../../common/Icons.jsx';
+import { IconArrowRight, IconBriefcase } from '../../common/Icons.jsx';
+import StudentPageState from '../StudentPageState.jsx';
 
 /**
  * Tampilan status terkunci ketika mahasiswa belum memiliki pengajuan KP berstatus ACC
@@ -31,24 +32,14 @@ export default function BimbinganLockedState({ reason, application }) {
   if (stage === 'ISCP') {
     customTitle = 'Bimbingan ISCP belum tersedia';
     customDesc = 'Bimbingan terbuka setelah administrasi disetujui, semua Reviewer aktif menyatakan proposal terbaru layak, dan Pembimbing ISCP ditetapkan.';
+  } else if (stage === 'TA') {
+    customTitle = 'Bimbingan TA belum tersedia';
+    customDesc = 'Bimbingan terbuka setelah administrasi disetujui, semua Reviewer aktif menyatakan proposal terbaru layak, dan Dosen Pembimbing TA resmi tersedia.';
   }
 
   return (
-    <div className="rounded-xl border border-line bg-white p-8 sm:p-12 text-center max-w-2xl mx-auto my-8 shadow-2xs">
-      <div className="size-14 rounded-2xl bg-amber-50 border border-line flex items-center justify-center mx-auto mb-4 text-amber-700">
-        <IconLockClosed className="size-7" />
-      </div>
-
-      <h2 className="text-lg sm:text-xl font-extrabold text-ink">
-        {customTitle}
-      </h2>
-
-      <p className="mt-2 text-xs sm:text-sm text-secondary leading-relaxed max-w-lg mx-auto">
-        {reason || customDesc}
-      </p>
-
-      {/* Action shortcuts */}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+    <StudentPageState title={customTitle} description={reason || customDesc}>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         <Link
           to={`/mahasiswa/pengajuan/${stage.toLowerCase()}`}
           className="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-pressed text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
@@ -65,6 +56,6 @@ export default function BimbinganLockedState({ reason, application }) {
           <span>Ke Dashboard Mahasiswa</span>
         </Link>
       </div>
-    </div>
+    </StudentPageState>
   );
 }

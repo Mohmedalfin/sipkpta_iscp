@@ -1,21 +1,12 @@
 import api from './api.js';
-import { studentGuidanceBase } from './academicStage.js';
+import { isContinuationStage, studentGuidanceBase } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
+import { BIMBINGAN_STATUS, BIMBINGAN_JENIS } from '../utils/bimbinganStatus.js';
+import { MAX_GUIDANCE_FILE_MB, MAX_GUIDANCE_SUMMARY_CHARS } from '../utils/bimbinganLimits.js';
 
-export const BIMBINGAN_STATUS = Object.freeze({
-  ALL: '',
-  DRAFT: 'DRAFT',
-  MENUNGGU: 'MENUNGGU_VALIDASI',
-  VALID: 'TERVALIDASI',
-  REVISI: 'PERLU_PERBAIKAN',
-  DITOLAK: 'DITOLAK',
-});
+export const guidanceTopicLabel = (stage) => stage === 'TA' ? 'Tugas Akhir' : 'Kerja Praktik';
 
-export const BIMBINGAN_JENIS = Object.freeze({
-  ALL: '',
-  OFFLINE: 'OFFLINE',
-  ONLINE: 'ONLINE',
-});
+export { BIMBINGAN_STATUS, BIMBINGAN_JENIS } from '../utils/bimbinganStatus.js';
 
 /**
  * Mapping pesan error ramah pengguna untuk modul Bimbingan Mahasiswa
@@ -40,13 +31,13 @@ export function bimbinganErrorMessage(error, defaultMessage = 'Terjadi kesalahan
     return errData?.message || 'Tanggal bimbingan tatap muka tidak valid atau berada di masa depan.';
   }
   if (code === 'INVALID_RINGKASAN') {
-    return 'Ringkasan materi bimbingan wajib diisi (maksimal 10.000 karakter).';
+    return `Ringkasan materi bimbingan wajib diisi (maksimal ${MAX_GUIDANCE_SUMMARY_CHARS.toLocaleString('id-ID')} karakter).`;
   }
   if (code === 'INVALID_DOCUMENT') {
-    return errData?.message || 'Lampiran berkas harus berupa dokumen PDF dengan ukuran maksimal 5 MB per berkas.';
+    return errData?.message || `Lampiran berkas harus berupa dokumen PDF dengan ukuran maksimal ${MAX_GUIDANCE_FILE_MB} MB per berkas.`;
   }
   if (code === 'LIMIT_FILE_SIZE') {
-    return 'Ukuran berkas melebihi batas maksimal 5 MB.';
+    return `Ukuran berkas melebihi batas maksimal ${MAX_GUIDANCE_FILE_MB} MB.`;
   }
   if (code === 'PROFILE_UNAVAILABLE') {
     return 'Profil data diri mahasiswa Anda tidak aktif atau belum terverifikasi.';
@@ -61,20 +52,26 @@ export function bimbinganErrorMessage(error, defaultMessage = 'Terjadi kesalahan
 }
 
 export async function fetchBimbinganContext({ signal, stage, applicationId } = {}) {
-  const response = await api.get(`${studentGuidanceBase(stage)}/bimbingan/konteks`, { signal,
-    params: stage === 'ISCP' && applicationId ? { pengajuan_id: applicationId } : undefined });
+  const base = stage === 'TA' ? '/api/mahasiswa/pengajuan-ta' : studentGuidanceBase(stage);
+  const response = await api.get(`${base}/bimbingan/konteks`, {
+    signal,
+    params: isContinuationStage(stage) && applicationId ? { pengajuan_id: applicationId } : undefined,
+  });
   return response.data?.data ?? null;
 }
 
-/**
- * Mengambil ringkasan progres dan target minimal bimbingan
- * @param {number|string} pengajuanId
- * @param {object} [options]
- * @returns {Promise<object>}
- */
+export async function fetchTaGuidanceCompletion(pengajuanId, { signal } = {}) {
+  return fetchGuidanceCompletion('TA', pengajuanId, { signal });
+}
+
+export async function fetchGuidanceCompletion(stage, pengajuanId, { signal } = {}) {
+  const response = await api.get(`/api/mahasiswa/penyelesaian-${stage.toLowerCase()}/${pengajuanId}`, { signal });
+  return response.data?.data ?? null;
+}
+
 export async function fetchBimbinganProgress(pengajuanId, { signal, stage } = {}) {
   const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/progres`, { signal });
-  return response.data?.data;
+  return response.data.data;
 }
 
 /**
@@ -90,10 +87,10 @@ export async function fetchBimbinganList(pengajuanId, params = {}, { signal, sta
   if (search) cleanParams.q = search;
   if (params.page && Number.isInteger(Number(params.page))) cleanParams.page = Number(params.page);
   if (params.limit && Number.isInteger(Number(params.limit))) cleanParams.limit = Number(params.limit);
-  if (params.jenis_bimbingan && ['OFFLINE', 'ONLINE'].includes(params.jenis_bimbingan)) {
+  if (params.jenis_bimbingan && Object.values(BIMBINGAN_JENIS).includes(params.jenis_bimbingan)) {
     cleanParams.jenis_bimbingan = params.jenis_bimbingan;
   }
-  if (params.status_bimbingan && ['DRAFT', 'MENUNGGU_VALIDASI', 'TERVALIDASI', 'PERLU_PERBAIKAN', 'DITOLAK'].includes(params.status_bimbingan)) {
+  if (params.status_bimbingan && Object.values(BIMBINGAN_STATUS).includes(params.status_bimbingan)) {
     cleanParams.status_bimbingan = params.status_bimbingan;
   }
 
@@ -183,18 +180,6 @@ async function sendBimbingan(pengajuanId, id, action, payload, files, stage) {
   }
   const response = await api.post(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}/${action}`, body);
   return response.data?.data;
-}
-
-/**
- * Mengambil histori linimasa pengiriman dan catatan telaah pembimbing
- * @param {number|string} pengajuanId
- * @param {number|string} id
- * @param {object} [options]
- * @returns {Promise<Array>}
- */
-export async function fetchBimbinganHistory(pengajuanId, id, { signal, stage } = {}) {
-  const response = await api.get(`${studentGuidanceBase(stage)}/${pengajuanId}/bimbingan/${id}/riwayat`, { signal });
-  return response.data?.data || [];
 }
 
 /**

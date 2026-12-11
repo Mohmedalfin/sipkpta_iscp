@@ -45,6 +45,7 @@ export function createAdminApplicationApi(stage) {
     status_berkas = '',
     status_nilai = '',
     antrean = '',
+    ringkasan,
   } = {}, { signal } = {}) {
     const params = {};
     if (page) params.page = page;
@@ -56,6 +57,7 @@ export function createAdminApplicationApi(stage) {
     if (status_berkas && status_berkas.trim()) params.status_berkas = status_berkas.trim();
     if (status_nilai && status_nilai.trim()) params.status_nilai = status_nilai.trim();
     if (antrean) params.antrean = antrean;
+    if (ringkasan) params.ringkasan = ringkasan;
 
     const response = await api.get(basePath, { params, signal });
     return response.data?.data;

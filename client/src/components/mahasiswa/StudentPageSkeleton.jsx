@@ -12,6 +12,14 @@ function Block({ className }) {
   return <div aria-hidden="true" className={'max-w-full rounded-xl bg-subtle ' + className} />;
 }
 
+function GuidanceProgressBlocks() {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {Array.from({ length: 4 }, (_, index) => <Block key={index} className="h-20 sm:h-24" />)}
+    </div>
+  );
+}
+
 const sections = {
   pengajuan: (
     <>
@@ -43,7 +51,7 @@ const sections = {
   dokumen: (
     <>
       <Block className="h-44" />
-      <div className="space-y-3 rounded-xl border border-line bg-white p-6">
+      <div className="space-y-3 py-3">
         <Block className="mb-5 h-4 w-48" />
         {Array.from({ length: 6 }, (_, index) => <Block key={index} className="h-14" />)}
       </div>
@@ -51,20 +59,11 @@ const sections = {
   ),
   bimbingan: (
     <>
-      <Block className="h-28" />
-      <Block className="h-36" />
-      <ListSkeleton columns={6} />
+      <GuidanceProgressBlocks />
+      <ListSkeleton columns={7} bare />
     </>
   ),
 };
-
-export function StudentGuidanceProgressSkeleton() {
-  return (
-    <StudentSkeleton label="Memuat progres bimbingan">
-      <Block className="h-36" />
-    </StudentSkeleton>
-  );
-}
 
 export function StudentGuidanceSkeleton() {
   return (

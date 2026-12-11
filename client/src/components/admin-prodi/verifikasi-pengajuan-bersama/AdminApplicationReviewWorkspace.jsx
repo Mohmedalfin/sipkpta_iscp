@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import api from '../../../services/api.js';
+import { useSearchParams } from 'react-router-dom';
+import { ADMIN_APPLICATION_PERIODS_KEY, listAdminApplicationPeriods } from '../../../services/academicSettings.js';
+import { readAdminQueuePeriod } from '../../../utils/adminDashboard.js';
 import {
   ApplicationReviewSummaryCards,
   ApplicationReviewTable,
@@ -20,6 +22,7 @@ const EMPTY_COUNTS = { perluDiperiksa: 0, perluPerbaikan: 0, siapPutusan: 0, sud
  */
 export default function AdminApplicationReviewWorkspace({ stage, prerequisiteStage, description, api: applicationApi, listQueryKey }) {
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
 
   const [page, setPage] = useState(1);
 
@@ -30,7 +33,7 @@ export default function AdminApplicationReviewWorkspace({ stage, prerequisiteSta
   const [statusBerkas, setStatusBerkas] = useState('');
   const [statusNilai, setStatusNilai] = useState('');
   const [jalur, setJalur] = useState('');
-  const [periode, setPeriode] = useState('');
+  const [periode, setPeriode] = useState(() => readAdminQueuePeriod(params));
   const [activeQuickFilter, setActiveQuickFilter] = useState('ALL');
 
   // Workspace Modal State
@@ -53,18 +56,8 @@ export default function AdminApplicationReviewWorkspace({ stage, prerequisiteSta
 
   // Memuat daftar periode akademik master untuk opsi filter
   const periodsQuery = useQuery({
-    queryKey: ['admin-application-periods'],
-    queryFn: async ({ signal }) => {
-      const res = await api.get('/api/admin-prodi/konfigurasi/periode-akademik', {
-        params: { limit: 100 },
-        signal,
-      });
-      const payload = res.data?.data;
-      if (Array.isArray(payload)) return payload;
-      if (Array.isArray(payload?.data)) return payload.data;
-      if (Array.isArray(payload?.items)) return payload.items;
-      return [];
-    },
+    queryKey: ADMIN_APPLICATION_PERIODS_KEY,
+    queryFn: listAdminApplicationPeriods,
     staleTime: 5 * 60 * 1000,
   });
 

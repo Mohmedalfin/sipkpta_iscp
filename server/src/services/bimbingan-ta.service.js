@@ -30,6 +30,12 @@ export function supervisorSummary(prisma, userId) {
 export function listSupervisor(prisma, userId, query) {
   return core.listSupervisor(prisma, userId, query, TA_POLICY.stage);
 }
+export function listSupervisorStudents(prisma, userId, query) {
+  return core.listSupervisorStudents(prisma, userId, query, TA_POLICY.stage);
+}
+export function detailSupervisorStudent(prisma, userId, mahasiswaId) {
+  return core.detailSupervisorStudent(prisma, userId, mahasiswaId, TA_POLICY.stage);
+}
 export function detailStudent(prisma, userId, pengajuanId, bimbinganId) {
   return core.detailStudent(prisma, userId, pengajuanId, bimbinganId, TA_POLICY.stage);
 }

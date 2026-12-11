@@ -5,6 +5,7 @@ import { authorizedProdiId } from './mahasiswa.service.js';
 import { readPrivateDocument, REQUIRED_DOCUMENT_CODES } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
 import { approveAdminBatch } from './shared/admin-approval-batch.service.js';
+import { readAdminApplicationSummary } from './shared/admin-application-summary.service.js';
 
 export class AdminPengajuanKpError extends Error {
   constructor(status, code, message) {
@@ -128,8 +129,13 @@ function publicDetail(item) {
 
 export async function listAdminKpApplications(prisma, query) {
   const prodiId = await scope(prisma);
-  const where = {
+  const queueScope = {
     ...contextWhere,
+    mahasiswa: { program_studi_id: prodiId },
+    ...(query.periode ? { periode_akademik_id: query.periode } : {}),
+  };
+  const where = {
+    ...queueScope,
     mahasiswa: { program_studi_id: prodiId,
       ...(query.search ? { OR: [
         { nim: { contains: query.search } },
@@ -139,7 +145,7 @@ export async function listAdminKpApplications(prisma, query) {
     ...(query.status_berkas ? { status_pemeriksaan_berkas: query.status_berkas } : {}),
     ...(query.status_nilai ? { status_pemeriksaan_akademik: query.status_nilai } : {}),
   };
-  const [items, total] = await Promise.all([
+  const [items, total, summary] = await Promise.all([
     prisma.pengajuan.findMany({ where, orderBy: [{ diajukan_at: 'desc' }, { id: 'desc' }],
       skip: (query.page - 1) * query.limit, take: query.limit,
       select: { id: true, status_pengajuan: true, status_pemeriksaan_berkas: true,
@@ -149,8 +155,9 @@ export async function listAdminKpApplications(prisma, query) {
         versi_topik: { select: { judul_penelitian: true } },
       } }),
     prisma.pengajuan.count({ where }),
+    query.ringkasan === 'periode' ? readAdminApplicationSummary(prisma, queueScope) : undefined,
   ]);
-  return { items, pagination: { page: query.page, limit: query.limit, total,
+  return { items, ...(summary ? { summary } : {}), pagination: { page: query.page, limit: query.limit, total,
     total_pages: Math.ceil(total / query.limit) } };
 }
 

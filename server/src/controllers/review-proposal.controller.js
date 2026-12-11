@@ -102,9 +102,11 @@ export function downloadReviewerProposalController(prisma) {
   return async (request, response, next) => {
     const applicationId = id(request.params.id);
     const stage = reviewStage(request);
-    if (!applicationId || !stage) return invalid(response);
+    const version = request.query.expected_dokumen_pengajuan_id;
+    const expectedProposalId = version === undefined ? undefined : id(version);
+    if (!applicationId || !stage || expectedProposalId === null) return invalid(response);
     try {
-      const file = await downloadReviewerProposal(prisma, request.auth.user.id, applicationId, stage);
+      const file = await downloadReviewerProposal(prisma, request.auth.user.id, applicationId, stage, expectedProposalId);
       response.set({ 'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${file.filename.replace(/["\\\r\n]/g, '_')}"`,
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });

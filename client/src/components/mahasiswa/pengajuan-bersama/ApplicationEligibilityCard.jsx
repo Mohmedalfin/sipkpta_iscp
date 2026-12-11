@@ -1,4 +1,4 @@
-import { IconCheckCircle, IconClipboardCheck, IconSpinner } from '../../common/Icons.jsx';
+import { IconCheck, IconSpinner } from '../../common/Icons.jsx';
 
 export default function ApplicationEligibilityCard({
   checklistItems,
@@ -21,11 +21,8 @@ export default function ApplicationEligibilityCard({
   return (
     <div className="space-y-4 rounded-xl border border-line bg-white p-5 shadow-2xs">
       {/* Header Checklist */}
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <div className="flex items-center gap-2">
-          <IconClipboardCheck className="size-5 text-brand" />
-          <h3 className="text-sm font-bold text-ink">Kelayakan Pengajuan</h3>
-        </div>
+      <div className="flex justify-end">
+        <h3 className="sr-only">Kelayakan Pengajuan</h3>
         <span className="font-mono text-xs font-bold text-ink">
           {completedCount}/{checklistItems.length}
         </span>
@@ -59,13 +56,12 @@ export default function ApplicationEligibilityCard({
             >
               {item.label}
             </span>
-            {item.completed ? (
-              <IconCheckCircle className="size-4 shrink-0 text-emerald-600" />
-            ) : (
-              <span className="size-4 shrink-0 rounded-full border border-line bg-subtle flex items-center justify-center text-[10px] text-muted font-bold">
-                •
-              </span>
-            )}
+            <span className="sr-only">{item.completed ? 'Terpenuhi' : 'Belum terpenuhi'}</span>
+            <span className={'grid size-4 shrink-0 place-items-center rounded-full border ' + (item.completed
+              ? 'border-brand bg-brand text-white'
+              : 'border-line bg-white text-muted')}>
+              <IconCheck className="size-2.5" />
+            </span>
           </li>
         ))}
       </ul>

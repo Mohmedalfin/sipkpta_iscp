@@ -1,3 +1,4 @@
+import ApplicationRegistrationStatus from '../pengajuan-bersama/ApplicationRegistrationStatus.jsx';
 import ApplicationPrerequisiteNotice from '../pengajuan-bersama/ApplicationPrerequisiteNotice.jsx';
 import {
   IconArrowRight,
@@ -57,7 +58,7 @@ function calculateRemainingDays(tglSelesai) {
 /**
  * Komponen Banner Status Jadwal, Periode Akademik & Prasyarat Terintegrasi KP (Bento Card)
  * Mengadopsi visual style modern:
- * 1. Baris Atas: Ikon kotak, Judul Periode, Badge KP · Kerja Praktik, Subtitle, & Status Pendaftaran
+ * 1. Baris Atas: Judul periode, status pendaftaran, dan pemberitahuan jika diperlukan.
  * 2. Baris Tengah: Tanggal Mulai, Batas Akhir + Countdown, & Skema Instansi
  * 3. Baris Bawah: Prasyarat Data Diri Status Strip + Tombol Aksi Kontras Tinggi
  * 
@@ -117,34 +118,19 @@ export default function KpScheduleBanner({
       {/* ============================================================ */}
       {/* 1. Baris Atas: Identitas Periode & Status Pendaftaran        */}
       {/* ============================================================ */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-ink tracking-tight">
-                {periodeTitle}
-              </h2>
-              <span className="inline-flex items-center rounded-lg border border-line bg-subtle px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                KP · Kerja Praktik
-              </span>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h2 className="text-base font-bold tracking-tight text-ink sm:text-lg">
+            {periodeTitle}
+          </h2>
+          <ApplicationRegistrationStatus isOpen={isOpen} />
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {isOpen ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 shadow-2xs shrink-0">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-              Pendaftaran Dibuka
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-1 text-xs font-semibold text-secondary shadow-2xs shrink-0">
-              <span className="size-2 rounded-full bg-slate-400" />
-              Pendaftaran Ditutup
-            </span>
-          )}
-          {showIncompleteNotice && <ApplicationPrerequisiteNotice missingDocuments />}
-        </div>
+        {showIncompleteNotice && (
+          <div className="ml-auto">
+            <ApplicationPrerequisiteNotice missingDocuments />
+          </div>
+        )}
       </div>
 
       {/* ============================================================ */}

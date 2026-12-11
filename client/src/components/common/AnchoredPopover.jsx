@@ -36,10 +36,10 @@ export default function AnchoredPopover({ label, children }) {
     <div ref={root} className="relative shrink-0">
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-controls={id} aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        className="inline-flex items-center min-h-6 gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] leading-4 font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
         {label}
         <span aria-hidden="true" className={`motion-safe:transition-transform motion-safe:duration-[180ms] ${open ? 'rotate-180' : ''}`}>
-          <IconChevronDown className="size-3.5" />
+          <IconChevronDown className="size-3 shrink-0" />
         </span>
       </button>
       <div id={id} role="dialog" aria-label={label} aria-hidden={!open} inert={open ? undefined : ''}

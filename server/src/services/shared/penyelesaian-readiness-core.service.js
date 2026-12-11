@@ -1,6 +1,7 @@
 import { COMPLETED, COMPLETION_HISTORY, validCompletionSnapshot } from './completion-snapshot.service.js';
 export { COMPLETED, COMPLETION_HISTORY, validCompletionSnapshot };
 import { Prisma } from '@prisma/client';
+import { TA_POLICY } from '../ta-policy.service.js';
 import { regularFinalizationRows as stageFinalizationRows } from './finalisasi-readiness-core.service.js';
 export const COMPLETION_STATUSES = Object.freeze(['BELUM_MEMENUHI', 'SIAP_ACC', 'SUDAH_ACC', 'KONFIGURASI_BELUM_LENGKAP']);
 const messages = {
@@ -15,6 +16,13 @@ const messages = {
   FINALISASI_ISCP_BELUM_SAH: 'Pengajuan ISCP belum memiliki finalisasi dan Pembimbing yang sah.',
   JUMLAH_BIMBINGAN_DI_LUAR_BATAS: 'Jumlah bimbingan melampaui kapasitas snapshot ACC.'
 };
+function searchCompletion(search, name, nim, number) {
+  const escaped = search?.replace(/[\\%_]/g, '\\$&');
+  if (!escaped) return Prisma.empty;
+  const pattern = '%' + escaped + '%';
+  return Prisma.sql`AND (${name} ILIKE ${pattern} OR ${nim} ILIKE ${pattern} OR ${number} ILIKE ${pattern})`;
+}
+
 function candidateQuery(actor, {
   ids,
   search,
@@ -23,18 +31,19 @@ function candidateQuery(actor, {
 } = {}) {
   const scope = actor.role === 'PEMBIMBING' ? Prisma.sql`d.user_id = ${actor.id} AND d.status_data = 'AKTIF' AND d.program_studi_id = m.program_studi_id` : actor.role === 'MAHASISWA' ? Prisma.sql`m.user_id = ${actor.id} AND m.status_data = 'AKTIF'` : Prisma.sql`FALSE`;
   const byId = ids ? Prisma.sql`AND p.id IN (${Prisma.join(ids)})` : Prisma.empty;
-  const escaped = search?.replace(/[\\%_]/g, '\\$&');
-  const pattern = '%' + escaped + '%';
-  const bySearch = escaped ? Prisma.sql`AND (
-    m.nama_lengkap ILIKE ${pattern} OR m.nim ILIKE ${pattern} OR p.nomor_pengajuan ILIKE ${pattern}
-  )` : Prisma.empty;
+  const fixedMinimum = stage === TA_POLICY.stage;
+  const bySearch = searchCompletion(search, Prisma.sql`m.nama_lengkap`, Prisma.sql`m.nim`, Prisma.sql`p.nomor_pengajuan`);
   return Prisma.sql`
-      SELECT p.id, p.nomor_pengajuan, p.status_pengajuan, p.status_pengerjaan, t.is_aktif AS tahap_aktif, t.kode_tahap AS tahap,
+      SELECT p.id, p.tahap_akademik_id, p.periode_akademik_id, p.nomor_pengajuan, p.status_pengajuan, p.status_pengerjaan,
+        t.is_aktif AS tahap_aktif, t.kode_tahap AS tahap,
         jsonb_build_object('id', m.id, 'nim', m.nim, 'nama_lengkap', m.nama_lengkap) AS mahasiswa,
         jsonb_build_object('id', pa.id, 'tahun_ajaran', pa.tahun_ajaran, 'semester', pa.semester) AS periode,
         CASE WHEN d.status_data = 'AKTIF' AND d.program_studi_id = m.program_studi_id THEN jsonb_build_object('id', pd.id, 'dosen_id', d.id,
           'nama_lengkap', d.nama_lengkap) END AS pembimbing,
-        a.id AS aturan_id, a.minimal_bimbingan, a.is_aktif AS aturan_aktif, a.keterangan_syarat_lain,
+        a.id AS aturan_id,
+        ${fixedMinimum ? Prisma.sql`${TA_POLICY.minimumGuidanceSessions}::int` : Prisma.sql`a.minimal_bimbingan`} AS minimal_bimbingan,
+        ${fixedMinimum ? Prisma.sql`TRUE` : Prisma.sql`a.is_aktif`} AS aturan_aktif,
+        ${fixedMinimum ? Prisma.sql`NULL::text` : Prisma.sql`a.keterangan_syarat_lain`} AS keterangan_syarat_lain,
         pt.id AS penyelesaian_id, pt.disetujui_oleh_user_id AS pemberi_acc_id,
         pt.disetujui_at, pt.jumlah_bimbingan_saat_acc, pt.minimal_bimbingan_saat_acc,
         pt.catatan_penyelesaian,
@@ -71,13 +80,22 @@ export async function lockStageCompletionRules(db, actor, ids, stage = 'KP') {
   }) => id));
 }
 function readinessQuery(actor, filters) {
+  const scope = filters.includePeriods
+    ? Prisma.sql`accessible AS (${candidateQuery(actor, { ...filters, search: undefined })}),
+      candidates AS (
+        SELECT * FROM accessible WHERE TRUE
+        ${filters.periodeId ? Prisma.sql`AND periode_akademik_id = ${filters.periodeId}` : Prisma.empty}
+        ${searchCompletion(filters.search, Prisma.sql`mahasiswa->>'nama_lengkap'`,
+          Prisma.sql`mahasiswa->>'nim'`, Prisma.sql`nomor_pengajuan`)}
+      )`
+    : Prisma.sql`candidates AS (${candidateQuery(actor, filters)})`;
   const checkIscp = ['ISCP', 'TA'].includes(filters.stage) && !filters.completedOnly;
   const finalization = checkIscp ? Prisma.sql`, finalization AS (
     ${stageFinalizationRows(Prisma.sql`p.id IN (SELECT id FROM candidates WHERE penyelesaian_id IS NULL)`, filters.stage)}
     SELECT id, (is_ready AND pembimbing_valid) AS valid FROM classified
   )` : Prisma.empty;
   return Prisma.sql`
-    WITH candidates AS (${candidateQuery(actor, filters)}) ${finalization}, counts AS (
+    WITH ${scope} ${finalization}, counts AS (
       SELECT b.pengajuan_id, COUNT(*)::int AS total
       FROM bimbingan b JOIN candidates c ON c.id = b.pengajuan_id
       WHERE b.status_bimbingan = 'TERVALIDASI' AND c.penyelesaian_id IS NULL
@@ -126,19 +144,32 @@ export function readStageReadiness(db, actor, ids, stage = 'KP') {
   })} SELECT * FROM readiness`);
 }
 export async function listStageReadiness(db, actor, query, stage = 'KP') {
+  const configurationStatus = stage === 'KP' ? 'KONFIGURASI_BELUM_LENGKAP' : 'KONFIGURASI_BELUM_SIAP';
   const status = query.status ? Prisma.sql`WHERE status = ${query.status}` : Prisma.empty;
   const offset = (query.page - 1) * query.limit;
   const [result] = await db.$queryRaw(Prisma.sql`
     ${readinessQuery(actor, {
-    ...query,
+    search: query.search,
+    periodeId: query.periodeId,
+    includePeriods: true,
     stage
   })}, matching AS (SELECT * FROM readiness ${status}),
     page AS (SELECT * FROM matching ORDER BY id DESC LIMIT ${query.limit} OFFSET ${offset})
     SELECT (SELECT COUNT(*)::int FROM matching) AS total,
+      (SELECT jsonb_build_object(
+          'SIAP_ACC', COUNT(*) FILTER (WHERE status = 'SIAP_ACC'),
+          'BELUM_MEMENUHI', COUNT(*) FILTER (WHERE status = 'BELUM_MEMENUHI'),
+          'SUDAH_ACC', COUNT(*) FILTER (WHERE status = 'SUDAH_ACC'),
+          ${configurationStatus}::text, COUNT(*) FILTER (WHERE status = ${configurationStatus})
+        ) FROM readiness) AS summary,
+        (SELECT COALESCE(jsonb_agg(periode ORDER BY periode_akademik_id DESC), '[]'::jsonb)
+          FROM (SELECT DISTINCT periode_akademik_id, periode FROM accessible) AS periods) AS periods,
       COALESCE(jsonb_agg(to_jsonb(page) ORDER BY page.id DESC), '[]'::jsonb) AS items
     FROM page`);
   return {
     items: result.items.map(presentReadiness),
+    summary: result.summary,
+    periods: result.periods,
     pagination: {
       page: query.page,
       limit: query.limit,

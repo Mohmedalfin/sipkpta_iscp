@@ -1,6 +1,6 @@
 import { useAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
 import AcademicStatusBadge from './AcademicStatusBadge.jsx';
-import { ListState, SectionHeader } from './SettingsUi.jsx';
+import { ListState, SectionHeader, SettingsTable } from './SettingsUi.jsx';
 import {
   IconArrowRight,
   IconCheckCircle,
@@ -125,75 +125,73 @@ export default function StagePanel() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-900/[0.06] bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="px-5 py-3">Urutan & Kode</th>
-                  <th className="px-5 py-3">Nama Tahap Akademik</th>
-                  <th className="px-5 py-3">Maks. Perpanjangan</th>
-                  <th className="px-5 py-3">Status Tahap</th>
-                  <th className="px-5 py-3">Integritas Alur</th>
+          <SettingsTable>
+            <thead>
+              <tr className="border-b border-slate-900/[0.06] bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th scope="col">Urutan & Kode</th>
+                <th scope="col">Nama Tahap Akademik</th>
+                <th scope="col">Maks. Perpanjangan</th>
+                <th scope="col">Status Tahap</th>
+                <th scope="col">Integritas Alur</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900/[0.06] text-xs">
+              {sortedStages.map((row) => (
+                <tr
+                  key={row.id}
+                  className="transition-colors hover:bg-slate-50/80"
+                >
+                  {/* 1. Urutan & Kode */}
+                  <td className="whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
+                        Urutan #{row.urutan}
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-brand bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/60">
+                        {row.kode_tahap}
+                      </span>
+                    </div>
+                  </td>
+
+                  {/* 2. Nama Tahap */}
+                  <td>
+                    <span className="block font-semibold text-ink">
+                      {row.nama_tahap}
+                    </span>
+                    <span className="text-[11px] text-muted font-mono">
+                      ID Tahap: #{row.id}
+                    </span>
+                  </td>
+
+                  {/* 3. Maks. Perpanjangan */}
+                  <td className="whitespace-nowrap text-secondary">
+                    {row.maks_perpanjangan ? (
+                      <span className="text-slate-800">
+                        {row.maks_perpanjangan} Kali Semester
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                        Belum Dibatasi
+                      </span>
+                    )}
+                  </td>
+
+                  {/* 4. Status */}
+                  <td className="whitespace-nowrap">
+                    <AcademicStatusBadge regular status={row.is_aktif} />
+                  </td>
+
+                  {/* 5. Integritas Alur */}
+                  <td className="whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg">
+                      <IconCheckCircle className="size-3 text-emerald-600" />
+                      <span>Siklus Terkunci Sistem</span>
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {sortedStages.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="transition-colors hover:bg-slate-50/80"
-                  >
-                    {/* 1. Urutan & Kode */}
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                          Urutan #{row.urutan}
-                        </span>
-                        <span className="font-mono font-bold text-xs text-brand bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/60">
-                          {row.kode_tahap}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* 2. Nama Tahap */}
-                    <td className="px-5 py-4">
-                      <span className="font-bold text-ink text-sm block">
-                        {row.nama_tahap}
-                      </span>
-                      <span className="text-[11px] text-muted font-mono">
-                        ID Tahap: #{row.id}
-                      </span>
-                    </td>
-
-                    {/* 3. Maks. Perpanjangan */}
-                    <td className="px-5 py-4 whitespace-nowrap text-secondary">
-                      {row.maks_perpanjangan ? (
-                        <span className="font-semibold text-slate-800">
-                          {row.maks_perpanjangan} Kali Semester
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 font-medium">
-                          Belum Dibatasi
-                        </span>
-                      )}
-                    </td>
-
-                    {/* 4. Status */}
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <AcademicStatusBadge status={row.is_aktif} />
-                    </td>
-
-                    {/* 5. Integritas Alur */}
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg">
-                        <IconCheckCircle className="size-3 text-emerald-600" />
-                        <span>Siklus Terkunci Sistem</span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </SettingsTable>
         </div>
       )}
     </div>

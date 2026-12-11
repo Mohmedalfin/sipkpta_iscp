@@ -1,7 +1,6 @@
-import { studentGuidanceStage } from '../../services/bimbingan.service.js';
 import multer from 'multer';
 import { rateLimit } from 'express-rate-limit';
-import { BIMBINGAN, BimbinganError } from '../../services/bimbingan.service.js';
+import { BIMBINGAN, BimbinganError, studentGuidanceStage } from '../../services/bimbingan.service.js';
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -33,10 +32,12 @@ export function createBimbinganController(services) {
     decision,
     detailStudent,
     detailSupervisor,
+    detailSupervisorStudent,
     studentContext,
     historyStudent,
     listStudent,
     listSupervisor,
+    listSupervisorStudents,
     progress,
     submit,
     supervisorSummary,
@@ -108,7 +109,7 @@ export function createBimbinganController(services) {
     const {
       pengajuan_id: selection
     } = r.query;
-    if (response.locals.bimbinganStage !== 'ISCP') return [null];
+    if (!['ISCP', 'TA'].includes(response.locals.bimbinganStage)) return [null];
     if (Object.keys(r.query).some(key => key !== 'pengajuan_id') || selection !== undefined && !id(selection)) return null;
     return [selection === undefined ? null : id(selection)];
   });
@@ -141,6 +142,16 @@ export function createBimbinganController(services) {
   const progressController = handler(progress, r => {
     const pengajuanId = id(r.params.pengajuanId);
     return pengajuanId ? [pengajuanId] : null;
+  });
+  const listSupervisorStudentsController = handler(listSupervisorStudents, r => {
+    const query = r.query;
+    if (Object.keys(query).some(key => !['page', 'limit', 'q', 'periode_id'].includes(key))) return null;
+    const parsed = filters(query, true);
+    return parsed && (parsed.page - 1) * parsed.limit <= 2147483647 ? [parsed] : null;
+  });
+  const detailSupervisorStudentController = handler(detailSupervisorStudent, r => {
+    const studentId = id(r.params.mahasiswaId);
+    return studentId && Object.keys(r.query).length === 0 ? [studentId] : null;
   });
   const supervisorSummaryController = handler(supervisorSummary, r => Object.keys(r.query).length === 0 ? [] : null);
   const listSupervisorController = handler(listSupervisor, r => {
@@ -240,6 +251,8 @@ export function createBimbinganController(services) {
     historyStudentController,
     progressController,
     supervisorSummaryController,
+    listSupervisorStudentsController,
+    detailSupervisorStudentController,
     listSupervisorController,
     detailSupervisorController,
     decisionController,

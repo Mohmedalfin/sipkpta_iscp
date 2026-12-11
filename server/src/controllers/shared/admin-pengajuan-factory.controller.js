@@ -15,10 +15,11 @@ export function createAdminApplicationController(services) {
   function parseList({
     query
   }) {
-    if (!allowed(query, ['page', 'limit', 'search', 'periode', 'jalur', 'status_berkas', 'status_nilai', 'status_pengajuan', 'antrean'])) return null;
+    if (!allowed(query, ['page', 'limit', 'search', 'periode', 'jalur', 'status_berkas', 'status_nilai', 'status_pengajuan', 'antrean', 'ringkasan'])) return null;
     const page = query.page === undefined ? 1 : parseAdminApplicationId(query.page);
     const limit = query.limit === undefined ? 20 : parseAdminApplicationId(query.limit);
     const periode = query.periode === undefined ? undefined : parseAdminApplicationId(query.periode);
+    if (query.ringkasan !== undefined && (query.ringkasan !== 'periode' || !periode)) return null;
     const search = query.search === undefined ? '' : typeof query.search === 'string' ? query.search.trim() : null;
     if (!page || !limit || limit > 100 || (page - 1) * limit > 2147483647 || periode === null || search === null || search.length > 100 || query.jalur !== undefined && !REGULAR_PATHS.includes(query.jalur) || query.status_pengajuan !== undefined && !REGULAR_ADMIN_STATUSES.includes(query.status_pengajuan) || query.antrean !== undefined && !REGULAR_ADMIN_QUEUE_FILTERS.includes(query.antrean) || ['status_berkas', 'status_nilai'].some(key => query[key] !== undefined && !reviewStatuses.includes(query[key]))) return null;
     return [{

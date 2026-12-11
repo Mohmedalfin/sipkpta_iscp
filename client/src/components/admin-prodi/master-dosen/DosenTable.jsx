@@ -7,7 +7,6 @@ import {
   IconLockClosed,
   IconMail,
   IconPhone,
-  IconSearch,
   IconTrash,
   IconUser,
 } from '../../common/Icons.jsx';
@@ -29,16 +28,17 @@ export default function DosenTable({
 }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-[18px] border border-slate-900/[0.08] bg-white/75 backdrop-blur-sm shadow-none">
-      <div className="overflow-x-auto">
-        <table aria-busy={loading || refreshing} className="w-full text-left border-collapse text-xs">
+      <div className="overflow-x-auto scrollbar-thin focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+        role="region" aria-label="Daftar dosen" tabIndex={0}>
+        <table aria-busy={loading || refreshing} className="w-full min-w-[60rem] border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-900/[0.06] bg-slate-50/70 text-[10px] font-bold text-secondary uppercase tracking-wider">
-              <th scope="col" className="py-3.5 pl-6 pr-3 w-[15%]">Kode Dosen & NIDN</th>
-              <th scope="col" className="py-3.5 px-3 w-[28%]">Nama Lengkap & Akun</th>
-              <th scope="col" className="py-3.5 px-3 w-[22%]">Jabatan & Homebase</th>
-              <th scope="col" className="py-3.5 px-3 w-[15%]">Kontak</th>
-              <th scope="col" className="py-3.5 px-3 w-[10%]">Status Akun</th>
-              <th scope="col" className="py-3.5 pl-3 pr-6 text-right w-[10%]">Aksi</th>
+              <th scope="col" className="min-w-36 py-3.5 pl-6 pr-3">Kode Dosen & NIDN</th>
+              <th scope="col" className="min-w-64 px-3 py-3.5">Nama Lengkap & Akun</th>
+              <th scope="col" className="min-w-44 px-3 py-3.5">Jabatan & Homebase</th>
+              <th scope="col" className="min-w-36 px-3 py-3.5">Kontak</th>
+              <th scope="col" className="min-w-24 px-3 py-3.5">Status Akun</th>
+              <th scope="col" className="min-w-40 py-3.5 pl-3 pr-6 text-right">Aksi</th>
             </tr>
           </thead>
 
@@ -62,7 +62,7 @@ export default function DosenTable({
               lecturers.map((lecturer) => (
                 <tr
                   key={lecturer.id}
-                  className="hover:bg-slate-50/70 transition-colors duration-150 group"
+                  className="whitespace-nowrap hover:bg-slate-50/70 transition-colors duration-150 group"
                 >
                   {/* Kolom 1: Kode Dosen & NIDN */}
                   <td className="py-3.5 pl-6 pr-3 align-middle">
@@ -79,7 +79,7 @@ export default function DosenTable({
                     <div className="font-bold text-ink leading-snug">
                       {lecturer.nama_lengkap}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted font-mono mt-0.5 truncate max-w-[240px]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted font-mono mt-0.5">
                       <IconMail className="size-3 text-slate-400 shrink-0" />
                       <span>{lecturer.email}</span>
                     </div>

@@ -26,10 +26,11 @@ Semua JSON memakai envelope success/data atau success=false/error. Bearer JWT de
 | GET | /api/pembimbing/bimbingan-ta/{id} | PEMBIMBING | Detail sesi TA dan histori |
 | POST | /api/pembimbing/bimbingan-ta/{id}/keputusan | PEMBIMBING | Keputusan dengan expected_versi_pengiriman |
 | GET | /api/pembimbing/bimbingan-ta/{id}/lampiran/{lampiranId}/file | PEMBIMBING | Lampiran privat sesi yang ditugaskan |
-| GET | /api/pembimbing/penyelesaian-ta | PEMBIMBING | Daftar readiness penyelesaian TA |
-| GET | /api/pembimbing/penyelesaian-ta/{pengajuanId} | PEMBIMBING | Minimum K6, progres dan bukti penyelesaian |
+| GET | /api/pembimbing/penyelesaian-ta | PEMBIMBING | Daftar kesiapan, ringkasan per status, dan pilihan periode. Ringkasan mengikuti pencarian dan periode. |
+| GET | /api/pembimbing/penyelesaian-ta/{pengajuanId} | PEMBIMBING | Minimum tetap 10, progres dan bukti penyelesaian |
 | POST | /api/pembimbing/penyelesaian-ta/{pengajuanId}/acc | PEMBIMBING | ACC eksplisit, snapshot dan status SELESAI |
 | POST | /api/pembimbing/penyelesaian-ta/acc-bulk | PEMBIMBING | ACC massal terpilih all-or-nothing |
+| GET | /api/mahasiswa/pengajuan-ta/bimbingan/konteks | MAHASISWA | Baca konteks bimbingan TA sendiri. Filter opsional: pengajuan_id. Tanpa filter, memprioritaskan pengajuan yang sudah terbuka untuk bimbingan. |
 | GET | /api/mahasiswa/penyelesaian-ta/{pengajuanId} | MAHASISWA | Baca hasil penyelesaian sendiri |
 
 ## Workspace existing
@@ -40,7 +41,7 @@ Semua operasi berikut memakai query tahap=TA, selain endpoint kuota yang memakai
 | --- | --- | --- | --- |
 | GET/POST | /api/admin-prodi/konfigurasi/persyaratan-pengajuan | ADMIN_PRODI | K5 TA REGULER BARU/LANJUT |
 | PATCH | /api/admin-prodi/konfigurasi/persyaratan-pengajuan/:id | ADMIN_PRODI | Guard konfigurasi sudah dipakai |
-| GET/POST dan GET/PATCH :id | /api/admin-prodi/konfigurasi/aturan-penyelesaian | ADMIN_PRODI | K6 periode TA dan minimal_bimbingan |
+| GET dan GET :id | /api/admin-prodi/konfigurasi/aturan-penyelesaian | ADMIN_PRODI | Referensi aturan TA yang sudah tercatat. Penulisan aturan TA melalui API konfigurasi mengembalikan 409 ATURAN_TA_TETAP. |
 | GET | /api/kaprodi/akademik/penugasan-reviewer | KAPRODI | page,limit,periode,q,status,draf_siap,tahap=TA |
 | GET | /api/kaprodi/akademik/penugasan-reviewer/:pengajuanId | KAPRODI | Detail, histori dan draf_reviewer.snapshot |
 | GET | /api/kaprodi/akademik/penugasan-reviewer/kandidat | KAPRODI | Kandidat eligible dengan filter existing |
@@ -63,13 +64,13 @@ Semua operasi berikut memakai query tahap=TA, selain endpoint kuota yang memakai
 | POST | /api/kaprodi/manajemen-pembimbing/:pengajuanId/tetapkan | KAPRODI | dosen_id,expected_dokumen_pengajuan_id,expected_versi_topik_id,alasan |
 | POST | /api/kaprodi/manajemen-pembimbing/:pengajuanId/ganti | KAPRODI | dosen_id_baru,expected_penugasan_id,alasan; ditolak setelah draft bimbingan |
 | GET | /api/reviewer/pengajuan[/:id] | REVIEWER | tahap=TA, penugasan aktif; detail termasuk versi terkini |
-| GET | /api/reviewer/pengajuan/:id/proposal/file | REVIEWER | PDF privat |
+| GET | /api/reviewer/pengajuan/:id/proposal/file | REVIEWER | PDF privat. Parameter opsional `expected_dokumen_pengajuan_id` menghasilkan `409 STALE_PROPOSAL` jika versi sudah berubah. |
 | POST | /api/reviewer/pengajuan/:id/review | REVIEWER | hasil_review,catatan_reviewer,expected_dokumen_pengajuan_id,expected_versi_topik_id |
 | GET | /api/reviewer/pengajuan/:id/riwayat | REVIEWER | Histori review per versi |
 | POST | /api/reviewer/review/bulk-layak | REVIEWER | konfirmasi,items dengan expected proposal/topik, atomik |
 | GET/POST | /api/pengajuan/:pengajuanId/bimbingan | MAHASISWA | Tahap TA ditentukan dari resource milik sesi; daftar/buat draft |
 | GET/PATCH | /api/pengajuan/:pengajuanId/bimbingan/:id | MAHASISWA | Detail/edit draft |
-| GET | /api/pengajuan/:pengajuanId/bimbingan/progres | MAHASISWA | Sesi TERVALIDASI unik, minimum K6 TA |
+| GET | /api/pengajuan/:pengajuanId/bimbingan/progres | MAHASISWA | Sesi TERVALIDASI unik dengan minimum tetap 10 untuk TA. |
 | POST | /api/pengajuan/:pengajuanId/bimbingan/:id/kirim atau revisi | MAHASISWA | ringkasan,tanggal_bimbingan dan multipart files sesuai mode |
 | GET | /api/pengajuan/:pengajuanId/bimbingan/:id/riwayat | MAHASISWA | Histori versi |
 | GET | /api/pengajuan/:pengajuanId/bimbingan/:id/lampiran/:lampiranId/file | MAHASISWA | Lampiran privat |
@@ -120,7 +121,7 @@ Seluruh kombinasi method/path TA pada tabel ini telah dipanggil oleh fixture HTT
 | GET | /api/pembimbing/bimbingan-ta/{id} | PEMBIMBING | ID resource dan scope sesi | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
 | POST | /api/pembimbing/bimbingan-ta/{id}/keputusan | PEMBIMBING | hasil,expected_versi_pengiriman,catatan | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
 | GET | /api/pembimbing/bimbingan-ta/{id}/lampiran/{lampiranId}/file | PEMBIMBING | ID resource dan scope sesi | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
-| GET | /api/pembimbing/penyelesaian-ta | PEMBIMBING | page,limit,search,status | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
+| GET | /api/pembimbing/penyelesaian-ta | PEMBIMBING | page,limit,search,status,periode_id | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
 | GET | /api/pembimbing/penyelesaian-ta/{pengajuanId} | PEMBIMBING | ID resource dan scope sesi | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
 | POST | /api/pembimbing/penyelesaian-ta/{pengajuanId}/acc | PEMBIMBING | catatan_penyelesaian | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |
 | POST | /api/pembimbing/penyelesaian-ta/acc-bulk | PEMBIMBING | pengajuan_ids,catatan_penyelesaian | 200/201 sesuai operasi; 400/401/403/404/409/422 | Adapter engine existing | PASS |

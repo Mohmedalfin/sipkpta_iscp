@@ -4,7 +4,7 @@ Dokumen ini menjadi **acuan kewenangan aktor dan kontrol akses** untuk pengemban
 
 **Rujukan utama:** `AGENTS.md`, `docs/glossary.md`, `docs/academic-lifecycle.md`, dan `server/prisma/schema.prisma` aktual. Dokumen ini menggambarkan **aturan bisnis dan desain otorisasi**, bukan jaminan bahwa seluruh middleware, endpoint, atau status sudah diimplementasikan.
 
-> **Penting:** Admin Prodi memeriksa administrasi pengajuan reguler/awal; Kaprodi memegang keputusan akhir. Pelaku serta rincian pemeriksaan kelayakan akademik masih perlu dikunci, sehingga baris **TBD** hanya berlaku pada pemeriksaan akademik. Permohonan semester berikutnya diproses sebagai perpanjangan, tanpa Admin Prodi dan Reviewer.
+> **Penting:** Admin Prodi memeriksa berkas dan nilai (`NILAI`) pengajuan reguler KP, ISCP, dan TA, serta menetapkan keputusan administratif. Kaprodi memegang keputusan akhir KP. Finalisasi reguler ISCP/TA dan pewarisan Pembimbing mengikuti prasyarat otomatis per tahap. Perpanjangan berada dalam lingkup Mahasiswa dan Kaprodi.
 
 ## 1. Prinsip kontrol akses
 
@@ -24,9 +24,9 @@ Dokumen ini menjadi **acuan kewenangan aktor dan kontrol akses** untuk pengemban
 | **Mahasiswa** | Kelola akun/data diri sendiri; ajukan KP/ISCP/TA; unggah atau revisi berkas; pantau keputusan; jalani proses tahap akademik. | Hanya data **milik sendiri**, dalam status/periode yang membolehkan. |
 | **Dosen Reviewer** | Menelaah proposal, memberi catatan, merekam hasil review, dan opsional mengunggah lembar review. | Hanya `Pengajuan` dengan penugasan **REVIEWER aktif** kepada dosen terkait. |
 | **Dosen Pembimbing** | Membimbing mahasiswa, memeriksa catatan bimbingan, menyusun jadwal seminar, menilai perubahan judul tahap awal, dan ACC penyelesaian. | Hanya `Pengajuan` dengan penugasan **PEMBIMBING aktif**. |
-| **Admin Prodi** | Verifikasi identitas/dokumen data diri mahasiswa serta pemeriksaan administrasi pengajuan reguler/awal. | **Tidak** mengambil ACC pengajuan/tahap dan **tidak** memverifikasi perpanjangan. |
+| **Admin Prodi** | Verifikasi data diri, periksa berkas dan nilai, tetapkan keputusan administratif, kelola master mahasiswa/dosen, konfigurasi akademik, dan role akademik dosen. | Lingkup Prodi sendiri. ACC penyelesaian dan pemeriksaan perpanjangan berada di luar kewenangannya. |
 | **Kaprodi** | Menetapkan reviewer/pembimbing, memutuskan pengajuan, memeriksa serta memutuskan perpanjangan, memutuskan perubahan judul pada tahap akhir, dan memantau proses akademik. | Pengajuan reguler mengikuti prasyarat administrasi, akademik, dan review; perpanjangan mengikuti syarat khusus tanpa Reviewer; semua keputusan tetap memeriksa status dan kewenangan prodi. |
-| **Admin Sistem** | Kelola akun/role, reset password administratif, master prodi/semester, periode/jadwal, persyaratan dan template. | Hak konfigurasi **tidak otomatis berarti** boleh mengesahkan review atau menyatakan mahasiswa lulus. |
+| **Admin Sistem** | Kelola akun teknis, role administratif, dan konfigurasi sistem sesuai kewenangannya. | Role ini tidak memberi akses ke endpoint khusus Admin Prodi atau keputusan akademik. |
 
 Dalam skema, penamaan `Role.kode_peran` merupakan data master; **periksa nilai kode yang benar-benar di-seed** sebelum menulis konstanta izin. Enam nama aktor di atas adalah istilah bisnis, bukan bukti bahwa keenam kode sudah tersedia di database.
 
@@ -39,19 +39,23 @@ Legenda: **✓** = pelaku berwenang dengan syarat konteks; **—** = bukan kewen
 | Login dan ubah profil/password **akun sendiri** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Lengkapi dan revisi **data diri sendiri** | ✓ | — | — | — | — | — |
 | Verifikasi data diri dan dokumen identitas mahasiswa | — | — | — | ✓ | — | — |
-| Kelola akun, role, periode, syarat dokumen, dan template | — | — | — | — | — | ✓ |
+| Kelola master mahasiswa/dosen, periode, jadwal, kurikulum, dan syarat dokumen | — | — | — | ✓ | — | — |
+| Tambah/cabut `REVIEWER`, `PEMBIMBING`, dan `KAPRODI` bagi dosen | — | — | — | ✓ | — | — |
+| Kelola akun teknis dan role administratif sistem | — | — | — | — | — | ✓ |
 | Ajukan KP/ISCP/TA `BARU` atau `LANJUT` | ✓ | — | — | — | — | — |
 | Unggah/revisi **dokumen pengajuan sendiri** | ✓ | — | — | — | — | — |
 | Periksa kelengkapan **administrasi pengajuan reguler/awal** | — | — | — | ✓ | — | — |
-| Periksa **kelayakan akademik** pengajuan | — | — | — | TBD | TBD | — |
+| Periksa kategori **NILAI** dan tetapkan **keputusan administratif** pengajuan reguler | — | — | — | ✓ | — | — |
 | Tetapkan/ganti dosen Reviewer | — | — | — | — | ✓ | — |
 | Baca dan nilai proposal yang **ditugaskan** | — | ✓ | — | — | — | — |
 | Catat hasil review dan unggah lembar review opsional | — | ✓ | — | — | — | — |
-| Beri ACC/tolak **akhir pengajuan** | — | — | — | — | ✓ | — |
+| Beri ACC/tolak **akhir pengajuan KP** | — | — | — | — | ✓ | — |
 | Tetapkan/ganti dosen Pembimbing | — | — | — | — | ✓ | — |
 | Lihat status/riwayat pengajuan | ✓ (miliknya) | ✓ (ditugaskan) | ✓ (dibimbing) | ✓ (sesuai tugas) | ✓ (pengawasan) | — |
 
-**Catatan tentang TBD:** hanya pelaku dan rincian pemeriksaan **kelayakan akademik** yang masih terbuka. Pemeriksaan administrasi pengajuan reguler/awal dilakukan Admin Prodi, sedangkan Kaprodi tetap memegang ACC pengajuan akhir. Perpanjangan tidak memakai pemeriksaan Admin Prodi.
+**Batas pemeriksaan:** pemeriksaan `NILAI` dan ACC administratif merupakan tindakan Admin Prodi. Finalisasi otomatis ISCP/TA mengevaluasi hasil administrasi dan review sesuai aturan tahap, termasuk syarat pewarisan Pembimbing. Penetapan dan penggantian manual mengikuti kewenangan Kaprodi. ACC penyelesaian tetap menjadi kewenangan Pembimbing.
+
+**Batas perubahan role:** Admin Prodi mengelola role akademik dalam Prodinya dan tidak dapat mengubah role sendiri atau menambah role teknis. Reviewer dan Pembimbing hanya dapat dicabut jika penugasan aktif yang relevan sudah selesai atau dialihkan. Kaprodi boleh kosong sementara, dengan maksimum satu pemegang saat penetapan baru. Perubahan dicatat otomatis dan pencabutan mengakhiri sesi yang sedang memakai role tersebut.
 
 ## 4. Matriks izin — modul tahap lanjutan
 
@@ -178,8 +182,8 @@ Beberapa kolom audit yang **benar-benar tersedia dalam skema rujukan**:
 
 ## 9. Keputusan yang harus dikonfirmasi sebelum coding terkait
 
-1. **Pemeriksaan kelayakan akademik:** tentukan pelaku, data yang diperiksa, dan bukti auditnya tanpa mencampurnya dengan pemeriksaan administrasi Admin Prodi, review proposal, atau ACC akhir Kaprodi.
-2. **Impor dan koreksi master mahasiswa/dosen:** tentukan batas tugas Admin Prodi dibanding Admin Sistem. Tidak ada integrasi langsung SIKADU.
+1. **Perluasan pemeriksaan akademik di luar kategori `NILAI`:** tentukan aturan dan bukti audit jika program studi menambahkan pemeriksaan baru.
+2. **Perluasan impor dan koreksi master:** cakupan berjalan memakai otorisasi Admin Prodi. Kebijakan perlu dikunci jika pengelolaan master diperluas lintas Prodi atau diintegrasikan dengan SIKADU.
 3. **Cakupan lintas program studi:** jika lebih dari satu prodi aktif, tentukan siapa boleh melihat serta memproses data antarprodi, termasuk Kaprodi dengan cakupan tertentu.
 4. **State machine dan hak revisi:** kunci kode status per model beserta transisi yang legal dan aktor pelakunya; field status bertipe `String` tidak otomatis melindungi transisi.
 

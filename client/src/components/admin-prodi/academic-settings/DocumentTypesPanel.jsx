@@ -13,6 +13,7 @@ import {
   Pager,
   secondaryButton,
   SectionHeader,
+  SettingsTable,
 } from './SettingsUi.jsx';
 import {
   IconClose,
@@ -226,103 +227,101 @@ export default function DocumentTypesPanel() {
       {/* ================= 5. TABEL DAFTAR JENIS DOKUMEN ================= */}
       {!list.loading && !list.error && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="py-3.5 pl-6 pr-3">Nama & Kode Dokumen</th>
-                  <th className="py-3.5 px-3">Format File</th>
-                  <th className="py-3.5 px-3">Maks. Ukuran</th>
-                  <th className="py-3.5 px-3">Status</th>
-                  <th className="py-3.5 px-3">Deskripsi</th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {list.data.map((row) => {
-                  const formatList = Array.isArray(row.format_diizinkan)
-                    ? row.format_diizinkan
-                    : [row.format_diizinkan];
+          <SettingsTable wide>
+            <thead>
+              <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th scope="col">Nama & Kode Dokumen</th>
+                <th scope="col">Format File</th>
+                <th scope="col">Maks. Ukuran</th>
+                <th scope="col">Status</th>
+                <th scope="col">Deskripsi</th>
+                <th scope="col" className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900/[0.06] text-xs">
+              {list.data.map((row) => {
+                const formatList = Array.isArray(row.format_diizinkan)
+                  ? row.format_diizinkan
+                  : [row.format_diizinkan];
 
-                  return (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-slate-50/70 transition-colors duration-150"
-                    >
-                      {/* 1. Nama & Kode */}
-                      <td className="py-3.5 pl-6 pr-3 align-middle">
-                        <div className="font-semibold text-xs sm:text-sm text-ink">
-                          {row.nama_jenis}
-                        </div>
-                        <div className="text-[11px] font-mono text-muted mt-0.5">
-                          {row.kode_jenis}
-                        </div>
-                      </td>
+                return (
+                  <tr
+                    key={row.id}
+                    className="hover:bg-slate-50/70 transition-colors duration-150"
+                  >
+                    {/* 1. Nama & Kode */}
+                    <td className="align-middle">
+                      <div className="text-xs font-semibold text-ink">
+                        {row.nama_jenis}
+                      </div>
+                      <div className="text-[11px] font-mono text-muted mt-0.5">
+                        {row.kode_jenis}
+                      </div>
+                    </td>
 
-                      {/* 2. Format Diizinkan */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {formatList.map((ext, idx) => (
-                            <span
-                              key={idx}
-                              className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-mono font-bold text-brand uppercase border border-blue-200/60"
-                            >
-                              .{ext}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-
-                      {/* 3. Ukuran Maksimal */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap text-secondary font-medium">
-                        <span className="text-xs text-slate-700">
-                          Maks. {row.maks_ukuran_mb} MB
-                        </span>
-                      </td>
-
-                      {/* 4. Status */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <AcademicStatusBadge status={row.is_aktif} />
-                      </td>
-
-                      {/* 5. Deskripsi */}
-                      <td className="py-3.5 px-3 align-middle text-secondary max-w-[220px]">
-                        {row.deskripsi ? (
-                          <span className="text-[11px] text-muted truncate block" title={row.deskripsi}>
-                            {row.deskripsi}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300 text-xs">—</span>
-                        )}
-                      </td>
-
-                      {/* 6. Aksi */}
-                      <td className="py-3.5 pl-3 pr-6 align-middle text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => edit(row)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Ubah jenis dokumen"
+                    {/* 2. Format Diizinkan */}
+                    <td className="align-middle whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {formatList.map((ext, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-mono text-brand uppercase border border-blue-200/60"
                           >
-                            <IconEdit className="size-3.5 text-slate-500" />
-                            <span>Ubah</span>
-                          </button>
-                          <StatusAction
-                            resource="documents"
-                            row={row}
-                            refresh={list.refresh}
-                            toast={toast}
-                            label="Jenis dokumen"
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            .{ext}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+
+                    {/* 3. Ukuran Maksimal */}
+                    <td className="align-middle whitespace-nowrap text-secondary">
+                      <span className="text-xs text-slate-700">
+                        Maks. {row.maks_ukuran_mb} MB
+                      </span>
+                    </td>
+
+                    {/* 4. Status */}
+                    <td className="align-middle whitespace-nowrap">
+                      <AcademicStatusBadge regular status={row.is_aktif} />
+                    </td>
+
+                    {/* 5. Deskripsi */}
+                    <td className="align-middle text-secondary max-w-[220px]">
+                      {row.deskripsi ? (
+                        <span className="text-[11px] text-muted truncate block" title={row.deskripsi}>
+                          {row.deskripsi}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300 text-xs">—</span>
+                      )}
+                    </td>
+
+                    {/* 6. Aksi */}
+                    <td className="align-middle text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => edit(row)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
+                          title="Ubah jenis dokumen"
+                        >
+                          <IconEdit className="size-3.5 text-slate-500" />
+                          <span>Ubah</span>
+                        </button>
+                        <StatusAction
+                          resource="documents"
+                          row={row}
+                          refresh={list.refresh}
+                          toast={toast}
+                          label="Jenis dokumen"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </SettingsTable>
           <div className="border-t border-line px-6">
             <Pager pagination={list.pagination}
               onPage={(page) => setFilters((current) => ({ ...current, page }))}

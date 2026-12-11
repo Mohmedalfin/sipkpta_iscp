@@ -1,8 +1,12 @@
 import { BIMBINGAN_STATUS } from '../services/bimbinganPembimbing.js';
 
+export function canSelectBimbingan(item) {
+  return item.boleh_validasi !== false && item.status_bimbingan === BIMBINGAN_STATUS.MENUNGGU &&
+    Number.isSafeInteger(item.versi_pengiriman_terakhir) && item.versi_pengiriman_terakhir > 0;
+}
+
 export function toggleBimbinganSelection(selected, items) {
-  const candidates = items.filter((item) => item.status_bimbingan === BIMBINGAN_STATUS.MENUNGGU &&
-    Number.isSafeInteger(item.versi_pengiriman_terakhir) && item.versi_pengiriman_terakhir > 0);
+  const candidates = items.filter(canSelectBimbingan);
   if (!candidates.length) return selected;
 
   const next = new Map(selected);

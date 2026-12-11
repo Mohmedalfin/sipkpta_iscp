@@ -11,7 +11,9 @@ export function createSupervisorGuidanceRoutes({
     bulkController,
     decisionController,
     detailSupervisorController,
+    detailSupervisorStudentController,
     listSupervisorController,
+    listSupervisorStudentsController,
     supervisorSummaryController
   } = controller;
   const router = Router();
@@ -22,6 +24,8 @@ export function createSupervisorGuidanceRoutes({
   }];
   router.get(prefix, ...auth, listSupervisorController);
   router.get(prefix + '/ringkasan', ...auth, supervisorSummaryController);
+  router.get(prefix + '/mahasiswa', ...auth, listSupervisorStudentsController);
+  router.get(prefix + '/mahasiswa/:mahasiswaId', ...auth, detailSupervisorStudentController);
   router.post(prefix + '/bulk-validasi', ...auth, bulkController);
   router.get(prefix + '/:id/lampiran/:lampiranId/file', ...auth, attachmentController('supervisor'));
   router.get(prefix + '/:id', ...auth, detailSupervisorController);

@@ -102,16 +102,22 @@ export function selectApplicationPath(eligibility, period, useServerPaths = fals
   return canContinue && period?.can_create_jalur?.LANJUT ? 'LANJUT' : 'BARU';
 }
 
+export function shouldReadCurrentProposalReviews(application) {
+  const finalization = application?.finalisasi;
+  return application?.status_pengajuan === 'DIAJUKAN' && Boolean(finalization?.proposal_terkini?.id) &&
+    finalization.jumlah_layak_versi_terkini < finalization.jumlah_reviewer_aktif;
+}
+
 export function hasCurrentProposalRejection(application, history) {
   const proposal = application?.finalisasi?.proposal_terkini;
   if (!proposal?.id || !proposal.versi_topik_id || application.status_pengajuan !== 'DIAJUKAN') return false;
 
   return Boolean(history?.penugasan_dosen?.some((assignment) =>
     assignment.jenis_penugasan === 'REVIEWER' && assignment.status_penugasan === 'AKTIF' &&
-    assignment.review_proposal?.riwayat_review?.some((review) =>
-      review.hasil_review === 'TIDAK_LAYAK' && review.dokumen_pengajuan_id === proposal.id &&
+    assignment.review_proposal?.riwayat_review?.find((review) =>
+      review.dokumen_pengajuan_id === proposal.id &&
       review.versi_topik_id === proposal.versi_topik_id,
-    ),
+    )?.hasil_review === 'TIDAK_LAYAK',
   ));
 }
 

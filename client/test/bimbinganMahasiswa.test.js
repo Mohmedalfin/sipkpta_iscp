@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { getTodayJakartaString } from '../src/utils/bimbinganFormat.js';
 import test from 'node:test';
 import api from '../src/services/api.js';
-import { BIMBINGAN_QUERY, isRealtimeQuery } from '../src/services/realtimeQueries.js';
+import { BIMBINGAN_QUERY, isRealtimeQuery, shouldSyncOnInitialRealtimeConnection } from '../src/services/realtimeQueries.js';
 import { bimbinganHistoryAction, latestBimbinganAttachments } from '../src/utils/bimbinganHistory.js';
 import {
   BIMBINGAN_JENIS,
   BIMBINGAN_STATUS,
   bimbinganErrorMessage,
+  fetchBimbinganContext,
+  fetchBimbinganList,
+  fetchTaGuidanceCompletion,
   submitBimbinganWithDraft,
   triggerBlobDownload,
 } from '../src/services/bimbinganMahasiswa.js';
@@ -193,4 +197,63 @@ test('invalidasi SSE Bimbingan terbatas pada pengajuan dan perubahan yang releva
   assert.equal(isRealtimeQuery(['kp-detail', 12], events), false);
   assert.equal(isRealtimeQuery([BIMBINGAN_QUERY.context], [{ type: 'pengajuan.assignment.updated' }]), true);
   assert.equal(isRealtimeQuery([BIMBINGAN_QUERY.detail, 12, 50]), true);
+});
+
+test('Bimbingan TA memakai konteks TA dan rute operasional pengajuan bersama', async (t) => {
+  const requests = [];
+  t.mock.method(api, 'get', async (url, options) => {
+    requests.push([url, options?.params?.pengajuan_id]);
+    return { data: { data: { id: 12 } } };
+  });
+
+  assert.equal((await fetchBimbinganContext({ stage: 'TA', applicationId: '12' })).id, 12);
+  await fetchBimbinganList(12, {}, { stage: 'TA' });
+  await fetchTaGuidanceCompletion(12);
+  await fetchBimbinganContext({ stage: 'ISCP', applicationId: '15' });
+  await fetchBimbinganContext();
+  assert.deepEqual(requests, [
+    ['/api/mahasiswa/pengajuan-ta/bimbingan/konteks', '12'],
+    ['/api/pengajuan/12/bimbingan', undefined],
+    ['/api/mahasiswa/penyelesaian-ta/12', undefined],
+    ['/api/mahasiswa/pengajuan-iscp/bimbingan/konteks', '15'],
+    ['/api/pengajuan/bimbingan/konteks', undefined],
+  ]);
+});
+
+test('invalidasi SSE Bimbingan TA memisahkan tahap dan pengajuan', () => {
+  const update = [{ type: 'bimbingan.updated', tahap: 'TA', resource_id: 12 }];
+  const draft = [{ ...update[0], type: 'bimbingan.draft.updated' }];
+  const assignment = [{ ...update[0], type: 'pengajuan.assignment.updated' }];
+  assert.ok(isRealtimeQuery([BIMBINGAN_QUERY.context, 'TA'], assignment));
+  assert.ok(isRealtimeQuery([BIMBINGAN_QUERY.context, 'TA', '12'], update));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.context, 'TA', '13'], update));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.context, 'ISCP'], update));
+  assert.ok(isRealtimeQuery([BIMBINGAN_QUERY.list, 12, {}, 'TA'], draft));
+  assert.ok(isRealtimeQuery([BIMBINGAN_QUERY.detail, 12, 1, 'TA'], update));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.detail, 12, 1, 'ISCP'], update));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.detail, 13, 1, 'TA'], update));
+  assert.ok(isRealtimeQuery([BIMBINGAN_QUERY.taCompletion, 12], update));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.taCompletion, 12], draft));
+  assert.ok(!isRealtimeQuery([BIMBINGAN_QUERY.taCompletion, 13], update));
+});
+
+test('tanggal formulir beralih ke hari berikutnya tepat tengah malam WIB', () => {
+  assert.equal(getTodayJakartaString(new Date('2026-12-03T16:59:59Z')), '2026-12-03');
+  assert.equal(getTodayJakartaString(new Date('2026-12-03T17:00:00Z')), '2026-12-04');
+});
+
+test('handshake SSE membiarkan permintaan awal bimbingan berjalan kecuali ada perubahan terkait', () => {
+  const state = { data: undefined, fetchStatus: 'fetching' };
+  for (const stage of ['KP', 'ISCP', 'TA']) {
+    const query = { queryKey: [BIMBINGAN_QUERY.list, 18, {}, stage], state };
+    assert.equal(shouldSyncOnInitialRealtimeConnection(query, []), false);
+    assert.equal(shouldSyncOnInitialRealtimeConnection(query, [
+      { type: 'bimbingan.updated', tahap: stage, resource_id: 18 },
+    ]), true);
+    assert.equal(shouldSyncOnInitialRealtimeConnection(query, [
+      { type: 'bimbingan.updated', tahap: stage, resource_id: 19 },
+    ]), false);
+    assert.equal(shouldSyncOnInitialRealtimeConnection({ ...query, state: { ...state, data: {} } }, []), true);
+  }
+  assert.equal(shouldSyncOnInitialRealtimeConnection({ queryKey: ['kp-detail', 18], state }, []), true);
 });

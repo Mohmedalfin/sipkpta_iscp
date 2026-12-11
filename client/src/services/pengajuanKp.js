@@ -107,9 +107,9 @@ export function validateKpDocumentFile(file, maxMb = 10) {
  * @param {string} tahap - Kode tahap akademik (default: 'KP')
  * @returns {Promise<object>} Data opsi formulir dari server
  */
-export async function getKpFormOptions(tahap = 'KP') {
+export async function getKpFormOptions(tahap = 'KP', { signal } = {}) {
   const response = await api.get(`${BASE_PATH}/opsi-form`, {
-    params: { tahap },
+    params: { tahap }, signal,
   });
   return response.data.data;
 }
@@ -119,17 +119,17 @@ export async function getKpFormOptions(tahap = 'KP') {
  * @param {object} params - Query params { page, limit, status }
  * @returns {Promise<{ items: Array, pagination: object }>}
  */
-export async function listOwnKpApplications(params = {}) {
-  const response = await api.get(BASE_PATH, { params });
+export async function listOwnKpApplications(params = {}, { signal } = {}) {
+  const response = await api.get(BASE_PATH, { params, signal });
   return response.data.data;
 }
 
-export async function listAllOwnKpApplications() {
+export async function listAllOwnKpApplications({ signal } = {}) {
   const items = [];
   let page = 1;
   let totalPages;
   do {
-    const result = await listOwnKpApplications({ page, limit: 100 });
+    const result = await listOwnKpApplications({ page, limit: 100 }, { signal });
     items.push(...result.items);
     totalPages = result.pagination.total_pages;
     page += 1;

@@ -13,6 +13,18 @@ import boxIcon from '../../../assets/NoBackground Box.svg';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import AdminPagination from '../shared/AdminPagination.jsx';
 
+export function SettingsTable({ wide = false, children }) {
+  const width = wide ? 'min-w-[60rem]' : 'min-w-[48rem]';
+  return (
+    <div role="region" aria-label="Daftar pengaturan akademik" tabIndex={0}
+      className="overflow-x-auto scrollbar-thin focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+      <table className={`w-full ${width} border-collapse text-left text-xs [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3.5 [&_td]:px-4 [&_td]:py-3.5 [&_:is(th,td):first-child]:pl-6 [&_:is(th,td):last-child]:pr-6`}>
+        {children}
+      </table>
+    </div>
+  );
+}
+
 export const inputClass =
   'w-full rounded-xl border border-slate-900/[0.12] bg-white/90 px-3.5 py-2 text-xs text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all';
 

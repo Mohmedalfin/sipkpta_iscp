@@ -28,6 +28,7 @@ const statusFields = {
 const summary = {
   id: true,
   nomor_pengajuan: true,
+  jenis_pengajuan: true,
   periode_akademik_id: true,
   pilihan_topik: true,
   pengajuan_prasyarat_id: true,
@@ -36,6 +37,7 @@ const summary = {
   status_pemeriksaan_berkas: true,
   status_pemeriksaan_akademik: true,
   diajukan_at: true,
+  updated_at: true,
   versi_topik: {
     select: regularTopicSelect
   },

@@ -16,7 +16,6 @@ import {
 } from '../../components/common/Icons.jsx';
 import {
   KpAdministrativeRevision,
-  KpApplicationHistory,
   KpApplicationTracker,
   KpChecklistSidebar,
   KpDocumentUploader,
@@ -81,7 +80,6 @@ export default function PengajuanKpPage() {
   const [cachedPage] = useState(() => queryClient.getQueryData(KP_PAGE_KEY));
   const [loading, setLoading] = useState(!cachedPage);
   const draftIsDirty = useRef(false);
-  const loadedHistoryId = useRef(null);
   const [error, setError] = useState(null);
   const [trackingError, setTrackingError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -94,8 +92,6 @@ export default function PengajuanKpPage() {
   const [activePengajuan, setActivePengajuan] = useState(cachedPage?.detail ?? null);
   useLiveKpDetail(activePengajuan, setActivePengajuan);
   const { reviews, reviewError } = useKpReviews(activePengajuan);
-  const [historyItems, setHistoryItems] = useState(cachedPage?.history ?? []);
-  const [selectedHistoryId, setSelectedHistoryId] = useState(null);
   const loadSequence = useRef(0);
 
   // State Formulir Pengajuan
@@ -113,9 +109,7 @@ export default function PengajuanKpPage() {
    */
   const loadPageData = async () => {
     const sequence = ++loadSequence.current;
-    const changingHistory = loadedHistoryId.current !== selectedHistoryId;
-    if (changingHistory || (!opsiForm && !activePengajuan)) setLoading(true);
-    if (changingHistory) setActivePengajuan(null);
+    if (!opsiForm && !activePengajuan) setLoading(true);
     setError(null);
     setTrackingError('');
 
@@ -140,19 +134,17 @@ export default function PengajuanKpPage() {
         },
       };
       if (normalizedOptions) setOpsiForm(normalizedOptions);
-      const { selected, history } = selectKpApplication(
-        applications, optionsRes?.periode?.id ?? opsiForm?.periode?.id ?? null, selectedHistoryId,
+      const selected = selectKpApplication(
+        applications, optionsRes?.periode?.id ?? opsiForm?.periode?.id ?? null,
       );
       const detail = selected ? await getKpApplicationDetail(selected.id) : null;
       if (sequence !== loadSequence.current) return;
-      loadedHistoryId.current = selectedHistoryId;
-      setHistoryItems(history);
       setActivePengajuan(detail);
       if (detail) queryClient.setQueryData(['kp-detail', detail.id], detail);
-      if (!selectedHistoryId && optionsRes) {
-        queryClient.setQueryData(KP_PAGE_KEY, { options: normalizedOptions, detail, history });
+      if (optionsRes) {
+        queryClient.setQueryData(KP_PAGE_KEY, { options: normalizedOptions, detail });
       }
-      const canKeepDraft = !changingHistory && draftIsDirty.current &&
+      const canKeepDraft = draftIsDirty.current &&
         (!activePengajuan || detail?.id === activePengajuan.id) &&
         (!detail || detail.status_pengajuan === KP_STATUS_PENGAJUAN.DRAFT);
       if (!canKeepDraft) {
@@ -174,7 +166,7 @@ export default function PengajuanKpPage() {
   useEffect(() => {
     loadPageData();
     return () => { loadSequence.current += 1; };
-  }, [selectedHistoryId]);
+  }, []);
 
   /**
    * Handler perubahan nilai input formulir
@@ -330,7 +322,7 @@ export default function PengajuanKpPage() {
       ]);
       if (sequence === loadSequence.current) {
         setActivePengajuan(detail);
-        if (!selectedHistoryId) queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
+        queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
       }
     } catch (err) {
       if (sequence === loadSequence.current) {
@@ -375,7 +367,7 @@ export default function PengajuanKpPage() {
   // =========================================================================
   // RENDER: Error State
   // =========================================================================
-  if (error && !activePengajuan && (!opsiForm || loadedHistoryId.current !== selectedHistoryId)) {
+  if (error && !activePengajuan && !opsiForm) {
     return <StudentPageLoadError
       header={header}
       title="Gagal Memuat Pengajuan KP"
@@ -387,8 +379,7 @@ export default function PengajuanKpPage() {
 
   const isScheduleOpen = Boolean(opsiForm?.jadwal?.is_open);
   const isSubmittedState =
-    activePengajuan && (activePengajuan.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT ||
-      !opsiForm || selectedHistoryId !== null);
+    activePengajuan && (activePengajuan.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT || !opsiForm);
 
   // Normalisasi daftar berkas terunggah
   const dokumenList = activePengajuan?.dokumen_pengajuan || [];
@@ -404,12 +395,14 @@ export default function PengajuanKpPage() {
       {/* 1. Banner Jadwal Akademik & Prasyarat Data Diri              */}
       {/* ============================================================ */}
       {!isSubmittedState && (
-        <KpScheduleBanner
-          jadwal={opsiForm?.jadwal}
-          dataDiri={opsiForm?.data_diri}
-          isSubmittedState={isSubmittedState}
-          loading={loading}
-        />
+        <div className="page-entrance-item">
+          <KpScheduleBanner
+            jadwal={opsiForm?.jadwal}
+            dataDiri={opsiForm?.data_diri}
+            isSubmittedState={isSubmittedState}
+            loading={loading}
+          />
+        </div>
       )}
 
       <ErrorBanner
@@ -419,95 +412,86 @@ export default function PengajuanKpPage() {
         retrying={refreshing}
       />
 
-      {(historyItems.length > 0 || selectedHistoryId !== null) && (
-        <KpApplicationHistory
-          items={historyItems}
-          selectedId={selectedHistoryId}
-          onSelect={setSelectedHistoryId}
-          onReturn={() => setSelectedHistoryId(null)}
-        />
-      )}
-
-      {/* ============================================================ */}
-      {/* KONDISI A: Pengajuan Sudah Terkirim (Tracking State)         */}
-      {/* ============================================================ */}
-      {isSubmittedState ? (
-        <section id="pelacakan-kp" className="space-y-6">
-          <KpApplicationTracker
-            pengajuan={activePengajuan}
-            reviews={reviews}
-            reviewError={reviewError}
-            onRefresh={loadPageData}
+      <div className="page-entrance-item [--entrance-delay:40ms]">
+        {/* KONDISI A: Pengajuan Sudah Terkirim (Tracking State) */}
+        {isSubmittedState ? (
+          <section id="pelacakan-kp" className="space-y-6">
+            <KpApplicationTracker
+              pengajuan={activePengajuan}
+              reviews={reviews}
+              reviewError={reviewError}
+              onRefresh={loadPageData}
+              jadwal={opsiForm?.jadwal}
+              dataDiri={opsiForm?.data_diri}
+            />
+            {activePengajuan.status_pengajuan === KP_STATUS_PENGAJUAN.DIAJUKAN &&
+              (activePengajuan.status_pemeriksaan_berkas === 'BELUM_OK' ||
+                activePengajuan.status_pemeriksaan_akademik === 'BELUM_OK') &&
+              <KpAdministrativeRevision pengajuan={activePengajuan}
+                persyaratan={opsiForm?.persyaratan || []} onRefresh={loadPageData} />}
+          </section>
+        ) : !isScheduleOpen && !activePengajuan ? (
+          /* ============================================================ */
+          /* KONDISI B: Jadwal Ditutup & Mahasiswa Belum Memiliki Pengajuan */
+          /* ============================================================ */
+          <KpLockedState
             jadwal={opsiForm?.jadwal}
             dataDiri={opsiForm?.data_diri}
           />
-          {activePengajuan.status_pengajuan === KP_STATUS_PENGAJUAN.DIAJUKAN &&
-            (activePengajuan.status_pemeriksaan_berkas === 'BELUM_OK' ||
-              activePengajuan.status_pemeriksaan_akademik === 'BELUM_OK') &&
-            <KpAdministrativeRevision pengajuan={activePengajuan}
-              persyaratan={opsiForm?.persyaratan || []} onRefresh={loadPageData} />}
-        </section>
-      ) : !isScheduleOpen && !activePengajuan ? (
-        /* ============================================================ */
-        /* KONDISI B: Jadwal Ditutup & Mahasiswa Belum Memiliki Pengajuan */
-        /* ============================================================ */
-        <KpLockedState
-          jadwal={opsiForm?.jadwal}
-          dataDiri={opsiForm?.data_diri}
-        />
-      ) : (
-        /* ============================================================ */
-        /* KONDISI C: Mode Formulir Pengajuan (Draf Aktif / Pengisian)   */
-        /* ============================================================ */
-        <div id="formulir-kp" className="space-y-6">
-          {/* Banner Pemeriksaan Prasyarat Data Diri */}
-          <KpPrerequisiteCheck dataDiri={opsiForm?.data_diri} />
+        ) : (
+          /* ============================================================ */
+          /* KONDISI C: Mode Formulir Pengajuan (Draf Aktif / Pengisian)   */
+          /* ============================================================ */
+          <div id="formulir-kp" className="space-y-6">
+            {/* Banner Pemeriksaan Prasyarat Data Diri */}
+            <KpPrerequisiteCheck dataDiri={opsiForm?.data_diri} />
 
-          {/* Tata Letak 2 Kolom (Formulir + Sticky Checklist Sidebar) */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Kolom Kiri: Formulir & Pengunggah Dokumen */}
-            <div className="space-y-6 lg:col-span-8">
-              {/* Formulir Utama */}
-              <KpGeneralForm
-                formData={formData}
-                onChange={handleFormChange}
-                errors={formErrors}
-                opsiForm={opsiForm}
-                disabled={isSavingDraft || isSubmitting}
-                readOnly={false}
-              />
+            {/* Tata Letak 2 Kolom (Formulir + Sticky Checklist Sidebar) */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Kolom Kiri: Formulir & Pengunggah Dokumen */}
+              <div className="space-y-6 lg:col-span-8">
+                {/* Formulir Utama */}
+                <KpGeneralForm
+                  formData={formData}
+                  onChange={handleFormChange}
+                  errors={formErrors}
+                  opsiForm={opsiForm}
+                  disabled={isSavingDraft || isSubmitting}
+                  readOnly={false}
+                />
 
-              {/* Pengunggah Berkas Persyaratan */}
-              <KpDocumentUploader
-                pengajuanId={activePengajuan?.id || null}
-                dokumenList={dokumenList}
-                persyaratan={opsiForm?.persyaratan || []}
-                sudahBayarSpp={Boolean(formData.sudah_bayar_spp_variabel)}
-                onDocumentUploaded={handleDocumentUploaded}
-                disabled={isSavingDraft || isSubmitting}
-                readOnly={false}
-              />
-            </div>
+                {/* Pengunggah Berkas Persyaratan */}
+                <KpDocumentUploader
+                  pengajuanId={activePengajuan?.id || null}
+                  dokumenList={dokumenList}
+                  persyaratan={opsiForm?.persyaratan || []}
+                  sudahBayarSpp={Boolean(formData.sudah_bayar_spp_variabel)}
+                  onDocumentUploaded={handleDocumentUploaded}
+                  disabled={isSavingDraft || isSubmitting}
+                  readOnly={false}
+                />
+              </div>
 
-            {/* Kolom Kanan: Sidebar Ringkasan & Aksi */}
-            <div className="lg:col-span-4">
-              <KpChecklistSidebar
-                formData={formData}
-                dokumenList={dokumenList}
-                dataDiri={opsiForm?.data_diri}
-                jadwal={opsiForm?.jadwal}
-                setujuPernyataan={setujuPernyataan}
-                onTogglePernyataan={setSetujuPernyataan}
-                onSaveDraft={handleSaveDraft}
-                onSubmitPengajuan={handleOpenSubmitConfirm}
-                isSaving={isSavingDraft}
-                isSubmitting={isSubmitting}
-                readOnly={false}
-              />
+              {/* Kolom Kanan: Sidebar Ringkasan & Aksi */}
+              <div className="lg:col-span-4">
+                <KpChecklistSidebar
+                  formData={formData}
+                  dokumenList={dokumenList}
+                  dataDiri={opsiForm?.data_diri}
+                  jadwal={opsiForm?.jadwal}
+                  setujuPernyataan={setujuPernyataan}
+                  onTogglePernyataan={setSetujuPernyataan}
+                  onSaveDraft={handleSaveDraft}
+                  onSubmitPengajuan={handleOpenSubmitConfirm}
+                  isSaving={isSavingDraft}
+                  isSubmitting={isSubmitting}
+                  readOnly={false}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* ============================================================ */}
       {/* Dialog Konfirmasi Submit Pengajuan                           */}

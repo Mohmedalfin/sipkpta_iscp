@@ -1,13 +1,13 @@
-import { lazy, Suspense } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useAcademicSettingsList } from '../../hooks/useAcademicSettingsList.js';
-import { formatDateIndo } from '../../components/admin-prodi/academic-settings/SettingsUi.jsx';
-import PeriodPanel from '../../components/admin-prodi/academic-settings/PeriodPanel.jsx';
-import SchedulePanel from '../../components/admin-prodi/academic-settings/SchedulePanel.jsx';
-import CurriculumPanel from '../../components/admin-prodi/academic-settings/CurriculumPanel.jsx';
-import StagePanel from '../../components/admin-prodi/academic-settings/StagePanel.jsx';
-import DocumentTypesPanel from '../../components/admin-prodi/academic-settings/DocumentTypesPanel.jsx';
-import RequirementsPanel from '../../components/admin-prodi/academic-settings/RequirementsPanel.jsx';
+import { lazy, Suspense } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useAcademicSettingsList } from "../../hooks/useAcademicSettingsList.js";
+import { formatDateIndo } from "../../components/admin-prodi/academic-settings/SettingsUi.jsx";
+import PeriodPanel from "../../components/admin-prodi/academic-settings/PeriodPanel.jsx";
+import SchedulePanel from "../../components/admin-prodi/academic-settings/SchedulePanel.jsx";
+import CurriculumPanel from "../../components/admin-prodi/academic-settings/CurriculumPanel.jsx";
+import StagePanel from "../../components/admin-prodi/academic-settings/StagePanel.jsx";
+import DocumentTypesPanel from "../../components/admin-prodi/academic-settings/DocumentTypesPanel.jsx";
+import RequirementsPanel from "../../components/admin-prodi/academic-settings/RequirementsPanel.jsx";
 import {
   IconAcademicCap,
   IconBriefcase,
@@ -18,11 +18,17 @@ import {
   IconDatabase,
   IconDocumentText,
   IconSpinner,
-} from '../../components/common/Icons.jsx';
+} from "../../components/common/Icons.jsx";
 
-const IscpSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/IscpSettingsPanel.jsx'));
+const IscpSettingsPanel = lazy(
+  () =>
+    import("../../components/admin-prodi/academic-settings/IscpSettingsPanel.jsx"),
+);
 
-const TaSettingsPanel = lazy(() => import('../../components/admin-prodi/academic-settings/TaSettingsPanel.jsx'));
+const TaSettingsPanel = lazy(
+  () =>
+    import("../../components/admin-prodi/academic-settings/TaSettingsPanel.jsx"),
+);
 
 const panels = {
   periode: PeriodPanel,
@@ -37,71 +43,74 @@ const panels = {
 
 const tabs = [
   {
-    key: 'periode',
-    label: 'Periode Akademik',
-    shortLabel: 'Periode',
+    key: "periode",
+    label: "Periode Akademik",
+    shortLabel: "Periode",
     icon: IconCalendar,
-    description: 'Tahun ajaran & semester',
+    description: "Tahun ajaran & semester",
   },
   {
-    key: 'jadwal',
-    label: 'Jadwal Proses',
-    shortLabel: 'Jadwal',
+    key: "jadwal",
+    label: "Jadwal Proses",
+    shortLabel: "Jadwal",
     icon: IconCalendarClock,
-    description: 'Reguler & perpanjangan',
+    description: "Reguler & perpanjangan",
   },
   {
-    key: 'kurikulum',
-    label: 'Master Kurikulum',
-    shortLabel: 'Kurikulum',
+    key: "kurikulum",
+    label: "Master Kurikulum",
+    shortLabel: "Kurikulum",
     icon: IconAcademicCap,
-    description: 'Informasi kurikulum prodi',
+    description: "Informasi kurikulum prodi",
   },
   {
-    key: 'tahap',
-    label: 'Tahap Akademik',
-    shortLabel: 'Tahap',
+    key: "tahap",
+    label: "Tahap Akademik",
+    shortLabel: "Tahap",
     icon: IconDatabase,
-    description: 'Alur KP → ISCP → TA',
+    description: "Alur KP → ISCP → TA",
   },
   {
-    key: 'dokumen',
-    label: 'Jenis Dokumen',
-    shortLabel: 'Dokumen',
+    key: "dokumen",
+    label: "Jenis Dokumen",
+    shortLabel: "Dokumen",
     icon: IconDocumentText,
-    description: 'Master berkas pengajuan',
+    description: "Master berkas pengajuan",
   },
   {
-    key: 'persyaratan',
-    label: 'Persyaratan KP',
-    shortLabel: 'Syarat KP',
+    key: "persyaratan",
+    label: "Persyaratan KP",
+    shortLabel: "Syarat KP",
     icon: IconBriefcase,
-    description: 'Ketentuan berkas Kerja Praktik',
+    description: "Ketentuan berkas Kerja Praktik",
   },
   {
-    key: 'iscp',
-    label: 'Persyaratan ISCP',
-    shortLabel: 'Syarat ISCP',
+    key: "iscp",
+    label: "Persyaratan ISCP",
+    shortLabel: "Syarat ISCP",
     icon: IconCube,
-    description: 'Ketentuan berkas Capstone Project',
+    description: "Ketentuan berkas Capstone Project",
   },
   {
-    key: 'ta',
-    label: 'Pengaturan TA',
-    shortLabel: 'TA',
+    key: "ta",
+    label: "Persyaratan TA",
+    shortLabel: "TA",
     icon: IconAcademicCap,
-    description: 'Persyaratan dan penyelesaian Tugas Akhir',
+    description: "Persyaratan dan penyelesaian Tugas Akhir",
   },
 ];
 
 export default function AcademicSettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const selected = searchParams.get('tab');
-  const tab = Object.hasOwn(panels, selected) ? selected : 'periode';
+  const selected = searchParams.get("tab");
+  const tab = Object.hasOwn(panels, selected) ? selected : "periode";
   const Panel = panels[tab];
 
   // Ambil periode akademik yang berstatus AKTIF untuk ditampilkan di pojok kanan atas
-  const activePeriodsQuery = useAcademicSettingsList('periods', { status: 'AKTIF', limit: 1 });
+  const activePeriodsQuery = useAcademicSettingsList("periods", {
+    status: "AKTIF",
+    limit: 1,
+  });
   const activePeriod = activePeriodsQuery.data?.[0];
   const activePeriodLoading = activePeriodsQuery.loading;
 
@@ -115,10 +124,12 @@ export default function AcademicSettingsPage() {
             Portal Administrasi
           </span>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
-            Pengaturan Akademik
+            Persyaratan dan Fitur
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-secondary">
-            Kelola kalender periode akademik, jadwal proses pengajuan & perpanjangan, master kurikulum, serta konfigurasi dokumen persyaratan tahapan KP, ISCP, dan TA.
+            Kelola kalender periode akademik, jadwal proses pengajuan &
+            perpanjangan, master kurikulum, serta konfigurasi dokumen
+            persyaratan.
           </p>
         </div>
 
@@ -127,7 +138,9 @@ export default function AcademicSettingsPage() {
           {activePeriodLoading ? (
             <div className="flex items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-white px-3.5 py-2 text-xs text-muted shadow-2xs">
               <IconSpinner className="size-3.5 animate-spin text-brand" />
-              <span className="text-[11px] font-medium">Memeriksa periode aktif…</span>
+              <span className="text-[11px] font-medium">
+                Memeriksa periode aktif…
+              </span>
             </div>
           ) : activePeriod ? (
             <div className="flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-50/50 px-3.5 py-2 shadow-2xs">
@@ -145,7 +158,8 @@ export default function AcademicSettingsPage() {
                   Semester {activePeriod.semester} {activePeriod.tahun_ajaran}
                 </div>
                 <div className="text-[10px] text-secondary mt-0.5 font-medium">
-                  {formatDateIndo(activePeriod.tanggal_mulai)} – {formatDateIndo(activePeriod.tanggal_selesai)}
+                  {formatDateIndo(activePeriod.tanggal_mulai)} –{" "}
+                  {formatDateIndo(activePeriod.tanggal_selesai)}
                 </div>
               </div>
             </div>
@@ -178,17 +192,19 @@ export default function AcademicSettingsPage() {
                 key={key}
                 type="button"
                 onClick={() => setSearchParams({ tab: key }, { replace: true })}
-                aria-current={isActive ? 'page' : undefined}
+                aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer select-none ${
                   isActive
-                    ? 'bg-white text-brand shadow-xs border border-slate-900/[0.08]'
-                    : 'text-secondary hover:text-ink hover:bg-white/60 border border-transparent'
+                    ? "bg-white text-brand shadow-xs border border-slate-900/[0.08]"
+                    : "text-secondary hover:text-ink hover:bg-white/60 border border-transparent"
                 }`}
                 title={description}
               >
                 <Icon
                   className={`size-4 shrink-0 transition-colors ${
-                    isActive ? 'text-brand' : 'text-slate-400 group-hover:text-slate-600'
+                    isActive
+                      ? "text-brand"
+                      : "text-slate-400 group-hover:text-slate-600"
                   }`}
                 />
                 <span className="hidden md:inline">{label}</span>
@@ -201,7 +217,13 @@ export default function AcademicSettingsPage() {
 
       {/* ================= 3. ACTIVE PANEL CONTAINER ================= */}
       <div>
-        <Suspense fallback={<p role="status" className="p-4 text-sm text-secondary">Memuat pengaturan</p>}>
+        <Suspense
+          fallback={
+            <p role="status" className="p-4 text-sm text-secondary">
+              Memuat pengaturan
+            </p>
+          }
+        >
           <Panel onPeriodChange={activePeriodsQuery.refresh} />
         </Suspense>
       </div>

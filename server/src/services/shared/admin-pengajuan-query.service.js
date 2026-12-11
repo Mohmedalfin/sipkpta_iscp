@@ -1,4 +1,5 @@
 import { continuationScope } from '../continuation-policy.service.js';
+import { readAdminApplicationSummary } from './admin-application-summary.service.js';
 import { createHash } from 'node:crypto';
 import { resolveAdminApplicationProdi } from '../admin-pengajuan-kp.service.js';
 import { readPrivateDocument } from '../data-diri.service.js';
@@ -213,7 +214,8 @@ export async function listAdminRegular(db, query, stage = 'ISCP') {
       }]
     } : {})
   };
-  const [items, total, groups] = await Promise.all([db.pengajuan.findMany({
+  const summaryScope = query.ringkasan === 'periode' ? { ...scope, periode_akademik_id: query.periode } : scope;
+  const [items, total, summary] = await Promise.all([db.pengajuan.findMany({
     where,
     select: listSelect,
     orderBy: [{
@@ -225,28 +227,7 @@ export async function listAdminRegular(db, query, stage = 'ISCP') {
     take: query.limit
   }), db.pengajuan.count({
     where
-  }), db.pengajuan.groupBy({
-    by: ['status_pengajuan', 'status_pemeriksaan_berkas', 'status_pemeriksaan_akademik'],
-    where: scope,
-    _count: {
-      _all: true
-    }
-  })]);
-  const summary = {
-    perluDiperiksa: 0,
-    perluPerbaikan: 0,
-    siapPutusan: 0,
-    sudahAcc: 0
-  };
-  for (const group of groups) {
-    const count = group._count._all;
-    if (group.status_pengajuan === 'ACC') summary.sudahAcc += count;
-    if (group.status_pengajuan !== 'DIAJUKAN') continue;
-    const statuses = [group.status_pemeriksaan_berkas, group.status_pemeriksaan_akademik];
-    if (statuses.includes('BELUM_DIPERIKSA')) summary.perluDiperiksa += count;
-    if (statuses.includes('BELUM_OK')) summary.perluPerbaikan += count;
-    if (statuses.every(status => status === 'OK_LENGKAP')) summary.siapPutusan += count;
-  }
+  }), readAdminApplicationSummary(db, summaryScope)]);
   return {
     items,
     summary,

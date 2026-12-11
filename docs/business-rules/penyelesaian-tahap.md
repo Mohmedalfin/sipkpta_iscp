@@ -15,7 +15,7 @@ Dokumen ini mengatur **pemeriksaan syarat penyelesaian, ACC akhir Dosen Pembimbi
 | **BR-SEL-01** | ACC penyelesaian adalah keputusan **lulus/selesai satu tahap akademik**, bukan keputusan penerimaan proposal/pengajuan. | Disepakati |
 | **BR-SEL-02** | Hanya **Dosen Pembimbing aktif** pada pengajuan terkait yang dapat melakukan ACC penyelesaian. | Disepakati |
 | **BR-SEL-03** | Hanya kegiatan `Bimbingan` yang **TERVALIDASI** dihitung; satu kegiatan dihitung **sekali**, meski mempunyai banyak riwayat revisi/lampiran. | Disepakati |
-| **BR-SEL-04** | Minimal bimbingan ditentukan **per tahap dan periode** melalui `AturanPenyelesaianTahap.minimal_bimbingan`, bukan angka `10` tetap. | Disepakati |
+| **BR-SEL-04** | KP dan ISCP mengikuti `AturanPenyelesaianTahap.minimal_bimbingan` per tahap dan periode. TA memakai minimum **10 sesi tervalidasi** di semua periode. | Disepakati |
 | **BR-SEL-05** | Mencapai minimal bimbingan **belum berarti lulus otomatis**. Pembimbing memeriksa persyaratan lain dan memberi keputusan ACC secara eksplisit. | Disepakati |
 | **BR-SEL-06** | Jika ACC diberikan, sistem menyimpan `PenyelesaianTahap` dan menandai pengerjaan tahap selesai sesuai status yang disahkan. | Disepakati |
 | **BR-SEL-07** | Setelah KP selesai, mahasiswa layak **mengajukan ISCP**; setelah ISCP selesai, layak **mengajukan TA**. Kelayakan bukan pembuatan/ACC pengajuan otomatis. | Disepakati |
@@ -61,7 +61,7 @@ Satu akun dosen dapat mempunyai beberapa role. **Role saja tidak cukup**: dosen 
 | `Dosen` + `UserRole` | Menghubungkan pengguna login, profil dosen, dan role Pembimbing. | `Dosen.user_id`, `UserRole.user_id`, `Role.kode_peran` |
 | `Bimbingan` | Sumber hitungan **kegiatan tervalidasi** untuk satu pengajuan. | `id`, `pengajuan_id`, `status_bimbingan` |
 | `RiwayatBimbingan` | Audit pengiriman, revisi, dan keputusan dosen; **bukan** unit hitungan minimal. | `bimbingan_id`, `versi_pengiriman`, `status_sesudah`, `created_at` |
-| `AturanPenyelesaianTahap` | Master minimal bimbingan dan deskripsi syarat penyelesaian untuk kombinasi tahap/periode. | `id`, `tahap_akademik_id`, `periode_akademik_id`, `minimal_bimbingan`, `keterangan_syarat_lain`, `is_aktif`, `ditetapkan_oleh_user_id` |
+| `AturanPenyelesaianTahap` | Master minimum dan syarat penyelesaian KP/ISCP. Pada TA, baris per periode menjadi referensi bukti dan dibuat saat ACC jika belum ada. | `id`, `tahap_akademik_id`, `periode_akademik_id`, `minimal_bimbingan`, `keterangan_syarat_lain`, `is_aktif`, `ditetapkan_oleh_user_id` |
 | `PenyelesaianTahap` | Bukti keputusan **ACC selesai** untuk satu pengajuan beserta snapshot hitungan saat ACC. | `pengajuan_id @unique`, `aturan_penyelesaian_tahap_id`, `jumlah_bimbingan_saat_acc`, `minimal_bimbingan_saat_acc`, `catatan_penyelesaian`, `disetujui_oleh_user_id`, `disetujui_at` |
 | `RiwayatStatusPengajuan` | Jejak perubahan status pengerjaan/pengajuan sesuai state machine resmi. | `pengajuan_id`, `jenis_status`, `status_sebelum`, `status_sesudah`, `diubah_oleh_user_id` |
 
@@ -96,7 +96,7 @@ flowchart TD
 | Langkah | Pembacaan (SELECT) | Penulisan (INSERT/UPDATE) | Business logic |
 | --- | --- | --- | --- |
 | 1. Buka menu penyelesaian | `User`, `UserRole`, `Dosen`, `PenugasanDosen`, `Pengajuan` | Tidak ada | Role Pembimbing + penugasan aktif + status pelaksanaan yang sah. |
-| 2. Muat aturan | `AturanPenyelesaianTahap` untuk tahap/periode `Pengajuan` | Tidak ada | Aturan aktif harus ada; jangan fallback ke angka contoh jika konfigurasi hilang. |
+| 2. Muat aturan | Aturan aktif KP/ISCP per tahap dan periode, atau minimum tetap TA | Tidak ada | TA siap dievaluasi tanpa konfigurasi per periode. |
 | 3. Hitung bimbingan sah | `Bimbingan` terikat **pengajuan yang sama** dengan status TERVALIDASI | Tidak ada | Hitung satu kali per `Bimbingan.id`; jangan hitung revisi/riwayat/lampiran. |
 | 4. Periksa syarat lain | Konfigurasi syarat penyelesaian dan bukti yang **memang didukung** sistem | Tidak ada | Jika bukti wajib belum mempunyai mekanisme verifikasi, jangan klaim telah lulus otomatis. |
 | 5. Periksa keputusan terdahulu | `PenyelesaianTahap` pada `pengajuan_id` yang sama | Tidak ada | Cegah ACC ganda/idempotensi. |
@@ -110,7 +110,7 @@ Saat layanan lain membutuhkan status selesai, gunakan sumber data yang konsisten
 ### Aturan hitung
 
 1. Tentukan **`pengajuan_id`** yang sedang diperiksa, bukan sekadar `mahasiswa_id`.
-2. Ambil `AturanPenyelesaianTahap` yang sesuai **`tahap_akademik_id` + `periode_akademik_id`** dan aktif.
+2. Untuk KP/ISCP, ambil `AturanPenyelesaianTahap` yang sesuai **`tahap_akademik_id` + `periode_akademik_id`** dan aktif. Untuk TA, gunakan minimum 10 sesi tervalidasi.
 3. Hitung **baris `Bimbingan` yang kondisi terkininya TERVALIDASI** pada `pengajuan_id` tersebut.
 4. **Jangan** menghitung `RiwayatBimbingan`: tiga putaran revisi dalam satu bimbingan bukan tiga pertemuan.
 5. Bandingkan jumlah sah dengan `minimal_bimbingan`. Lulus pemeriksaan jumlah bila **jumlah sah ≥ minimal**, bukan harus tepat sama.
@@ -213,7 +213,7 @@ Keberadaan `PenyelesaianTahap` pada KP **tidak** otomatis membuat record **205**
 1. Validasi user terautentikasi dan role Pembimbing.
 2. Pastikan `Dosen.user_id` mengarah ke user tersebut serta `PenugasanDosen` berjenis `PEMBIMBING`, berstatus `AKTIF`, dan menunjuk **`pengajuan_id` yang sama**.
 3. Validasi pengajuan memang sudah diterima untuk pelaksanaan, belum selesai, dan tahap/periode sesuai.
-4. Ambil `AturanPenyelesaianTahap` aktif yang tepat; jangan menggunakan aturan tahap lain atau periode baru untuk pengajuan lama.
+4. Gunakan aturan aktif yang tepat untuk KP/ISCP. Untuk TA, gunakan 10 sesi dan pastikan referensi aturan untuk bukti berasal dari periode pengajuan.
 5. Hitung bimbingan tervalidasi **pada pengajuan itu saja** dan verifikasi seluruh syarat lain yang diwajibkan.
 6. Pastikan belum ada `PenyelesaianTahap` pada pengajuan yang sama.
 

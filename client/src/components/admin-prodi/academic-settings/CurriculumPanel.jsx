@@ -13,6 +13,7 @@ import {
   Pager,
   secondaryButton,
   SectionHeader,
+  SettingsTable,
 } from './SettingsUi.jsx';
 import {
   IconAcademicCap,
@@ -213,80 +214,78 @@ export default function CurriculumPanel() {
       {/* ================= 5. TABEL DAFTAR KURIKULUM ================= */}
       {!list.loading && !list.error && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="py-3.5 pl-6 pr-3">Kurikulum & Kode</th>
-                  <th className="py-3.5 px-3">Tahun Berlaku</th>
-                  <th className="py-3.5 px-3">Status</th>
-                  <th className="py-3.5 px-3">Keterangan</th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">Aksi</th>
+          <SettingsTable>
+            <thead>
+              <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th scope="col">Kurikulum & Kode</th>
+                <th scope="col">Tahun Berlaku</th>
+                <th scope="col">Status</th>
+                <th scope="col">Keterangan</th>
+                <th scope="col" className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900/[0.06] text-xs">
+              {list.data.map((row) => (
+                <tr
+                  key={row.id}
+                  className="hover:bg-slate-50/70 transition-colors duration-150"
+                >
+                  {/* 1. Kurikulum & Kode */}
+                  <td className="align-middle">
+                    <div className="text-xs font-semibold text-ink">
+                      {row.nama_kurikulum}
+                    </div>
+                    <div className="text-[11px] font-mono text-muted mt-0.5">
+                      Kode: {row.kode_kurikulum}
+                    </div>
+                  </td>
+
+                  {/* 2. Tahun Berlaku */}
+                  <td className="align-middle text-secondary whitespace-nowrap">
+                    <span className="text-xs text-slate-800">Mulai Tahun {row.tahun_mulai_berlaku}</span>
+                  </td>
+
+                  {/* 3. Status */}
+                  <td className="align-middle whitespace-nowrap">
+                    <AcademicStatusBadge regular status={row.is_aktif} />
+                  </td>
+
+                  {/* 4. Keterangan */}
+                  <td className="align-middle text-secondary max-w-[240px]">
+                    {row.keterangan ? (
+                      <span className="text-[11px] text-muted truncate block" title={row.keterangan}>
+                        {row.keterangan}
+                      </span>
+                    ) : (
+                      <span className="text-slate-300 text-xs">—</span>
+                    )}
+                  </td>
+
+                  {/* 5. Aksi */}
+                  <td className="align-middle text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => edit(row)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
+                        title="Ubah kurikulum"
+                      >
+                        <IconEdit className="size-3.5 text-slate-500" />
+                        <span>Ubah</span>
+                      </button>
+                      <StatusAction
+                        resource="curriculum"
+                        row={row}
+                        refresh={list.refresh}
+                        toast={toast}
+                        label="Kurikulum"
+                      />
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {list.data.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="hover:bg-slate-50/70 transition-colors duration-150"
-                  >
-                    {/* 1. Kurikulum & Kode */}
-                    <td className="py-3.5 pl-6 pr-3 align-middle">
-                      <div className="font-semibold text-xs sm:text-sm text-ink">
-                        {row.nama_kurikulum}
-                      </div>
-                      <div className="text-[11px] font-mono text-muted mt-0.5">
-                        Kode: {row.kode_kurikulum}
-                      </div>
-                    </td>
-
-                    {/* 2. Tahun Berlaku */}
-                    <td className="py-3.5 px-3 align-middle text-secondary whitespace-nowrap">
-                      <span className="text-xs font-medium text-slate-800">Mulai Tahun {row.tahun_mulai_berlaku}</span>
-                    </td>
-
-                    {/* 3. Status */}
-                    <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                      <AcademicStatusBadge status={row.is_aktif} />
-                    </td>
-
-                    {/* 4. Keterangan */}
-                    <td className="py-3.5 px-3 align-middle text-secondary max-w-[240px]">
-                      {row.keterangan ? (
-                        <span className="text-[11px] text-muted truncate block" title={row.keterangan}>
-                          {row.keterangan}
-                        </span>
-                      ) : (
-                        <span className="text-slate-300 text-xs">—</span>
-                      )}
-                    </td>
-
-                    {/* 5. Aksi */}
-                    <td className="py-3.5 pl-3 pr-6 align-middle text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => edit(row)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
-                          title="Ubah kurikulum"
-                        >
-                          <IconEdit className="size-3.5 text-slate-500" />
-                          <span>Ubah</span>
-                        </button>
-                        <StatusAction
-                          resource="curriculum"
-                          row={row}
-                          refresh={list.refresh}
-                          toast={toast}
-                          label="Kurikulum"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </SettingsTable>
           <div className="border-t border-line px-6">
             <Pager pagination={list.pagination}
               onPage={(page) => setFilters((current) => ({ ...current, page }))}

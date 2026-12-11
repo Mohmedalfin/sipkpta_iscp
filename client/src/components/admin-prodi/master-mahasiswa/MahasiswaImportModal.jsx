@@ -401,10 +401,7 @@ export default function MahasiswaImportModal({
                 </div>
 
                 <p className="text-xs text-secondary leading-relaxed">
-                  Kolom pada baris pertama CSV harus mengikuti nama header di bawah. Kolom dengan tanda bintang (<span className="text-rose-500 font-bold">*</span>) wajib diisi:
-                </p>
-                <p className="text-xs text-secondary leading-relaxed">
-                  Di Excel, simpan sebagai CSV UTF-8 (.csv), bukan buku kerja .xlsx. Pastikan tanggal memakai format YYYY-MM-DD dan NIM tetap berupa teks agar angka nol di depan tidak hilang.
+                    Kolom dengan tanda bintang (<span className="text-rose-500 font-bold">*</span>) wajib diisi:
                 </p>
 
                 {/* Daftar Kolom Wajib */}

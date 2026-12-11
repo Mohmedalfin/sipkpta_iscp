@@ -56,13 +56,16 @@ function handler(parse, operation, status = 200) {
 function completionQuery({
   query
 }, stage) {
-  const pagination = paging(query, ['search', 'status']);
+  const pagination = paging(query, ['search', 'status', 'periode_id']);
   const search = query.search ?? '';
+  const periodId = query.periode_id === undefined ? undefined : queryId(query.periode_id);
+  if (query.periode_id !== undefined && !periodId) return null;
   if (!pagination || typeof search !== 'string' || search.length > 100 || query.status !== undefined && !(stage !== 'KP' ? ['BELUM_MEMENUHI', 'SIAP_ACC', 'SUDAH_ACC', 'KONFIGURASI_BELUM_SIAP'] : COMPLETION_STATUSES).includes(query.status)) return null;
   return {
     ...pagination,
     search: search.trim(),
-    status: query.status
+    status: query.status,
+    periodeId: periodId
   };
 }
 function approvalInput(request, bulk) {

@@ -226,6 +226,14 @@ export function IconSignOut({ className = 'size-4' }) {
   );
 }
 
+export function IconCheck({ className = 'size-4' }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="m5 12 4 4L19 6" />
+    </svg>
+  );
+}
+
 export function IconCheckCircle({ className = 'size-5' }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">

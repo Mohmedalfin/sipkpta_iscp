@@ -2,25 +2,9 @@ import api from './api.js';
 import { supervisorGuidanceBase } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
 
-export const BIMBINGAN_STATUS = Object.freeze({
-  ALL: '',
-  MENUNGGU: 'MENUNGGU_VALIDASI',
-  VALID: 'TERVALIDASI',
-  REVISI: 'PERLU_PERBAIKAN',
-  DITOLAK: 'DITOLAK',
-});
+import { BIMBINGAN_JENIS, SUBMITTED_BIMBINGAN_STATUS as BIMBINGAN_STATUS } from '../utils/bimbinganStatus.js';
 
-export const BIMBINGAN_JENIS = Object.freeze({
-  ALL: '',
-  OFFLINE: 'OFFLINE',
-  ONLINE: 'ONLINE',
-});
-
-export const DECISION_STATUS = Object.freeze({
-  VALID: 'TERVALIDASI',
-  REVISI: 'PERLU_PERBAIKAN',
-  DITOLAK: 'DITOLAK',
-});
+export { BIMBINGAN_JENIS, DECISION_STATUS, SUBMITTED_BIMBINGAN_STATUS as BIMBINGAN_STATUS } from '../utils/bimbinganStatus.js';
 
 /**
  * Mapping pesan error ramah pengguna untuk ruang kerja Dosen Pembimbing
@@ -86,7 +70,7 @@ export function bimbinganSupervisorErrorMessage(
 }
 
 /**
- * Mengambil daftar sesi bimbingan seluruh mahasiswa bimbingan KP aktif dosen
+ * Mengambil daftar sesi bimbingan mahasiswa yang dibimbing dosen pada tahap aktif
  * @param {object} params - { page, limit, q, status_bimbingan, jenis_bimbingan, pengajuan_id, mahasiswa_id }
  * @param {object} [options] - { signal }
  * @returns {Promise<{ items: Array, pagination: object }>}
@@ -131,6 +115,16 @@ export async function fetchSupervisorBimbinganList(params = {}, { signal, stage 
       total_pages: 1,
     },
   };
+}
+
+export async function fetchSupervisorStudents(stage, params, signal) {
+  const response = await api.get(supervisorGuidanceBase(stage) + '/mahasiswa', { params, signal });
+  return response.data.data;
+}
+
+export async function fetchSupervisorStudent(stage, studentId, signal) {
+  const response = await api.get(supervisorGuidanceBase(stage) + '/mahasiswa/' + studentId, { signal });
+  return response.data.data;
 }
 
 export async function fetchSupervisorBimbinganSummary({ signal, stage } = {}) {

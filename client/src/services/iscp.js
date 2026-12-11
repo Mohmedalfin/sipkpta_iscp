@@ -15,14 +15,6 @@ export async function iscpRead(path, params, signal) {
   return (await api.get(path, { params, signal })).data.data;
 }
 
-export async function iscpWrite(path, data, { method = 'POST', params } = {}) {
-  return (await api.request({ method, url: path, data, params })).data.data;
-}
-
-export async function iscpPdf(path, signal, params) {
-  return (await api.get(path, { responseType: 'blob', signal, params })).data;
-}
-
 export async function fetchIscpFinalization(id, signal) {
   const { item } = await iscpRead(ISCP.supervisor + '/' + id, { tahap: 'ISCP' }, signal);
   if (!item) return null;
@@ -33,13 +25,4 @@ export async function fetchIscpFinalization(id, signal) {
     } },
     versi_topik: item.versi_topik_id ? { id: item.versi_topik_id, judul_penelitian: item.judul_terkini } : null,
   };
-}
-
-export function iscpPdfPayload(file, fields) {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    if (value !== undefined && value !== null) form.append(key, String(value));
-  }
-  form.append('file', file);
-  return form;
 }

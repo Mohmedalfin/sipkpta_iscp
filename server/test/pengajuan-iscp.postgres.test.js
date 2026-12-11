@@ -1203,6 +1203,19 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       expect(await target.approve(), 200);
       const otherId = target.id;
       const activeGuidance = '/api/pembimbing/bimbingan-iscp';
+      const iscpRoster = expect(await req(activeGuidance + '/mahasiswa', completionMentor), 200);
+      const rosterOwner = iscpRoster.items.find((item) => item.id === owner.profileId);
+      assert.deepEqual(rosterOwner?.pengajuan.find((item) => item.id === otherId), {
+        id: otherId, periode_akademik_id: target.period, judul_penelitian: 'Judul KP',
+      });
+      const previousMentorRoster = expect(await req(activeGuidance + '/mahasiswa', previousMentor), 200);
+      assert.ok(!previousMentorRoster.items.some((student) => student.pengajuan.some((item) => item.id === otherId)));
+      const iscpStudent = expect(await req(activeGuidance + '/mahasiswa/' + owner.profileId, completionMentor), 200);
+      assert.ok(iscpStudent.pengajuan.some((item) => item.id === otherId && item.boleh_validasi));
+      const previousMentorStudent = expect(await req(activeGuidance + '/mahasiswa/' + owner.profileId, previousMentor), 200);
+      assert.ok(!previousMentorStudent.pengajuan.some((item) => [id, otherId].includes(item.id)));
+      expect(await req(activeGuidance + '/mahasiswa/' + owner.profileId, outsider), 403);
+      expect(await req(activeGuidance + '/mahasiswa/' + outsider.profileId, completionMentor), 404);
       const completionPath = '/api/pembimbing/penyelesaian-iscp';
       const guidancePath = path + '/bimbingan';
       const guidanceContext = ROOT + '/bimbingan/konteks?pengajuan_id=' + id;
@@ -1218,6 +1231,14 @@ test('ISCP T1-T7 melalui HTTP dan PostgreSQL TEST', { skip: process.env.SIPKITA_
       assert.equal(initial.status, 'BELUM_MEMENUHI');
       const noRule = expect(await req(completionPath + '/' + otherId, completionMentor), 200);
       assert.equal(noRule.status, 'KONFIGURASI_BELUM_SIAP');
+      const notConfigured = expect(await req(completionPath + '?periode_id=' + target.period + '&status=KONFIGURASI_BELUM_SIAP', completionMentor), 200);
+      assert.deepEqual(notConfigured.items.map((row) => row.pengajuan_id), [otherId]);
+      assert.equal(notConfigured.summary.KONFIGURASI_BELUM_SIAP, 1);
+      assert.ok(notConfigured.periods.some((period) => period.id === target.period));
+      const statusFiltered = expect(await req(completionPath + '?periode_id=' + target.period + '&status=SUDAH_ACC', completionMentor), 200);
+      assert.equal(statusFiltered.pagination.total, 0);
+      assert.equal(statusFiltered.summary.KONFIGURASI_BELUM_SIAP, 1);
+      expect(await req(completionPath + '?periode_id=invalid', completionMentor), 400);
       expect(await complete(otherId), 422, 'ATURAN_TIDAK_TERSEDIA');
       expect(await complete(id, previousMentor), 404);
       expect(await complete(id, owner), 403);

@@ -66,6 +66,8 @@ export function adminPengajuanKpErrorMessage(error, defaultMessage = 'Terjadi ke
 export async function fetchAdminKpApplications({
   page = 1,
   limit = 20,
+  periode,
+  ringkasan,
   search = '',
   status_pengajuan = '',
   status_berkas = '',
@@ -74,6 +76,8 @@ export async function fetchAdminKpApplications({
   const params = {};
   if (page) params.page = page;
   if (limit) params.limit = limit;
+  if (periode) params.periode = Number(periode);
+  if (ringkasan) params.ringkasan = ringkasan;
   if (search && search.trim()) params.search = search.trim();
   if (status_pengajuan && status_pengajuan.trim()) params.status_pengajuan = status_pengajuan.trim();
   if (status_berkas && status_berkas.trim()) params.status_berkas = status_berkas.trim();

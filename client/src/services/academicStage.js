@@ -1,6 +1,8 @@
 export const studentGuidanceBase = (stage) => stage === 'ISCP' ? '/api/mahasiswa/pengajuan-iscp' : '/api/pengajuan';
-export const supervisorGuidanceBase = (stage) => stage === 'ISCP' ? '/api/pembimbing/bimbingan-iscp' : '/api/pembimbing/bimbingan';
-export const stageParams = (stage) => stage === 'ISCP' ? { tahap: stage } : undefined;
+export const supervisorGuidanceBase = (stage) =>
+  isContinuationStage(stage) ? '/api/pembimbing/bimbingan-' + stage.toLowerCase() : '/api/pembimbing/bimbingan';
+export const supervisorGuidancePath = (stage) => '/pembimbing/bimbingan-' + stage.toLowerCase();
+export const stageParams = (stage) => isContinuationStage(stage) ? { tahap: stage } : undefined;
 
 export const KAPRODI_WORKSPACE_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 export const KAPRODI_QUOTA_SCOPES = Object.freeze([...KAPRODI_WORKSPACE_STAGES, 'GABUNGAN']);

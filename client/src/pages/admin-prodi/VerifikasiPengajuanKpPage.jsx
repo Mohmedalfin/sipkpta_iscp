@@ -14,9 +14,13 @@ import {
   approveSelectedAdminKp,
 } from '../../services/adminPengajuanKp.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useSearchParams } from 'react-router-dom';
+import { readAdminQueuePeriod } from '../../utils/adminDashboard.js';
 
 export default function VerifikasiPengajuanKpPage() {
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const periode = readAdminQueuePeriod(params);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -64,10 +68,10 @@ export default function VerifikasiPengajuanKpPage() {
   /**
    * Mengambil data antrean pengajuan KP dari backend
    */
-  const queue = useKpQueue('admin', { page: pagination.page, limit: pagination.limit, search: activeSearch, status_pengajuan: statusPengajuan, status_berkas: statusBerkas, status_nilai: statusNilai });
+  const queue = useKpQueue('admin', { page: pagination.page, limit: pagination.limit, periode, search: activeSearch, status_pengajuan: statusPengajuan, status_berkas: statusBerkas, status_nilai: statusNilai });
   const loadData = queue.reload;
   const approval = useAdminBulkApproval({ stage: 'KP', items,
-    scopeKey: JSON.stringify([pagination.page, activeSearch, statusPengajuan, statusBerkas, statusNilai]),
+    scopeKey: JSON.stringify([periode, pagination.page, activeSearch, statusPengajuan, statusBerkas, statusNilai]),
     reload: loadData, approveSelected: approveSelectedAdminKp, errorMessage: adminPengajuanKpErrorMessage });
   useEffect(() => {
     if (queue.error) toast.error(adminPengajuanKpErrorMessage(queue.error));
@@ -83,6 +87,10 @@ export default function VerifikasiPengajuanKpPage() {
   }, [queue.data, queue.error, queue.isPending, queue.isPlaceholderData]);
   useEffect(() => {
     if (!queue.summary) return;
+    if (queue.summary.summary) {
+      setCounts(queue.summary.summary);
+      return;
+    }
     const rows = queue.summary.items || [];
     setCounts({
         perluDiperiksa: rows.filter((i) => i.status_pengajuan === 'DIAJUKAN' && (i.status_pemeriksaan_berkas === 'BELUM_DIPERIKSA' || i.status_pemeriksaan_akademik === 'BELUM_DIPERIKSA')).length,
@@ -183,6 +191,17 @@ export default function VerifikasiPengajuanKpPage() {
           Pemeriksaan berkas persyaratan, validasi kelayakan data akademik, dan persetujuan (ACC Administratif) pengajuan Kerja Praktik mahasiswa.
         </p>
       </div>
+      {periode && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-brand-soft px-4 py-3 text-sm text-secondary">
+        <p>Menampilkan pengajuan pada periode yang dipilih di dashboard.</p>
+        <button type="button" className="font-semibold text-brand-pressed hover:underline" onClick={() => {
+          setPagination((previous) => ({ ...previous, page: 1 }));
+          setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.delete('periode');
+            return next;
+          });
+        }}>Tampilkan semua periode</button>
+      </div>}
 
       {/* ============================================================ */}
       {/* 1. Kartu Ringkasan Metrik Antrean                            */}

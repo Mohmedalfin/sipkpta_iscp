@@ -19,6 +19,7 @@ import {
   Pager,
   secondaryButton,
   SectionHeader,
+  SettingsTable,
 } from './SettingsUi.jsx';
 import {
   IconAcademicCap,
@@ -318,104 +319,102 @@ export default function SchedulePanel() {
       {/* ================= 5. TABEL DAFTAR JADWAL PROSES ================= */}
       {!list.loading && !list.error && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="py-3.5 pl-6 pr-3">Tahap & Jenis Proses</th>
-                  <th className="py-3.5 px-3">Periode</th>
-                  <th className="py-3.5 px-3">Jendela Waktu (WIB)</th>
-                  <th className="py-3.5 px-3">Status Jadwal</th>
-                  <th className="py-3.5 px-3">Keterangan</th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/[0.06] text-xs">
-                {list.data.map((row) => {
-                  const processLabel =
-                    processes.find(([code]) => code === row.jenis_proses)?.[1] ||
-                    row.jenis_proses;
+          <SettingsTable wide>
+            <thead>
+              <tr className="border-b border-slate-900/[0.06] bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-muted">
+                <th scope="col">Tahap & Jenis Proses</th>
+                <th scope="col">Periode</th>
+                <th scope="col">Jendela Waktu (WIB)</th>
+                <th scope="col">Status Jadwal</th>
+                <th scope="col">Keterangan</th>
+                <th scope="col" className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900/[0.06] text-xs">
+              {list.data.map((row) => {
+                const processLabel =
+                  processes.find(([code]) => code === row.jenis_proses)?.[1] ||
+                  row.jenis_proses;
 
-                  return (
-                    <tr
-                      key={row.id}
-                      className={`hover:bg-slate-50/70 transition-colors duration-150 ${
-                        row.is_open ? 'bg-emerald-50/20' : ''
-                      }`}
-                    >
-                      {/* 1. Tahap & Jenis Proses */}
-                      <td className="py-3.5 pl-6 pr-3 align-middle">
-                        <div className="font-semibold text-xs sm:text-sm text-ink">
-                          {row.tahap_akademik?.nama_tahap || `Tahap #${row.tahap_akademik_id}`}
-                        </div>
-                        <div className="text-[11px] text-muted font-medium mt-0.5">
-                          {processLabel}
-                        </div>
-                      </td>
+                return (
+                  <tr
+                    key={row.id}
+                    className={`hover:bg-slate-50/70 transition-colors duration-150 ${
+                      row.is_open ? 'bg-emerald-50/20' : ''
+                    }`}
+                  >
+                    {/* 1. Tahap & Jenis Proses */}
+                    <td className="align-middle">
+                      <div className="text-xs font-semibold text-ink">
+                        {row.tahap_akademik?.nama_tahap || `Tahap #${row.tahap_akademik_id}`}
+                      </div>
+                      <div className="text-[11px] text-muted mt-0.5">
+                        {processLabel}
+                      </div>
+                    </td>
 
-                      {/* 2. Periode Akademik */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <div className="text-xs font-medium text-ink">
-                          Semester {row.periode_akademik?.semester}
-                        </div>
-                        <div className="text-[11px] text-muted mt-0.5">
-                          T.A. {row.periode_akademik?.tahun_ajaran}
-                        </div>
-                      </td>
+                    {/* 2. Periode Akademik */}
+                    <td className="align-middle whitespace-nowrap">
+                      <div className="text-xs text-ink">
+                        Semester {row.periode_akademik?.semester}
+                      </div>
+                      <div className="text-[11px] text-muted mt-0.5">
+                        T.A. {row.periode_akademik?.tahun_ajaran}
+                      </div>
+                    </td>
 
-                      {/* 3. Jendela Waktu */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <div className="text-xs text-ink font-medium">
-                          {formatDateTimeWib(row.tanggal_buka)}
-                        </div>
-                        <div className="text-[11px] text-muted mt-0.5">
-                          s.d. {formatDateTimeWib(row.tanggal_tutup)}
-                        </div>
-                      </td>
+                    {/* 3. Jendela Waktu */}
+                    <td className="align-middle whitespace-nowrap">
+                      <div className="text-xs text-ink">
+                        {formatDateTimeWib(row.tanggal_buka)}
+                      </div>
+                      <div className="text-[11px] text-muted mt-0.5">
+                        s.d. {formatDateTimeWib(row.tanggal_tutup)}
+                      </div>
+                    </td>
 
-                      {/* 4. Status Jadwal */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <AcademicStatusBadge status={row.status_jadwal} />
-                      </td>
+                    {/* 4. Status Jadwal */}
+                    <td className="align-middle whitespace-nowrap">
+                      <AcademicStatusBadge regular status={row.status_jadwal} />
+                    </td>
 
-                      {/* 5. Keterangan */}
-                      <td className="py-3.5 px-3 align-middle text-secondary max-w-[180px]">
-                        {row.keterangan ? (
-                          <span className="text-[11px] text-muted truncate block" title={row.keterangan}>
-                            {row.keterangan}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300 text-xs">—</span>
-                        )}
-                      </td>
+                    {/* 5. Keterangan */}
+                    <td className="align-middle text-secondary max-w-[180px]">
+                      {row.keterangan ? (
+                        <span className="text-[11px] text-muted truncate block" title={row.keterangan}>
+                          {row.keterangan}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300 text-xs">—</span>
+                      )}
+                    </td>
 
-                      {/* 6. Aksi */}
-                      <td className="py-3.5 pl-3 pr-6 align-middle text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => edit(row)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Ubah jadwal"
-                          >
-                            <IconEdit className="size-3.5 text-slate-500" />
-                            <span>Ubah</span>
-                          </button>
-                          <StatusAction
-                            resource="schedules"
-                            row={row}
-                            refresh={list.refresh}
-                            toast={toast}
-                            label="Jadwal"
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    {/* 6. Aksi */}
+                    <td className="align-middle text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => edit(row)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 hover:text-brand hover:bg-slate-100 transition-colors cursor-pointer"
+                          title="Ubah jadwal"
+                        >
+                          <IconEdit className="size-3.5 text-slate-500" />
+                          <span>Ubah</span>
+                        </button>
+                        <StatusAction
+                          resource="schedules"
+                          row={row}
+                          refresh={list.refresh}
+                          toast={toast}
+                          label="Jadwal"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </SettingsTable>
           <div className="border-t border-line px-6">
             <Pager pagination={list.pagination}
               onPage={(page) => setFilters((current) => ({ ...current, page }))}

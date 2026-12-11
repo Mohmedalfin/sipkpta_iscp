@@ -30,11 +30,9 @@ export function validateKpDraftNumbers(formData) {
   return errors;
 }
 
-export function selectKpApplication(applications, periodId, historyId = null) {
-  const current = applications.find((item) => item.periode_akademik?.id === periodId) || null;
-  const selected = applications.find((item) => item.id === historyId) || current ||
-    (periodId === null ? applications[0] || null : null);
-  return { current, selected, history: applications.filter((item) => item.id !== current?.id) };
+export function selectKpApplication(applications, periodId) {
+  if (periodId === null) return applications[0] ?? null;
+  return applications.find((item) => item.periode_akademik?.id === periodId) ?? null;
 }
 
 /** Manual refresh must never replace an editable draft or administrative revision. */

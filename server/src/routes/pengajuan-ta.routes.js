@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { studentContextController } from '../controllers/bimbingan-ta.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
@@ -24,6 +25,10 @@ export function createPengajuanTaRoutes({
   router.use(authenticate(prisma), authorizeRoles('MAHASISWA'));
   router.get('/', listOwnTaApplicationsController);
   router.post('/', createTaDraftController);
+  router.get('/bimbingan/konteks', (request, response, next) => {
+    response.locals.bimbinganStage = 'TA';
+    next();
+  }, studentContextController);
   router.get('/:id', getOwnTaApplicationController);
   router.patch('/:id', updateTaDraftController);
   router.post('/:id/dokumen', taUploadLimit, writeTaDocumentController);

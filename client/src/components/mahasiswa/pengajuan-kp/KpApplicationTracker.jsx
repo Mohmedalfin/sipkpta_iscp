@@ -14,6 +14,7 @@ import {
   IconExclamationTriangle,
   IconEye,
   IconInformationCircle,
+  IconMapPin,
   IconUser,
 } from "../../common/Icons.jsx";
 import { KP_STATUS_PENGAJUAN } from "../../../services/pengajuanKp.js";
@@ -94,6 +95,22 @@ const STATUS_CONFIG = {
  * @param {Array} props.reviews - Daftar review proposal dari server
  * @param {Function} props.onRefresh - Handler reload detail pengajuan
  */
+function ProposalDetailItem({ icon: Icon, label, children, highlighted = false }) {
+  const surfaceClass = highlighted ? "border-brand/25 bg-brand-soft/60" : "border-line bg-white";
+
+  return (
+    <div className={"min-w-0 rounded-lg border p-3.5 " + surfaceClass}>
+      <dt className="flex items-start gap-2 text-xs leading-5 font-medium text-secondary">
+        <Icon className="mt-0.5 size-4 shrink-0 text-brand-pressed" />
+        <span>{label}</span>
+      </dt>
+      <dd className="mt-1.5 wrap-anywhere text-sm leading-snug font-medium text-ink">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
 export default function KpApplicationTracker({
   pengajuan,
   reviews = null,
@@ -241,7 +258,7 @@ export default function KpApplicationTracker({
 
   const renderTickerTrack = (ariaHidden = false) => (
     <div
-      className="inline-flex items-center gap-2.5 pr-6 text-xs text-secondary"
+      className="inline-flex items-center gap-1.5 pr-1.5 text-xs text-secondary"
       aria-hidden={ariaHidden}
     >
       {effectiveJadwal && (
@@ -252,15 +269,9 @@ export default function KpApplicationTracker({
         </span>
       )}
 
-      <span className="text-slate-300 select-none">•</span>
-
-      <span className="text-muted">
-        Kerja Praktik
-      </span>
-
       {batasFormatted && batasFormatted !== "-" && (
         <>
-          <span className="text-slate-300 select-none">•</span>
+          <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-slate-300" />
           <span>
             Batas: <span className="font-medium text-ink">{batasFormatted}</span>
             {remainingDays !== null && (
@@ -270,8 +281,9 @@ export default function KpApplicationTracker({
         </>
       )}
 
-      <span className="text-slate-300 select-none">•</span>
-
+      {(effectiveJadwal || (batasFormatted && batasFormatted !== "-")) && (
+        <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-slate-300" />
+      )}
       <span
         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
           effectiveJadwal?.is_open ? "text-emerald-700" : "text-muted"
@@ -287,7 +299,7 @@ export default function KpApplicationTracker({
 
       {dataDiri && (
         <>
-          <span className="text-slate-300 select-none">•</span>
+          <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-slate-300" />
           <span
             className={`inline-flex items-center gap-1 text-[11px] font-medium ${
               dataDiri.lengkap ? "text-emerald-700" : "text-amber-800"
@@ -308,7 +320,8 @@ export default function KpApplicationTracker({
         </>
       )}
 
-      <span className="text-slate-300 select-none">•</span>
+      <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-slate-300" />
+      <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-slate-300" />
     </div>
   );
 
@@ -333,11 +346,11 @@ export default function KpApplicationTracker({
                       ? "Usulan Pembimbing"
                       : "Status Pengajuan"}
                 </span>
-                {dosenCode && dosenCode !== "-" && (
+                {/* {dosenCode && dosenCode !== "-" && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2 py-0.2 text-[10px] font-semibold text-indigo-800">
                     Kode: {dosenCode}
                   </span>
-                )}
+                )} */}
                 <span
                   className={`inline-flex items-center rounded-full border px-2 py-0.2 text-[10px] font-semibold ${
                     statusCfg.badgeClass || "border-line bg-subtle text-secondary"
@@ -441,19 +454,15 @@ export default function KpApplicationTracker({
             <h3 className="text-sm font-semibold text-ink sm:text-base">
               Tahapan Proses Akademik
             </h3>
-            <p className="mt-0.5 text-xs text-secondary">
-              Alur verifikasi administrasi hingga persetujuan akhir Kerja Praktik oleh Program Studi
-            </p>
           </div>
 
           {(effectiveJadwal || dataDiri) && (
             <div
-              className="relative flex items-center overflow-hidden rounded-lg border border-line bg-subtle/40 text-xs text-secondary max-w-full sm:max-w-sm md:max-w-md lg:max-w-lg shrink-0"
+              className="relative flex items-center overflow-hidden rounded-lg border border-line bg-subtle/40 text-xs text-secondary max-w-full shrink-0 sm:max-w-72 md:max-w-80"
               title="Informasi periode, batas pendaftaran, dan data diri"
             >
               <div className="flex items-center gap-1.5 shrink-0 border-r border-line/80 bg-white/70 px-2.5 py-1 text-[11px] font-medium text-secondary">
                 <IconCalendarClock className="size-3.5 text-muted shrink-0" />
-                <span>Jadwal</span>
               </div>
 
               <div className="ticker-mask relative flex-1 overflow-hidden pl-2.5 select-none">
@@ -472,9 +481,9 @@ export default function KpApplicationTracker({
               key={idx}
               className={`relative rounded-xl border p-4 transition-all ${
                 step.status === "COMPLETED"
-                  ? "border-line bg-emerald-50/40"
+                  ? "border-line bg-brand-soft/60"
                   : step.status === "IN_PROGRESS"
-                    ? "border-line bg-blue-50/40"
+                    ? "border-brand/50 bg-white"
                     : step.status === "WARNING"
                       ? "border-line bg-amber-50/40"
                       : step.status === "REJECTED"
@@ -486,9 +495,9 @@ export default function KpApplicationTracker({
                 <span
                   className={`flex size-7 items-center justify-center rounded-full text-xs font-bold ${
                     step.status === "COMPLETED"
-                      ? "bg-emerald-100 text-emerald-800"
+                      ? "bg-brand-soft text-brand-pressed"
                       : step.status === "IN_PROGRESS"
-                        ? "bg-blue-100 text-brand"
+                        ? "bg-brand text-white"
                         : step.status === "WARNING"
                           ? "bg-amber-100 text-amber-800"
                           : step.status === "REJECTED"
@@ -507,11 +516,11 @@ export default function KpApplicationTracker({
 
                 <span className="text-[11px] font-semibold">
                   {step.status === "COMPLETED" && (
-                    <span className="text-emerald-700">Selesai</span>
+                    <span className="text-brand-pressed">Selesai</span>
                   )}
                   {step.status === "IN_PROGRESS" && (
-                    <span className="inline-flex items-center gap-1 text-brand">
-                      <span className="size-1.5 animate-pulse rounded-full bg-brand" />
+                    <span className="inline-flex items-center gap-1 text-brand-pressed">
+                      <span className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
                       Sedang Berjalan
                     </span>
                   )}
@@ -617,51 +626,21 @@ export default function KpApplicationTracker({
           Rincian Data Usulan Kerja Praktik
         </h3>
 
-        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {/* Objek & Mitra */}
-          <div className="rounded-lg border border-line bg-subtle/30 p-3">
-            <dt className="text-xs text-muted flex items-center gap-1.5">
-              <IconBriefcase className="size-3.5 text-secondary" />
-              Instansi & Objek KP
-            </dt>
-            <dd className="mt-1 font-semibold text-ink text-xs sm:text-sm">
-              {versiTopik.objek_penelitian || "-"}
-            </dd>
-          </div>
-
-          {/* Lokasi */}
-          <div className="rounded-lg border border-line bg-subtle/30 p-3">
-            <dt className="text-xs text-muted">Lokasi / Kota Pelaksanaan</dt>
-            <dd className="mt-1 font-semibold text-ink text-xs sm:text-sm">
-              {versiTopik.lokasi_penelitian || "-"}
-            </dd>
-          </div>
-
-          {/* Usulan Pembimbing */}
-          <div className="rounded-lg border border-line bg-subtle/30 p-3">
-            <dt className="text-xs text-muted flex items-center gap-1.5">
-              <IconUser className="size-3.5 text-secondary" />
-              Usulan Pembimbing (Mahasiswa)
-            </dt>
-            <dd className="mt-1 font-semibold text-ink text-xs sm:text-sm">
-              {pengajuan.usulan_pembimbing?.nama_lengkap || "-"}
-            </dd>
-          </div>
-
-          {/* Pembimbing Resmi Ditetapkan */}
-          <div className="rounded-lg border border-line bg-subtle/30 p-3">
-            <dt className="text-xs text-muted flex items-center gap-1.5">
-              <IconAcademicCap className="size-3.5 text-brand" />
-              Dosen Pembimbing Resmi (Ditetapkan Kaprodi)
-            </dt>
-            <dd className="mt-1 font-semibold text-ink text-xs sm:text-sm">
-              {pembimbingResmi?.nama_lengkap || (
-                <span className="italic text-muted">
-                  Menunggu penetapan resmi Kaprodi
-                </span>
-              )}
-            </dd>
-          </div>
+        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ProposalDetailItem icon={IconBriefcase} label="Instansi & Objek KP">
+            {versiTopik.objek_penelitian || "-"}
+          </ProposalDetailItem>
+          <ProposalDetailItem icon={IconMapPin} label="Lokasi / Kota Pelaksanaan">
+            {versiTopik.lokasi_penelitian || "-"}
+          </ProposalDetailItem>
+          <ProposalDetailItem icon={IconUser} label="Usulan Pembimbing (Mahasiswa)">
+            {pengajuan.usulan_pembimbing?.nama_lengkap || "-"}
+          </ProposalDetailItem>
+          <ProposalDetailItem icon={IconAcademicCap} label="Dosen Pembimbing Resmi (Ditetapkan Kaprodi)" highlighted={isResmi}>
+            {pembimbingResmi?.nama_lengkap || (
+              <span className="font-normal text-muted">Menunggu penetapan resmi Kaprodi</span>
+            )}
+          </ProposalDetailItem>
         </dl>
       </section>
 

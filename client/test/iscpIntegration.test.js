@@ -6,7 +6,7 @@ import { fetchKaprodiFinalisasiKpList } from '../src/services/kaprodiFinalisasiK
 import { canAssignReviewer, fetchKaprodiKpApplications } from '../src/services/kaprodiReviewerKp.js';
 import { fetchBimbinganContext } from '../src/services/bimbinganMahasiswa.js';
 import { fetchSupervisorBimbinganDetail } from '../src/services/bimbinganPembimbing.js';
-import { bulkReviewPayload, fetchReviewerTasks } from '../src/services/reviewerKp.js';
+import { bulkReviewPayload, fetchReviewerTasks } from '../src/services/reviewerProposal.js';
 import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
 
 test('adapter ISCP memakai scope tahap dan meneruskan ID pengajuan yang dipilih', async (t) => {

@@ -10,15 +10,16 @@ import {
  * Badge status semantik untuk modul Pengaturan Akademik (Periode, Jadwal, Kurikulum, Dokumen, Persyaratan).
  * Mendukung status: AKTIF, NONAKTIF, DRAFT, DIBUKA, BELUM_DIBUKA, DITUTUP, WAJIB, OPSIONAL, dll.
  */
-export default function AcademicStatusBadge({ status, size = 'sm', className = '' }) {
+export default function AcademicStatusBadge({ status, size = 'sm', regular = false, className = '' }) {
   const isSm = size === 'sm';
-  const baseClasses = isSm
-    ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight'
-    : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-tight';
 
   const normalized = typeof status === 'boolean'
     ? (status ? 'AKTIF' : 'NONAKTIF')
     : String(status || '').toUpperCase().trim();
+  const sizeClasses = isSm ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs';
+  const emphasized = !isSm || normalized === 'DIBUKA' || normalized === 'WAJIB';
+  const weight = regular ? 'font-normal' : emphasized ? 'font-bold' : 'font-semibold';
+  const baseClasses = `inline-flex items-center gap-1.5 rounded-full tracking-tight ${sizeClasses} ${weight}`;
 
   switch (normalized) {
     case 'AKTIF':
@@ -47,7 +48,7 @@ export default function AcademicStatusBadge({ status, size = 'sm', className = '
 
     case 'DIBUKA':
       return (
-        <span className={`${baseClasses} border border-emerald-300 bg-emerald-50 text-emerald-800 font-bold ${className}`}>
+        <span className={`${baseClasses} border border-emerald-300 bg-emerald-50 text-emerald-800 ${className}`}>
           <span className="relative flex size-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex size-2 rounded-full bg-emerald-600" />
@@ -82,7 +83,7 @@ export default function AcademicStatusBadge({ status, size = 'sm', className = '
 
     case 'WAJIB':
       return (
-        <span className={`${baseClasses} border border-blue-200/80 bg-blue-50 text-brand font-bold ${className}`}>
+        <span className={`${baseClasses} border border-blue-200/80 bg-blue-50 text-brand ${className}`}>
           <span className="size-1.5 rounded-full bg-brand" />
           <span>Wajib</span>
         </span>

@@ -1,14 +1,15 @@
 import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
-import { useEffect, useId, useRef, useState } from 'react';
-import { useToast } from '../../../context/ToastContext.jsx';
+import { useId, useRef } from 'react';
+import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
+import useStudentGuidanceForm from '../../../hooks/useStudentGuidanceForm.js';
+import { guidanceTopicLabel } from '../../../services/bimbinganMahasiswa.js';
+import { formatFileSize } from '../../../utils/bimbinganFormat.js';
 import {
-  bimbinganErrorMessage,
-  createBimbinganDraft,
-  submitBimbinganWithDraft,
-  submitBimbinganRevision,
-  updateBimbinganDraft,
-} from '../../../services/bimbinganMahasiswa.js';
-import BimbinganStatusBadge from './BimbinganStatusBadge.jsx';
+  MAX_GUIDANCE_FILES as MAX_FILES,
+  MAX_GUIDANCE_FILE_MB,
+  MAX_GUIDANCE_SUMMARY_CHARS as MAX_RINGKASAN_CHARS,
+} from '../../../utils/bimbinganLimits.js';
+import BimbinganStatusBadge from '../../common/BimbinganStatusBadge.jsx';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconArrowUpTray,
@@ -25,31 +26,6 @@ import {
   IconUsers,
 } from '../../common/Icons.jsx';
 
-const MAX_FILES = 3;
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_RINGKASAN_CHARS = 10000;
-
-function getTodayJakartaString() {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
-function formatFileSize(bytes) {
-  if (!bytes || bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
-
 /**
  * Modal Formulir Input & Revisi Bimbingan Mahasiswa
  * Didesain selaras dengan Modal Rincian Bimbingan (Modern Academic Administration)
@@ -57,12 +33,12 @@ function formatFileSize(bytes) {
  * @param {object} props
  * @param {boolean} props.isOpen - Status visibilitas modal
  * @param {Function} props.onClose - Handler menutup modal
- * @param {number|string} props.pengajuanId - ID Pengajuan KP aktif
+ * @param {number|string} props.pengajuanId - ID pengajuan aktif
  * @param {object|null} [props.initialData] - Data draf jika dalam mode edit atau data bimbingan jika revisi
  * @param {'create'|'edit_draft'|'revision'|string} [props.mode='create'] - Mode operasional modal
  * @param {Function} [props.onSuccess] - Callback setelah aksi simpan/kirim sukses
- * @param {object} [props.supervisor] - Informasi Dosen Pembimbing KP
- * @param {string} [props.topikJudul] - Judul topik penelitian KP mahasiswa
+ * @param {object} [props.supervisor] - Informasi Dosen Pembimbing
+ * @param {string} [props.topikJudul] - Judul topik penelitian mahasiswa
  */
 export default function BimbinganFormModal({
   isOpen,
@@ -75,204 +51,31 @@ export default function BimbinganFormModal({
   topikJudul = '',
 }) {
   const stage = useAcademicStage();
-  const toast = useToast();
+  const stageLabel = guidanceTopicLabel(stage);
   const fileInputRef = useRef(null);
   const modalRef = useRef(null);
   const summaryId = useId();
   const dateId = useId();
-
-  const isRevision = mode === 'revision' || initialData?.status_bimbingan === 'PERLU_PERBAIKAN';
-  const todayJakarta = getTodayJakartaString();
 
   const supervisorData = supervisor?.dosen || supervisor || {};
   const supervisorName = supervisorData.nama_lengkap || supervisorData.nama || null;
   const supervisorCode = supervisorData.kode_dosen || null;
   const supervisorNidn = supervisorData.nidn || null;
 
-  const [draftId, setDraftId] = useState(initialData?.id);
-  const isEdit = Boolean(draftId) && !isRevision;
-  const actionInFlight = useRef(false);
-  const [jenisBimbingan, setJenisBimbingan] = useState(initialData?.jenis_bimbingan ?? 'OFFLINE');
-  const [tanggalBimbingan, setTanggalBimbingan] = useState(() => {
-    if (initialData?.jenis_bimbingan === 'ONLINE') return '';
-    return initialData?.tanggal_bimbingan?.slice(0, 10) || todayJakarta;
-  });
-  const [ringkasan, setRingkasan] = useState(initialData?.ringkasan ?? '');
-  const [files, setFiles] = useState([]);
+  const {
+    isRevision, isEdit, todayJakarta, jenisBimbingan, tanggalBimbingan, changeDate,
+    ringkasan, changeSummary, files, formError, addFiles, handleRemoveFile, handleJenisChange,
+    isBusy, savingDraft, submitting, handleSaveDraft, handleSubmitToSupervisor, dismiss,
+  } = useStudentGuidanceForm({ stage, pengajuanId, initialData, mode, onSuccess, onClose });
 
-  const [formError, setFormError] = useState('');
-  const [savingDraft, setSavingDraft] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const isBusy = savingDraft || submitting;
-
-  // Handle tombol Escape untuk menutup modal
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !actionInFlight.current) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useFocusTrap(modalRef, isOpen, dismiss);
 
   if (!isOpen) return null;
 
-  // Handler pemilihan file PDF
-  const handleFileChange = (e) => {
-    const selectedFiles = Array.from(e.target.files || []);
-    if (!selectedFiles.length) return;
-
-    setFormError('');
-
-    const newFileList = [...files];
-    for (const file of selectedFiles) {
-      if (newFileList.length >= MAX_FILES) {
-        setFormError(`Maksimal ${MAX_FILES} berkas lampiran PDF yang dapat diunggah.`);
-        break;
-      }
-
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-      if (!isPdf) {
-        setFormError(`Berkas "${file.name}" ditolak. Hanya dokumen berformat PDF yang diperbolehkan.`);
-        continue;
-      }
-
-      if (file.size > MAX_FILE_BYTES) {
-        setFormError(`Berkas "${file.name}" melebihi ukuran batas maksimal 5 MB.`);
-        continue;
-      }
-
-      // Cegah duplikasi file berdasarkan nama dan ukuran
-      const isDuplicate = newFileList.some(
-        (existing) => existing.name === file.name && existing.size === file.size
-      );
-      if (!isDuplicate) {
-        newFileList.push(file);
-      }
-    }
-
-    setFiles(newFileList);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const handleRemoveFile = (indexToRemove) => {
-    setFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-  };
-
-  const handleJenisChange = (nextJenis) => {
-    if (isEdit) return; // Jenis bimbingan terkunci jika edit draf
-    setJenisBimbingan(nextJenis);
-    if (nextJenis === 'ONLINE') {
-      setTanggalBimbingan('');
-    } else {
-      setTanggalBimbingan(todayJakarta);
-    }
-    setFormError('');
-  };
-
-  // Validasi lokal sebelum kirim
-  const validateForSubmit = () => {
-    if (jenisBimbingan === 'OFFLINE') {
-      if (!tanggalBimbingan) {
-        return 'Tanggal bimbingan tatap muka wajib diisi.';
-      }
-      if (tanggalBimbingan > todayJakarta) {
-        return 'Tanggal bimbingan tatap muka tidak boleh berada di masa depan.';
-      }
-    }
-
-    const trimmedSummary = ringkasan.trim();
-    if (!trimmedSummary) {
-      return 'Ringkasan materi bimbingan wajib diisi sebelum dikirim ke Dosen Pembimbing.';
-    }
-    if (trimmedSummary.length > MAX_RINGKASAN_CHARS) {
-      return `Ringkasan materi melebihi batas maksimal ${MAX_RINGKASAN_CHARS.toLocaleString('id-ID')} karakter.`;
-    }
-
-    return null;
-  };
-
-  // Aksi 1: Simpan sebagai Draf
-  const handleSaveDraft = async () => {
-    if (actionInFlight.current) return;
-    actionInFlight.current = true;
-    setFormError('');
-    setSavingDraft(true);
-
-    try {
-      const payload = {
-        tanggal_bimbingan: jenisBimbingan === 'OFFLINE' ? (tanggalBimbingan || null) : null,
-        ringkasan: ringkasan.trim() || null,
-      };
-
-      if (isEdit) {
-        await updateBimbinganDraft(pengajuanId, draftId, payload, stage);
-        toast.success('Draf bimbingan berhasil diperbarui.');
-      } else {
-        await createBimbinganDraft(pengajuanId, { ...payload, jenis_bimbingan: jenisBimbingan }, stage);
-        toast.success('Draf bimbingan berhasil disimpan.');
-      }
-
-      if (files.length > 0) {
-        toast.info('Catatan: Berkas lampiran PDF akan disertakan saat Anda menekan "Kirim ke Pembimbing".');
-      }
-
-      onSuccess?.('bimbingan.draft.updated');
-      onClose();
-    } catch (err) {
-      setFormError(bimbinganErrorMessage(err, 'Gagal menyimpan draf bimbingan.', stage));
-    } finally {
-      actionInFlight.current = false;
-      setSavingDraft(false);
-    }
-  };
-
-  // Aksi 2: Kirim ke Dosen Pembimbing
-  const handleSubmitToSupervisor = async () => {
-    if (actionInFlight.current) return;
-    const validationError = validateForSubmit();
-    if (validationError) {
-      setFormError(validationError);
-      return;
-    }
-
-    actionInFlight.current = true;
-    setFormError('');
-    setSubmitting(true);
-    let createdDraft = false;
-    const payload = {
-      ringkasan: ringkasan.trim(),
-      ...(jenisBimbingan === 'OFFLINE' && { tanggal_bimbingan: tanggalBimbingan }),
-    };
-
-    try {
-      if (isRevision) {
-        await submitBimbinganRevision(pengajuanId, initialData.id, payload, files, stage);
-        toast.success('Revisi catatan bimbingan berhasil dikirim ke Dosen Pembimbing.');
-      } else {
-        await submitBimbinganWithDraft(pengajuanId, {
-          draftId, jenisBimbingan, payload, files,
-          stage,
-          onDraftCreated: (id) => {
-            createdDraft = true;
-            setDraftId(id);
-          },
-        });
-        toast.success('Catatan bimbingan berhasil dikirim ke Dosen Pembimbing.');
-      }
-
-      onSuccess?.();
-      onClose();
-    } catch (err) {
-      if (createdDraft) onSuccess?.('bimbingan.draft.updated');
-      setFormError(bimbinganErrorMessage(err, 'Gagal mengirim catatan bimbingan ke pembimbing.', stage));
-    } finally {
-      actionInFlight.current = false;
-      setSubmitting(false);
-    }
-  };
+  function handleFileChange(event) {
+    addFiles(Array.from(event.currentTarget.files ?? []));
+    event.currentTarget.value = '';
+  }
 
   return (
     <div
@@ -281,7 +84,7 @@ export default function BimbinganFormModal({
       aria-modal="true"
       aria-labelledby="bimbingan-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isBusy) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
@@ -308,9 +111,9 @@ export default function BimbinganFormModal({
           subtitle={
             isRevision
               ? 'Perbarui ringkasan materi dan berkas lampiran sesuai arahan perbaikan pembimbing'
-              : 'Isi ringkasan konsultasi bimbingan Kerja Praktik dan lampirkan berkas bila ada'
+              : `Isi ringkasan konsultasi bimbingan ${stageLabel} dan lampirkan berkas bila ada`
           }
-          onClose={onClose}
+          onClose={dismiss}
           disabled={isBusy}
         />
 
@@ -333,7 +136,7 @@ export default function BimbinganFormModal({
               {topikJudul && (
                 <div className="min-w-0 space-y-0.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
-                    Topik Kerja Praktik
+                    Topik {stageLabel}
                   </span>
                   <p className="font-bold text-ink truncate" title={topikJudul}>
                     {topikJudul}
@@ -436,7 +239,7 @@ export default function BimbinganFormModal({
                         <span>Tatap Muka (Offline)</span>
                       </div>
                       <p className="mt-1 text-[11px] text-secondary leading-relaxed">
-                        Pertemuan konsultasi langsung di kampus atau lokasi Kerja Praktik.
+                        Pertemuan konsultasi langsung di kampus atau lokasi {stageLabel}.
                       </p>
                     </div>
                   </label>
@@ -484,10 +287,7 @@ export default function BimbinganFormModal({
                     type="date"
                     max={todayJakarta}
                     value={tanggalBimbingan}
-                    onChange={(e) => {
-                      setTanggalBimbingan(e.target.value);
-                      setFormError('');
-                    }}
+                    onChange={(event) => changeDate(event.target.value)}
                     disabled={isBusy}
                     className="w-full rounded-xl border border-slate-900/[0.12] bg-white px-3.5 py-2 text-xs text-ink focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand shadow-2xs disabled:bg-slate-50 disabled:text-muted"
                   />
@@ -530,12 +330,9 @@ export default function BimbinganFormModal({
                 rows={5}
                 maxLength={MAX_RINGKASAN_CHARS}
                 value={ringkasan}
-                onChange={(e) => {
-                  setRingkasan(e.target.value);
-                  setFormError('');
-                }}
+                onChange={(event) => changeSummary(event.target.value)}
                 disabled={isBusy}
-                placeholder="Tuliskan poin-poin materi yang dikonsultasikan, progres bab/laporan Kerja Praktik yang telah diselesaikan, kendala yang dihadapi, serta kesepakatan arahan berikutnya dari Dosen Pembimbing..."
+                placeholder={`Tuliskan poin-poin materi yang dikonsultasikan, progres bab/laporan ${stageLabel} yang telah diselesaikan, kendala yang dihadapi, serta kesepakatan arahan berikutnya dari Dosen Pembimbing...`}
                 className="w-full rounded-xl border border-slate-900/[0.12] bg-white p-3.5 text-xs text-ink placeholder:text-muted focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand shadow-2xs disabled:bg-slate-50 disabled:text-muted leading-relaxed"
               />
               <p className="text-[11px] text-muted">
@@ -585,7 +382,7 @@ export default function BimbinganFormModal({
                     Pilih dokumen PDF atau lampiran progres
                   </p>
                   <p className="text-[11px] text-muted mt-0.5">
-                    Format .pdf (Maks. 5 MB per berkas, maksimal {MAX_FILES} berkas)
+                    Format .pdf (Maks. {MAX_GUIDANCE_FILE_MB} MB per berkas, maksimal {MAX_FILES} berkas)
                   </p>
                 </div>
               </button>
@@ -636,7 +433,7 @@ export default function BimbinganFormModal({
         <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-white border-t border-slate-200/80 shrink-0">
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             disabled={isBusy}
             className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-secondary hover:text-ink transition-colors disabled:opacity-50 cursor-pointer"
           >

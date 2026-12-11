@@ -1,48 +1,40 @@
-import { useAcademicStage } from '../context/AcademicStageContext.jsx';
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   bimbinganSupervisorErrorMessage,
   downloadSupervisorAttachment,
 } from '../services/bimbinganPembimbing.js';
 
+const CACHE_MS = 30_000;
 const emptyPreview = { loading: false, error: '', blob: null, url: '', filename: '' };
 
-export default function useSupervisorBimbinganAttachment(bimbinganId, attachmentId) {
-  const stage = useAcademicStage();
+export default function useSupervisorBimbinganAttachment(bimbinganId, attachmentId, stage) {
+  const query = useQuery({
+    queryKey: ['bimbingan-pembimbing-attachment', stage, bimbinganId, attachmentId],
+    queryFn: ({ signal }) => downloadSupervisorAttachment(bimbinganId, attachmentId, { signal, stage }),
+    enabled: Boolean(bimbinganId && attachmentId),
+    staleTime: CACHE_MS,
+    gcTime: CACHE_MS,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const blob = query.isError ? null : query.data?.data;
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
-    if (!attachmentId) {
+    if (!blob) {
       setPreview(null);
       return undefined;
     }
-    const controller = new AbortController();
-    let url;
-    setPreview(null);
-
-    async function load() {
-      try {
-        const { data: blob, filename } = await downloadSupervisorAttachment(
-          bimbinganId, attachmentId, { signal: controller.signal, stage },
-        );
-        if (controller.signal.aborted) return;
-        url = URL.createObjectURL(blob);
-        setPreview({ bimbinganId, attachmentId, ...emptyPreview, blob, url, filename });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setPreview({ bimbinganId, attachmentId, ...emptyPreview,
-          error: bimbinganSupervisorErrorMessage(error, 'Gagal memuat pratinjau PDF lampiran.') });
-      }
-    }
-
-    void load();
-    return () => {
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [bimbinganId, attachmentId, stage]);
+    const url = URL.createObjectURL(blob);
+    setPreview({ blob, url });
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
 
   if (!attachmentId) return emptyPreview;
-  if (preview?.bimbinganId === bimbinganId && preview.attachmentId === attachmentId) return preview;
-  return { ...emptyPreview, loading: true };
+  if (query.isError) {
+    return { ...emptyPreview, error: bimbinganSupervisorErrorMessage(query.error, 'Gagal memuat pratinjau PDF lampiran.') };
+  }
+  if (!preview || preview.blob !== blob) return { ...emptyPreview, loading: true };
+  return { ...emptyPreview, blob, url: preview.url, filename: query.data.filename };
 }

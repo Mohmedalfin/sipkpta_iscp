@@ -238,10 +238,10 @@ export async function listReviewerTasks(prisma, userId, query) {
     value?.toLowerCase().includes(query.q.toLowerCase()))) &&
     (!query.status_review || item.review_saya === query.status_review));
   return { jadwal_review: jadwal, items: filtered.slice((query.page - 1) * query.limit, query.page * query.limit),
-    ...(stage !== 'KP' ? { summary: tasks.reduce((out, item) => {
+    summary: tasks.reduce((out, item) => {
       out[item.review_saya] += 1;
       return out;
-    }, { BELUM_DIREVIEW: 0, LAYAK: 0, TIDAK_LAYAK: 0 }) } : {}),
+    }, { BELUM_DIREVIEW: 0, LAYAK: 0, TIDAK_LAYAK: 0 }),
     pagination: { page: query.page, limit: query.limit, total: filtered.length,
       total_pages: Math.ceil(filtered.length / query.limit) },
     jumlah_eligible_bulk: filtered.filter((item) => item.eligible_layak_bulk).length };
@@ -291,9 +291,12 @@ export async function getReviewerHistory(prisma, userId, applicationId, stage = 
   return { items: await reviewHistory(prisma, assignment.id) };
 }
 
-export async function downloadReviewerProposal(prisma, userId, applicationId, stage = 'KP') {
+export async function downloadReviewerProposal(prisma, userId, applicationId, stage = 'KP', expectedProposalId) {
   await reviewerAssignment(prisma, userId, applicationId, stage);
   const proposal = await currentProposal(prisma, applicationId, stage);
+  if (expectedProposalId !== undefined && proposal.id !== expectedProposalId) {
+    throw new ReviewKpError(409, 'STALE_PROPOSAL', 'Versi proposal berubah. Muat ulang detail.');
+  }
   await ensureReviewerPrivateStorage(stage);
   try { return { bytes: await readPrivateDocument(proposal.dokumen.storage_key),
     filename: proposal.dokumen.nama_file_asli }; }

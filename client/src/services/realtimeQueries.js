@@ -1,29 +1,54 @@
+import { REVIEWER_DETAIL_FAMILY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
+
 export const BIMBINGAN_QUERY = Object.freeze({
   context: 'bimbingan-context',
   list: 'bimbingan-list',
   detail: 'bimbingan-detail',
+  progress: 'bimbingan-progress',
+  taCompletion: 'bimbingan-ta-completion',
 });
 
 export const BIMBINGAN_SUPERVISOR_QUERY = Object.freeze({
   list: 'bimbingan-pembimbing-list',
   summary: 'bimbingan-pembimbing-summary',
   detail: 'bimbingan-pembimbing-detail',
+  roster: 'bimbingan-pembimbing-mahasiswa',
+  student: 'bimbingan-pembimbing-mahasiswa-detail',
+});
+
+export const SUPERVISOR_COMPLETION_QUERY = Object.freeze({
+  list: 'penyelesaian-pembimbing-list',
+  detail: 'penyelesaian-pembimbing-detail',
 });
 
 export const ADMIN_ISCP_LIST_QUERY = 'iscp-admin-list';
 export const ADMIN_TA_LIST_QUERY = 'ta-admin-list';
 
 const families = ['kp-reviews', 'kp-detail', 'admin-kp-list', 'kaprodi-kp-list',
-  'reviewer-kp-list', 'admin-kp-detail', 'kaprodi-kp-detail', 'kaprodi-reviewer-detail',
+  'admin-kp-detail', 'kaprodi-kp-detail', 'kaprodi-reviewer-detail',
   'kaprodi-finalisasi-kp-list', 'kaprodi-finalisasi-kp-summary', 'kaprodi-finalisasi-kp-detail'];
 
 const applicationChanges = ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated'];
+export const STUDENT_DASHBOARD_QUERY = 'student-dashboard';
 const iscpFamilies = new Set(['iscp-student-list', 'iscp-student-detail', 'iscp-history',
   'iscp-eligibility', ADMIN_ISCP_LIST_QUERY, 'iscp-admin-detail', 'iscp-assignment-list', 'iscp-assignment-detail',
-  'iscp-supervisor-list', 'iscp-supervisor-detail', 'iscp-completion-list', 'iscp-completion-detail',
-  'iscp-student-completion', 'iscp-ta', 'reviewer-iscp-list']);
+  'iscp-supervisor-list', 'iscp-supervisor-detail',
+  'iscp-student-completion', 'iscp-ta']);
 
-export function isRealtimeQuery(key, events = null) {
+const studentGuidanceFamilies = new Set([
+  ...Object.values(BIMBINGAN_QUERY), 'iscp-student-completion', 'iscp-ta',
+]);
+
+export function shouldSyncOnInitialRealtimeConnection({ queryKey, state }, events) {
+  const [family, , , applicationIds] = queryKey;
+  const isGuidanceRead = family === STUDENT_DASHBOARD_QUERY || studentGuidanceFamilies.has(family) ||
+    family === BIMBINGAN_SUPERVISOR_QUERY.roster || family === BIMBINGAN_SUPERVISOR_QUERY.student ||
+    (family === BIMBINGAN_SUPERVISOR_QUERY.list && Array.isArray(applicationIds));
+  const isInitialRead = isGuidanceRead && state.data === undefined && state.fetchStatus === 'fetching';
+  return isInitialRead ? isRealtimeQuery(queryKey, events) : isRealtimeQuery(queryKey);
+}
+
+export function isRealtimeQuery(key, events = null, data) {
   if (key[0] === 'kaprodi-supervisor-guidance' || key[0] === 'kaprodi-reviewer-quota-assignments') {
     return !events || events.some((event) =>
       event.type === 'pengajuan.assignment.updated' &&
@@ -40,6 +65,15 @@ export function isRealtimeQuery(key, events = null) {
   if (key[0] === ADMIN_TA_LIST_QUERY) {
     return !events || events.some((event) => event.tahap === 'TA' && event.type === 'pengajuan.administration.updated');
   }
+  const reviewerStage = Object.keys(REVIEWER_LIST_FAMILIES).find((stage) => REVIEWER_LIST_FAMILIES[stage] === key[0]);
+  if (reviewerStage) {
+    return !events || events.some((event) => (event.tahap ?? 'KP') === reviewerStage &&
+      (applicationChanges.includes(event.type) || reviewerStage === 'ISCP' && event.type === 'bimbingan.updated'));
+  }
+  if (key[0] === REVIEWER_DETAIL_FAMILY) {
+    return !events || events.some((event) => (event.tahap ?? 'KP') === key[1] &&
+      String(event.resource_id) === String(key[2]) && applicationChanges.includes(event.type));
+  }
   if (key[0] === 'ta-history' || key[0] === 'ta-student-detail') {
     return !events || events.some((event) => event.tahap === 'TA' &&
       applicationChanges.includes(event.type) && String(key[1]) === String(event.resource_id));
@@ -51,6 +85,51 @@ export function isRealtimeQuery(key, events = null) {
       return key[1] === event.resource_id || String(key[1]).split('/').includes(String(event.resource_id));
     });
   }
+  if (key[0] === BIMBINGAN_QUERY.context) {
+    const [, stage = 'KP', selectedId] = key;
+    return !events || events.some((event) => (event.tahap ?? 'KP') === stage &&
+      (stage !== 'TA' || !selectedId || String(event.resource_id) === String(selectedId)) &&
+      (event.type === 'pengajuan.assignment.updated' || event.type === 'pengajuan.administration.updated' ||
+        stage !== 'KP' && ['pengajuan.review.updated', 'bimbingan.updated'].includes(event.type)));
+  }
+  if (key[0] === STUDENT_DASHBOARD_QUERY) {
+    const [, stage, source] = key;
+    const prerequisite = source === 'eligibility' ? { ISCP: 'KP', TA: 'ISCP' }[stage] : undefined;
+    return !events || events.some((event) => {
+      const eventStage = event.tahap ?? 'KP';
+      if (eventStage === prerequisite) return event.type === 'bimbingan.updated';
+      return eventStage === stage && (applicationChanges.includes(event.type) || event.type === 'bimbingan.updated');
+    });
+  }
+  if ([BIMBINGAN_QUERY.list, BIMBINGAN_QUERY.detail, BIMBINGAN_QUERY.progress].includes(key[0])) {
+    const [, applicationId, , stage = 'KP'] = key;
+    return !events || events.some((event) => (event.tahap ?? 'KP') === stage &&
+      event.resource_id === applicationId &&
+      ['bimbingan.updated', 'bimbingan.draft.updated'].includes(event.type));
+  }
+  if (key[0] === BIMBINGAN_QUERY.taCompletion) {
+    return !events || events.some((event) => event.tahap === 'TA' &&
+      event.resource_id === key[1] && event.type === 'bimbingan.updated');
+  }
+  if (key[0] === BIMBINGAN_SUPERVISOR_QUERY.roster || key[0] === BIMBINGAN_SUPERVISOR_QUERY.student) {
+    return !events || events.some((event) => (event.tahap ?? 'KP') === key[1] &&
+      event.type === 'bimbingan.updated' && (key[0] === BIMBINGAN_SUPERVISOR_QUERY.roster ||
+        !data || data.pengajuan.some(({ id }) => id === event.resource_id)));
+  }
+  if (key[0] === BIMBINGAN_SUPERVISOR_QUERY.list || key[0] === BIMBINGAN_SUPERVISOR_QUERY.summary ||
+      key[0] === BIMBINGAN_SUPERVISOR_QUERY.detail) {
+    const detail = key[0] === BIMBINGAN_SUPERVISOR_QUERY.detail;
+    const stage = key[detail ? 3 : key[0] === BIMBINGAN_SUPERVISOR_QUERY.list ? 2 : 1] ?? 'KP';
+    return !events || events.some((event) => (event.tahap ?? 'KP') === stage &&
+      event.type === 'bimbingan.updated' && (detail
+        ? event.resource_id === key[1]
+        : key[0] !== BIMBINGAN_SUPERVISOR_QUERY.list || !key[3] || key[3].includes(event.resource_id)));
+  }
+  if (key[0] === SUPERVISOR_COMPLETION_QUERY.list || key[0] === SUPERVISOR_COMPLETION_QUERY.detail) {
+    return !events || events.some((event) => (event.tahap ?? 'KP') === key[1] &&
+      (event.type === 'bimbingan.updated' || applicationChanges.includes(event.type)) &&
+      (key[0] === SUPERVISOR_COMPLETION_QUERY.list || event.resource_id === key[2]));
+  }
   if (events && key[0] !== 'notifications') {
     const kaprodiTa = (key[0] === 'kaprodi-kp-list' && key[1]?.tahap === 'TA') ||
       (['kaprodi-reviewer-detail', 'kaprodi-finalisasi-kp-list', 'kaprodi-finalisasi-kp-summary', 'kaprodi-finalisasi-kp-detail'].includes(key[0]) && key.includes('TA'));
@@ -59,21 +138,6 @@ export function isRealtimeQuery(key, events = null) {
     events = events.filter((event) => (event.tahap ?? 'KP') === stage);
   }
   if (key[0] === 'notifications') return !events || events.some((event) => event.type === 'notifikasi.updated');
-  if (key[0] === BIMBINGAN_QUERY.context) {
-    return !events || events.some((event) => event.type === 'pengajuan.assignment.updated' ||
-      event.type === 'pengajuan.administration.updated' || key[1] === 'ISCP' &&
-      ['pengajuan.review.updated', 'bimbingan.updated'].includes(event.type));
-  }
-  if (key[0] === BIMBINGAN_QUERY.list || key[0] === BIMBINGAN_QUERY.detail) {
-    return !events || events.some((event) => event.resource_id === key[1] &&
-      (event.type === 'bimbingan.updated' || event.type === 'bimbingan.draft.updated'));
-  }
-  if (key[0] === BIMBINGAN_SUPERVISOR_QUERY.list || key[0] === BIMBINGAN_SUPERVISOR_QUERY.summary) {
-    return !events || events.some((event) => event.type === 'bimbingan.updated');
-  }
-  if (key[0] === BIMBINGAN_SUPERVISOR_QUERY.detail) {
-    return !events || events.some((event) => event.type === 'bimbingan.updated' && event.resource_id === key[1]);
-  }
   if (!families.includes(key[0])) return false;
   if (!events) return true;
   return events.some((event) => {

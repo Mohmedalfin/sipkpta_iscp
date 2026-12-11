@@ -1,8 +1,9 @@
-import { bimbinganBulkPayload, toggleBimbinganSelection } from '../src/utils/bimbinganSelection.js';
+import { bimbinganBulkPayload, canSelectBimbingan, toggleBimbinganSelection } from '../src/utils/bimbinganSelection.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import api from '../src/services/api.js';
-import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
+import { BIMBINGAN_SUPERVISOR_QUERY, isRealtimeQuery, shouldSyncOnInitialRealtimeConnection, SUPERVISOR_COMPLETION_QUERY } from '../src/services/realtimeQueries.js';
+import { approveSupervisorCompletion, fetchSupervisorCompletionDetail, fetchSupervisorCompletionList } from '../src/services/penyelesaianPembimbing.js';
 import {
   BIMBINGAN_STATUS,
   BIMBINGAN_JENIS,
@@ -11,6 +12,8 @@ import {
   fetchSupervisorBimbinganList,
   fetchSupervisorBimbinganSummary,
   fetchSupervisorBimbinganDetail,
+  fetchSupervisorStudents,
+  fetchSupervisorStudent,
   downloadSupervisorAttachment,
   submitSupervisorDecision,
   submitSupervisorBulkValidation,
@@ -222,6 +225,46 @@ test('SSE mencocokkan ID pengajuan dan menyegarkan ringkasan pembimbing', () => 
   assert.equal(isRealtimeQuery(['unrelated-query', 88], events), false);
 });
 
+test('Daftar dan detail mahasiswa memakai prefix tahap serta meneruskan filter dan sinyal', async (t) => {
+  const { signal } = new AbortController();
+  const filters = { page: 2, limit: 10, q: 'Ada', periode_id: 5 };
+  const calls = [];
+  t.mock.method(api, 'get', async (url, config) => {
+    calls.push([url, config]);
+    return { data: { data: { id: 21 } } };
+  });
+  for (const [stage, prefix] of [
+    ['KP', '/api/pembimbing/bimbingan'],
+    ['ISCP', '/api/pembimbing/bimbingan-iscp'],
+    ['TA', '/api/pembimbing/bimbingan-ta'],
+  ]) {
+    await fetchSupervisorStudents(stage, filters, signal);
+    assert.equal((await fetchSupervisorStudent(stage, 21, signal)).id, 21);
+    assert.deepEqual(calls.splice(0), [
+      [prefix + '/mahasiswa', { params: filters, signal }],
+      [prefix + '/mahasiswa/21', { signal }],
+    ]);
+  }
+});
+
+test('SSE membatasi detail dan sesi mahasiswa ke ID pengajuan serta tahap yang cocok', () => {
+  const events = [{ type: 'bimbingan.updated', tahap: 'ISCP', resource_id: 63 }];
+  const studentKey = [BIMBINGAN_SUPERVISOR_QUERY.student, 'ISCP', 21];
+  const roster = [BIMBINGAN_SUPERVISOR_QUERY.roster, 'ISCP', { page: 2 }];
+  const list = [BIMBINGAN_SUPERVISOR_QUERY.list, { mahasiswa_id: 21 }, 'ISCP', [63]];
+  assert.equal(isRealtimeQuery(roster, events), true);
+  assert.equal(isRealtimeQuery([BIMBINGAN_SUPERVISOR_QUERY.roster, 'TA'], events), false);
+  assert.equal(isRealtimeQuery(studentKey, events, { pengajuan: [{ id: 63 }] }), true);
+  assert.equal(isRealtimeQuery(studentKey, events, { pengajuan: [{ id: 72 }] }), false);
+  assert.equal(isRealtimeQuery(list, events), true);
+  assert.equal(isRealtimeQuery(list, [{ ...events[0], resource_id: 72 }]), false);
+  const pendingRead = { data: undefined, fetchStatus: 'fetching' };
+  for (const queryKey of [roster, studentKey, list]) {
+    assert.equal(shouldSyncOnInitialRealtimeConnection({ queryKey, state: pendingRead }, []), false);
+    assert.equal(shouldSyncOnInitialRealtimeConnection({ queryKey, state: pendingRead }, events), true);
+  }
+});
+
 test('ringkasan memakai endpoint agregasi dan meneruskan AbortSignal', async (t) => {
   const { signal } = new AbortController();
   const counts = { menunggu: 102, tervalidasi: 3, perbaikan: 1, ditolak: 1, total: 107 };
@@ -396,4 +439,88 @@ test('pilihan lintas halaman mengirim snapshot versi yang sama dengan konfirmasi
   ]);
   selected = toggleBimbinganSelection(selected, [revised]);
   assert.deepEqual([...selected.keys()], [8]);
+});
+
+test('Dosen Pembimbing TA memakai endpoint daftar, detail, PDF, validasi satuan dan massal sesuai tahap', async (t) => {
+  const get = t.mock.method(api, 'get', async () => ({ data: { data: {} }, headers: {} }));
+  const post = t.mock.method(api, 'post', async () => ({ data: { data: {} } }));
+  await fetchSupervisorBimbinganList({}, { stage: 'TA' });
+  await fetchSupervisorBimbinganSummary({ stage: 'TA' });
+  await fetchSupervisorBimbinganDetail(8, { stage: 'TA' });
+  await downloadSupervisorAttachment(8, 17, { stage: 'TA' });
+  const version = { expected_versi_pengiriman: 2 };
+  await submitSupervisorDecision(8, { hasil: 'TERVALIDASI', ...version }, 'TA');
+  await submitSupervisorBulkValidation([{ bimbingan_id: 8, ...version }], 'TA');
+  assert.deepEqual(get.mock.calls.map(({ arguments: [url] }) => url), [
+    '/api/pembimbing/bimbingan-ta', '/api/pembimbing/bimbingan-ta/ringkasan',
+    '/api/pembimbing/bimbingan-ta/8', '/api/pembimbing/bimbingan-ta/8/lampiran/17/file',
+  ]);
+  assert.equal(get.mock.calls[3].arguments[1].responseType, 'blob');
+  assert.equal(post.mock.calls[0].arguments[0], '/api/pembimbing/bimbingan-ta/8/keputusan');
+  assert.equal(post.mock.calls[0].arguments[1].expected_versi_pengiriman, 2);
+  assert.deepEqual(post.mock.calls[1].arguments, ['/api/pembimbing/bimbingan-ta/bulk-validasi', {
+    konfirmasi_sudah_diperiksa: true,
+    items: [{ bimbingan_id: 8, ...version }],
+  }]);
+});
+
+test('ACC Penyelesaian memakai daftar, detail, dan payload satuan atau massal per tahap', async (t) => {
+  const get = t.mock.method(api, 'get', async () => ({ data: { data: {} } }));
+  const post = t.mock.method(api, 'post', async () => ({ data: { data: {} } }));
+  const params = { status: 'SIAP_ACC', page: 2 };
+  const { signal } = new AbortController();
+  await fetchSupervisorCompletionList('TA', params, signal);
+  await fetchSupervisorCompletionDetail('TA', 11, signal);
+  await fetchSupervisorCompletionList('ISCP');
+  const kpParams = { search: 'KP-001', periode_id: '4', page: 1, limit: 15 };
+  await fetchSupervisorCompletionList('KP', kpParams, signal);
+  await fetchSupervisorCompletionDetail('KP', 13, signal);
+  await approveSupervisorCompletion('TA', { applicationIds: [11], note: '', bulk: false });
+  await approveSupervisorCompletion('TA', { applicationIds: [11, 12], note: 'Selesai', bulk: true });
+  await approveSupervisorCompletion('KP', { applicationIds: [13, 14], bulk: true });
+  assert.deepEqual(get.mock.calls[0].arguments, ['/api/pembimbing/penyelesaian-ta', { params, signal }]);
+  assert.deepEqual(get.mock.calls[1].arguments, ['/api/pembimbing/penyelesaian-ta/11', { signal }]);
+  assert.equal(get.mock.calls[2].arguments[0], '/api/pembimbing/penyelesaian-iscp');
+  assert.deepEqual(get.mock.calls[3].arguments, ['/api/pembimbing/penyelesaian-kp', { params: kpParams, signal }]);
+  assert.deepEqual(get.mock.calls[4].arguments, ['/api/pembimbing/penyelesaian-kp/13', { signal }]);
+  assert.deepEqual(post.mock.calls.map((call) => call.arguments), [
+    ['/api/pembimbing/penyelesaian-ta/11/acc', { catatan_penyelesaian: null }],
+    ['/api/pembimbing/penyelesaian-ta/acc-bulk', { pengajuan_ids: [11, 12], catatan_penyelesaian: 'Selesai' }],
+    ['/api/pembimbing/penyelesaian-kp/acc-bulk', { pengajuan_ids: [13, 14], catatan_penyelesaian: null }],
+  ]);
+});
+
+test('SSE TA menyegarkan antrean dan detail Pembimbing hanya pada tahap dan pengajuan yang sesuai', () => {
+  const events = [{ type: 'bimbingan.updated', tahap: 'TA', resource_id: 11 }];
+  const keys = BIMBINGAN_SUPERVISOR_QUERY;
+  const completion = SUPERVISOR_COMPLETION_QUERY;
+  assert.ok(isRealtimeQuery([keys.list, {}, 'TA'], events));
+  assert.ok(isRealtimeQuery([keys.summary, 'TA'], events));
+  assert.ok(isRealtimeQuery([keys.detail, 11, 9, 'TA'], events));
+  assert.ok(isRealtimeQuery([completion.list, 'TA', {}], events));
+  assert.ok(isRealtimeQuery([completion.detail, 'TA', 11], events));
+  assert.ok(!isRealtimeQuery([keys.list, {}, 'ISCP'], events));
+  assert.ok(!isRealtimeQuery([keys.summary, 'KP'], events));
+  assert.ok(!isRealtimeQuery([keys.detail, 12, 9, 'TA'], events));
+  assert.ok(!isRealtimeQuery([completion.list, 'ISCP', {}], events));
+  assert.ok(!isRealtimeQuery([completion.detail, 'TA', 12], events));
+});
+
+test('Event KP tanpa atribut tahap tetap menyegarkan daftar dan detail ACC KP', () => {
+  const completion = SUPERVISOR_COMPLETION_QUERY;
+  const events = [{ type: 'bimbingan.updated', resource_id: 11 }];
+  assert.ok(isRealtimeQuery([completion.list, 'KP', {}], events));
+  assert.ok(isRealtimeQuery([completion.detail, 'KP', 11], events));
+  assert.ok(!isRealtimeQuery([completion.detail, 'KP', 12], events));
+  assert.ok(!isRealtimeQuery([completion.list, 'TA', {}], events));
+});
+
+test('sesi menunggu tanpa versi sah tidak tersedia untuk seleksi massal', () => {
+  const pending = { id: 8, status_bimbingan: BIMBINGAN_STATUS.MENUNGGU, versi_pengiriman_terakhir: null };
+  const valid = { ...pending, id: 9, versi_pengiriman_terakhir: 2 };
+  const reviewed = { ...valid, id: 10, status_bimbingan: BIMBINGAN_STATUS.VALID };
+  assert.equal(canSelectBimbingan(pending), false);
+  assert.equal(canSelectBimbingan(reviewed), false);
+  assert.equal(canSelectBimbingan(valid), true);
+  assert.deepEqual([...toggleBimbinganSelection(new Map(), [pending, valid, reviewed]).keys()], [9]);
 });

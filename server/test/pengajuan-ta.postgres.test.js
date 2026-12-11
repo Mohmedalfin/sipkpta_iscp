@@ -15,6 +15,7 @@ import { writePrivateDocument } from '../src/services/data-diri.service.js';
 import { isSupabaseStorageConfigured } from '../src/services/supabase-storage.service.js';
 const DATABASE = 'sipkita_test_kp_d1_spp_20261105070147_1066f27b';
 const ROOT = '/api/mahasiswa/pengajuan-ta';
+const GUIDANCE_CONTEXT = ROOT + '/bimbingan/konteks';
 const ADMIN = '/api/admin-prodi/pengajuan-ta';
 const WORKSPACE = '/api/kaprodi/akademik/penugasan-reviewer';
 const REVIEW = '/api/reviewer';
@@ -150,19 +151,25 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
     }
     const iscp = await getStage('ISCP', 2);
     const ta = await getStage('TA', 3);
-    async function makePeriod(year, semester, closed = false) {
+    async function makePeriod(label, semester, closed = false) {
       const now = Date.now();
-      const {
-        id
-      } = await db.periodeAkademik.create({
-        data: {
-          tahun_ajaran: year + tag.slice(0, 3) + '/2027',
-          semester,
-          status_periode: 'AKTIF',
-          tanggal_mulai: new Date(now - 7 * 86400000),
-          tanggal_selesai: new Date(now + 7 * 86400000)
-        }
-      });
+      let period;
+      for (let attempt = 0; attempt < 5 && !period; attempt++) {
+        const suffix = randomBytes(4).toString('hex');
+        [period] = await db.periodeAkademik.createManyAndReturn({
+          data: [{
+            tahun_ajaran: label + suffix.slice(0, 3) + '/' + suffix.slice(3, 7),
+            semester,
+            status_periode: 'AKTIF',
+            tanggal_mulai: new Date(now - 7 * 86400000),
+            tanggal_selesai: new Date(now + 7 * 86400000)
+          }],
+          select: { id: true },
+          skipDuplicates: true,
+        });
+      }
+      assert.ok(period, 'Tidak dapat membuat periode fixture unik dalam lima percobaan.');
+      const { id } = period;
       periods.push(id);
       await db.jadwalProses.createMany({
         data: [ta, iscp].map(stage => ({
@@ -444,6 +451,10 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
     await t.test('A: configuration, eligibility, authentication and owner scope', async () => {
       expect(await req(ROOT, null), 401);
       expect(await req(ROOT, admin), 403);
+      expect(await req(GUIDANCE_CONTEXT, null), 401);
+      expect(await req(GUIDANCE_CONTEXT, admin), 403);
+      expect(await req(GUIDANCE_CONTEXT + '?pengajuan_id=invalid', owner), 400);
+      assert.equal(expect(await req(GUIDANCE_CONTEXT, owner), 200), null);
       expect(await req(ROOT, outsider, 'POST', form), 409, 'ISCP_BELUM_SELESAI');
       expect(await req(ROOT, outsider, 'POST', {
         ...form,
@@ -561,6 +572,12 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
         });
         await assignReviewers(application);
         await checkReadEndpoints(application);
+        const contextPath = GUIDANCE_CONTEXT + '?pengajuan_id=' + application.id;
+        const pending = expect(await req(contextPath, owner), 200);
+        assert.equal(pending.id, application.id);
+        assert.equal(pending.bimbingan_aktif, false);
+        assert.equal(pending.pembimbing, null);
+        expect(await req(contextPath, outsider), 404);
         await inspect(application);
         if (application === baru) {
           expect(await review(application), 200);
@@ -590,6 +607,9 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
         assert.equal(mentor.sumber_penugasan, 'WARISAN');
         assert.equal(mentor.asal_penugasan_id, historicalSource.id);
         assert.equal(mentor.dosen_id, completionMentor.profileId);
+        const assigned = expect(await req(contextPath, owner), 200);
+        assert.equal(assigned.bimbingan_aktif, true);
+        assert.equal(assigned.pembimbing.dosen.id, completionMentor.profileId);
         const repeated = expect(await su(application.id, '/wariskan-ulang', {}), 200);
         assert.equal(repeated.result, 'already_assigned');
         assert.equal((await mentors(application.id)).length, 1);
@@ -600,7 +620,26 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
     await t.test('HTTP: list dan ringkasan Pembimbing TA serta filter readiness completion', async () => {
       expect(await req('/api/pembimbing/bimbingan-ta?page=1&limit=1', completionMentor), 200);
       expect(await req('/api/pembimbing/bimbingan-ta/ringkasan', completionMentor), 200);
-      expect(await req('/api/pembimbing/penyelesaian-ta?status=KONFIGURASI_BELUM_SIAP&limit=1', completionMentor), 200);
+      const taRoster = expect(await req('/api/pembimbing/bimbingan-ta/mahasiswa', completionMentor), 200);
+      const rosterOwner = taRoster.items.find((item) => item.id === owner.profileId);
+      assert.equal(rosterOwner?.jumlah_sesi, 0);
+      assert.deepEqual(rosterOwner.pengajuan.find((item) => item.id === baru.id), {
+        id: baru.id, periode_akademik_id: current, judul_penelitian: 'Riset TA',
+      });
+      const taStudent = '/api/pembimbing/bimbingan-ta/mahasiswa/' + owner.profileId;
+      const detail = expect(await req(taStudent, completionMentor), 200);
+      assert.ok(detail.pengajuan.some((item) => item.id === baru.id && item.boleh_validasi));
+      expect(await req(taStudent, previousMentor), 404);
+      const completion = '/api/pembimbing/penyelesaian-ta';
+      const waiting = expect(await req(completion + '?periode_id=' + current + '&status=BELUM_MEMENUHI&limit=1', completionMentor), 200);
+      assert.equal(waiting.items[0].pengajuan_id, baru.id);
+      assert.equal(waiting.items[0].requirements.bimbingan.minimal, 10);
+      assert.equal(waiting.summary.BELUM_MEMENUHI, 1);
+      assert.ok(waiting.periods.some((period) => period.id === current));
+      const filtered = expect(await req(completion + '?periode_id=' + current + '&status=SUDAH_ACC', completionMentor), 200);
+      assert.equal(filtered.pagination.total, 0);
+      assert.equal(filtered.summary.BELUM_MEMENUHI, 1);
+      expect(await req(completion + '?periode_id=invalid', completionMentor), 400);
     });
 
     await t.test('F-G: guidance, minimum, atomic completion, repeat and terminal lock', async () => {
@@ -608,12 +647,11 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       const completion = '/api/pembimbing/penyelesaian-ta/' + baru.id + '/acc';
       expect(await req(completion, completionMentor, 'POST', {}), 422);
       expect(await req(completion, owner, 'POST', {}), 403);
-      const ruleResult = expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian', admin, 'POST', {
+      expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian', admin, 'POST', {
         tahap_akademik_id: ta,
         periode_akademik_id: current,
         minimal_bimbingan: 1
-      }), 201);
-      assert.equal(ruleResult.minimal_bimbingan, 1);
+      }), 409, 'ATURAN_TA_TETAP');
       const session = expect(await req(path, owner, 'POST', {
         jenis_bimbingan: 'ONLINE'
       }), 201);
@@ -622,17 +660,38 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       expect(await req(path + '/' + session.id + '/kirim', owner, 'POST', {
         ringkasan: 'Hasil pengujian penelitian TA.'
       }), 200);
+      const supervisorQueue = '/api/pembimbing/bimbingan-ta?pengajuan_id=' + baru.id + '&status_bimbingan=MENUNGGU_VALIDASI';
+      const queue = expect(await req(supervisorQueue, completionMentor), 200);
+      assert.deepEqual(queue.items.map((item) => item.id), [session.id]);
+      assert.deepEqual(expect(await req(supervisorQueue, previousMentor), 200).items, []);
+      expect(await req(supervisorQueue, owner), 403);
       expect(await req('/api/pembimbing/bimbingan-ta/' + session.id, completionMentor), 200);
       expect(await req('/api/pembimbing/bimbingan-ta/' + session.id + '/keputusan', completionMentor, 'POST', {
         hasil: 'TERVALIDASI',
         expected_versi_pengiriman: 1
       }), 200);
+      const addValidatedSessions = (count) => db.bimbingan.createMany({
+        data: Array.from({ length: count }, () => ({
+          pengajuan_id: baru.id, jenis_bimbingan: 'ONLINE', status_bimbingan: 'TERVALIDASI', versi_pengiriman_terakhir: 1,
+        })),
+      });
+      await addValidatedSessions(8);
+      const progress = expect(await req(path + '/progres', owner), 200);
+      assert.equal(progress.minimal_bimbingan, 10);
+      assert.equal(progress.jumlah.tervalidasi, 9);
+      assert.equal(progress.memenuhi_minimum, false);
+      expect(await req(completion, completionMentor, 'POST', {}), 422, 'MINIMAL_BIMBINGAN_BELUM_TERPENUHI');
+      await addValidatedSessions(1);
       const ready = expect(await req('/api/pembimbing/penyelesaian-ta/' + baru.id, completionMentor), 200);
       assert.equal(ready.status, 'SIAP_ACC');
+      assert.equal(ready.aturan, null);
+      assert.equal(ready.requirements.bimbingan.minimal, 10);
       const completed = expect(await req(completion, completionMentor, 'POST', {
         catatan_penyelesaian: 'Penelitian selesai.'
       }), 201);
       assert.equal(completed.already_completed, false);
+      assert.equal(completed.minimal_bimbingan_saat_acc, 10);
+      assert.equal(completed.jumlah_bimbingan_saat_acc, 10);
       assert.equal(expect(await req(completion, completionMentor, 'POST', {}), 200).already_completed, true);
       expect(await req(path, owner, 'POST', {
         jenis_bimbingan: 'ONLINE'
@@ -649,7 +708,21 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
           pengajuan_id: baru.id
         }
       }), 1);
-      expect(await req('/api/mahasiswa/penyelesaian-ta/' + baru.id, owner), 200);
+      const proof = expect(await req('/api/mahasiswa/penyelesaian-ta/' + baru.id, owner), 200);
+      assert.equal(proof.penyelesaian.id, completed.penyelesaian_id);
+      const mentorProof = expect(await req('/api/pembimbing/penyelesaian-ta/' + baru.id, completionMentor), 200);
+      assert.equal(mentorProof.penyelesaian.id, proof.penyelesaian.id);
+      assert.equal(mentorProof.is_eligible, false);
+      const closedGuidance = expect(await req('/api/pembimbing/bimbingan-ta/mahasiswa/' + owner.profileId, completionMentor), 200);
+      assert.equal(closedGuidance.pengajuan.find((item) => item.id === baru.id).boleh_validasi, false);
+      expect(await req('/api/pembimbing/penyelesaian-ta/' + baru.id, previousMentor), 404);
+      const readOnly = expect(await req(GUIDANCE_CONTEXT + '?pengajuan_id=' + baru.id, owner), 200);
+      assert.equal(readOnly.status_pengerjaan, 'SELESAI');
+      assert.equal(readOnly.bimbingan_aktif, false);
+      const list = expect(await req(path, owner), 200);
+      assert.ok(list.items.some((item) => item.id === session.id));
+      assert.equal(list.progres.jumlah.tervalidasi, 10);
+      assert.equal(expect(await req(GUIDANCE_CONTEXT, owner), 200).id, lanjut.id);
       assert.equal(await db.pengajuan.count({
         where: {
           pengajuan_prasyarat_id: baru.id
@@ -717,21 +790,33 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
         expected_penugasan_id: mentor.id,
         alasan: 'Rotasi dosen.'
       }), 409, 'SUPERVISION_STARTED');
-      expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian', admin, 'POST', {
-        tahap_akademik_id: ta,
-        periode_akademik_id: later,
-        minimal_bimbingan: 2
-      }), 201);
+      const legacyRule = await db.aturanPenyelesaianTahap.create({ data: {
+        tahap_akademik_id: ta, periode_akademik_id: later, minimal_bimbingan: 2,
+        is_aktif: false, keterangan_syarat_lain: 'Aturan lama', ditetapkan_oleh_user_id: admin.id,
+      } });
+      expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian/' + legacyRule.id, admin, 'PATCH', {
+        minimal_bimbingan: 1
+      }), 409, 'ATURAN_TA_TETAP');
+      await db.bimbingan.createMany({ data: Array.from({ length: 8 }, () => ({
+        pengajuan_id: lanjut.id, jenis_bimbingan: 'ONLINE', status_bimbingan: 'TERVALIDASI', versi_pengiriman_terakhir: 1,
+      })) });
       const batch = () => req('/api/pembimbing/penyelesaian-ta/acc-bulk', completionMentor, 'POST', {
         pengajuan_ids: [baru.id, lanjut.id]
       });
       const results = await Promise.all([batch(), batch()]);
       assert.deepEqual(results.map(r => expect(r, 200).processed_new).sort(), [0, 1]);
+      const completed = await db.penyelesaianTahap.findUniqueOrThrow({ where: { pengajuan_id: lanjut.id } });
+      assert.equal(completed.aturan_penyelesaian_tahap_id, legacyRule.id);
+      assert.equal(completed.minimal_bimbingan_saat_acc, 10);
+      assert.equal((await db.aturanPenyelesaianTahap.findUniqueOrThrow({ where: { id: legacyRule.id } })).minimal_bimbingan, 2);
       assert.equal(await db.penyelesaianTahap.count({
         where: {
           pengajuan_id: lanjut.id
         }
       }), 1);
+      const studentAttachment = path + '/' + offline.id + '/lampiran/' + attachment.id + '/file';
+      expect(await req(studentAttachment, outsider), 404);
+      assert.deepEqual((await req(studentAttachment, owner)).body, bytes);
       expect(await decide(online.id, 'TERVALIDASI', 1), 409);
       expect(await req(ROOT + '/' + lanjut.id + '/riwayat', owner), 200);
     });
@@ -849,6 +934,26 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
           }
         }
       }), 2);
+      const detail = expect(await rv('/pengajuan/' + a.id, secondReviewer), 200);
+      assert.notEqual(detail.versi_proposal.id, a.proposal.id);
+      assert.notEqual(detail.versi_proposal.versi_topik_id, a.versi_topik.id);
+      assert.equal(detail.versi_proposal.nomor_versi, 2);
+      assert.equal(detail.review_saya, 'BELUM_DIREVIEW');
+      assert.ok(detail.riwayat_saya.some((row) => row.hasil_review === 'TIDAK_LAYAK'));
+      assert.equal((await rv('/pengajuan/' + a.id + '/proposal/file', secondReviewer)).status, 200);
+      const pdfPath = REVIEW + '/pengajuan/' + a.id + '/proposal/file?tahap=TA&expected_dokumen_pengajuan_id=';
+      expect(await req(pdfPath + a.proposal.id, secondReviewer), 409, 'STALE_PROPOSAL');
+      expect(await req(pdfPath + 'invalid', secondReviewer), 400, 'VALIDATION_ERROR');
+      const currentPdf = await req(pdfPath + detail.versi_proposal.id, secondReviewer);
+      assert.equal(currentPdf.status, 200);
+      assert.equal(currentPdf.headers.get('cache-control'), 'private, no-store');
+      expect(await rv('/pengajuan/' + a.id + '/review', secondReviewer, 'POST', {
+        hasil_review: 'LAYAK',
+        expected_dokumen_pengajuan_id: detail.versi_proposal.id,
+        expected_versi_topik_id: detail.versi_proposal.versi_topik_id,
+      }), 200);
+      const { items: history } = expect(await rv('/pengajuan/' + a.id + '/riwayat', secondReviewer), 200);
+      assert.deepEqual(history.map((row) => row.hasil_review), ['TIDAK_LAYAK', 'LAYAK']);
     });
     await t.test('H16-H17: closed disposition, pending draft, concurrency and idempotent retry', async () => {
       const a = await preparedTarget('S');
@@ -1057,7 +1162,7 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
             update: scheduleInput(-1, 1)
           });
           expect(await req(WORKSPACE + '/jadwal/' + period + '?tahap=' + stage, kaprodi, 'PUT', scheduleInput(-1, 1)), 200);
-          expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian', admin, 'POST', {
+          if (stage !== 'TA') expect(await req('/api/admin-prodi/konfigurasi/aturan-penyelesaian', admin, 'POST', {
             tahap_akademik_id: stageId,
             periode_akademik_id: period,
             minimal_bimbingan: 1
@@ -1085,6 +1190,9 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
           hasil: 'TERVALIDASI',
           expected_versi_pengiriman: 1
         }), 200);
+        if (stage === 'TA') await db.bimbingan.createMany({ data: Array.from({ length: 9 }, () => ({
+          pengajuan_id: applicationId, jenis_bimbingan: 'ONLINE', status_bimbingan: 'TERVALIDASI', versi_pengiriman_terakhir: 1,
+        })) });
         expect(await req('/api/pembimbing/penyelesaian-' + stage.toLowerCase() + '/' + applicationId + '/acc', completionMentor, 'POST', {}), 201);
       }
       async function kpApplicant(actor, period) {

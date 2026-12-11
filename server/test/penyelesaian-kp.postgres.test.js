@@ -217,6 +217,15 @@ test('Fase J HTTP dan transaksi PostgreSQL TEST', {
       assert.equal(filtered.body.data.pagination.total, 3);
       assert.equal(filtered.body.data.items.length, 2);
       assert.ok(filtered.body.data.items.every((row) => row.status === 'SIAP_ACC'));
+      assert.equal(filtered.body.data.summary.SIAP_ACC, 3);
+      assert.ok(filtered.body.data.summary.BELUM_MEMENUHI > 0);
+      assert.ok(filtered.body.data.periods.some((period) => period.id === later));
+      const periodList = await req(supervisor + '?periode_id=' + later, mentor);
+      assert.equal(periodList.status, 200, JSON.stringify(periodList.body));
+      assert.ok(periodList.body.data.items.some((row) => row.pengajuan_id === byPeriod));
+      assert.ok(periodList.body.data.items.every((row) => row.periode.id === later));
+      assert.equal(periodList.body.data.summary.KONFIGURASI_BELUM_LENGKAP, 1);
+      assert.equal((await req(supervisor + '?periode_id=invalid', mentor)).status, 400);
       const emptyPage = await req(supervisor + '?search=Owner&status=SIAP_ACC&limit=2&page=3', mentor);
       assert.equal(emptyPage.body.data.pagination.total, 3);
       assert.deepEqual(emptyPage.body.data.items, []);

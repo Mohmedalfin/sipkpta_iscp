@@ -1,4 +1,5 @@
 import { continuationScope } from './continuation-policy.service.js';
+import { TA_POLICY } from './ta-policy.service.js';
 import { Prisma } from '@prisma/client';
 import { regularFinalizationRows as stageFinalizationRows, readRegularFinalization as getStageFinalization } from './shared/finalisasi-readiness-core.service.js';
 import { lockApplication } from './pengajuan-lock.service.js';
@@ -62,11 +63,20 @@ async function application(db, id, actorId, actor, stage) {
   return row;
 }
 
+function isOpenForGuidance(row) {
+  return row.status_pengajuan === 'ACC' && !row.penyelesaian_tahap &&
+    !['SELESAI', 'DITUTUP'].includes(row.status_pengerjaan) && row.penugasan_dosen.length === 1;
+}
+
+async function canModifyGuidance(db, row, stage) {
+  if (!isOpenForGuidance(row)) return false;
+  if (stage === 'KP') return true;
+  const readiness = await getStageFinalization(db, row.id, undefined, stage);
+  return Boolean(readiness?.is_ready && readiness.pembimbing_valid);
+}
+
 async function assertActive(db, row, stage) {
-  const iscp = stage !== 'KP' ? await getStageFinalization(db, row.id, undefined, stage) : null;
-  if ((stage !== 'KP' && (!iscp?.is_ready || !iscp.pembimbing_valid)) ||
-      row.status_pengajuan !== 'ACC' || row.penyelesaian_tahap ||
-      ['SELESAI', 'DITUTUP'].includes(row.status_pengerjaan) || row.penugasan_dosen.length !== 1) {
+  if (!await canModifyGuidance(db, row, stage)) {
     throw new BimbinganError(409, 'BIMBINGAN_UNAVAILABLE', 'Pengajuan belum siap untuk bimbingan atau sudah selesai.');
   }
 }
@@ -89,7 +99,8 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
     const row = await db.pengajuan.findFirst({ where: { id: target.id, ...scope }, select: { ...select, status_pengerjaan: true } });
     if (!row) return null;
     const { penugasan_dosen, ...summary } = row;
-    return { ...summary, pembimbing: penugasan_dosen[0] ?? null, bimbingan_aktif: target.available };
+    return { ...summary, pembimbing: penugasan_dosen[0] ?? null,
+      bimbingan_aktif: target.available && (stage !== 'TA' || penugasan_dosen.length === 1) };
   }
   const active = await db.pengajuan.findFirst({ where: { ...scope, status_pengajuan: 'ACC',
     penyelesaian_tahap: null, OR: [{ status_pengerjaan: null }, { status_pengerjaan: { notIn: ['SELESAI', 'DITUTUP'] } }],
@@ -367,20 +378,21 @@ export async function bulkValidate(db, userId, items, stage = 'KP') {
 }
 
 export async function progress(db, userId, pengajuanId, stage = 'KP') {
-  return progressForApplication(db, await application(db, pengajuanId, userId, 'student', stage));
+  return progressForApplication(db, await application(db, pengajuanId, userId, 'student', stage), stage);
 }
 
-async function progressForApplication(db, pengajuan) {
+async function progressForApplication(db, pengajuan, stage) {
   const pengajuanId = pengajuan.id;
   const [counts, rule] = await Promise.all([
     db.bimbingan.groupBy({ by: ['status_bimbingan'], where: { pengajuan_id: pengajuanId }, _count: { id: true } }),
-    db.aturanPenyelesaianTahap.findUnique({ where: { tahap_akademik_id_periode_akademik_id: {
+    stage === TA_POLICY.stage ? null : db.aturanPenyelesaianTahap.findUnique({ where: { tahap_akademik_id_periode_akademik_id: {
       tahap_akademik_id: pengajuan.tahap_akademik_id,
       periode_akademik_id: pengajuan.periode_akademik_id } },
     select: { minimal_bimbingan: true, is_aktif: true } }),
   ]);
   const count = (status) => counts.find((row) => row.status_bimbingan === status)?._count.id || 0;
-  const minimum = rule?.is_aktif && rule.minimal_bimbingan > 0 ? rule.minimal_bimbingan : null;
+  const minimum = stage === TA_POLICY.stage ? TA_POLICY.minimumGuidanceSessions
+    : rule?.is_aktif && rule.minimal_bimbingan > 0 ? rule.minimal_bimbingan : null;
   return { pengajuan_id: pengajuanId, jumlah: { tervalidasi: count(BIMBINGAN.VALID),
     menunggu_validasi: count(BIMBINGAN.MENUNGGU), perlu_perbaikan: count(BIMBINGAN.REVISI),
     ditolak: count(BIMBINGAN.DITOLAK), draft: count(BIMBINGAN.DRAFT) },
@@ -411,7 +423,7 @@ export async function listStudent(db, userId, pengajuanId, query, stage = 'KP') 
     db.bimbingan.findMany({ where, select: listSelect, orderBy: { id: 'desc' },
       skip: (query.page - 1) * query.limit, take: query.limit }),
     db.bimbingan.count({ where }),
-    progressForApplication(db, pengajuan),
+    progressForApplication(db, pengajuan, stage),
   ]);
   return { items: items.map(publicItem), pagination: { page: query.page, limit: query.limit,
     total, total_pages: Math.ceil(total / query.limit) }, progres };
@@ -420,6 +432,86 @@ export async function listStudent(db, userId, pengajuanId, query, stage = 'KP') 
 function supervisorApplicationScope(profile, stage) {
   return { ...stageScope(stage), ...(stage !== 'KP' ? { mahasiswa: { program_studi_id: profile.program_studi_id } } : {}),
     penugasan_dosen: { some: { ...activeSupervisor, dosen_id: profile.id } } };
+}
+
+const rosterStudent = { id: true, nim: true, nama_lengkap: true };
+const rosterPeriod = { id: true, tahun_ajaran: true, semester: true };
+
+export async function listSupervisorStudents(db, userId, { page, limit, q, periode_id }, stage = 'KP') {
+  const scope = supervisorApplicationScope(await supervisorProfile(db, userId), stage);
+  const applications = { ...scope, ...(periode_id ? { periode_akademik_id: periode_id } : {}) };
+  const search = q?.replace(/[\\%_]/g, '\\$&');
+  const where = {
+    pengajuan: { some: applications },
+    ...(search ? { OR: [
+      { nama_lengkap: { contains: search, mode: 'insensitive' } },
+      { nim: { contains: search, mode: 'insensitive' } },
+    ] } : {}),
+  };
+  const [students, total, periods] = await Promise.all([
+    db.mahasiswa.findMany({ where, select: { ...rosterStudent, pengajuan: {
+      where: applications, select: { id: true, periode_akademik_id: true,
+        versi_topik: { select: { judul_penelitian: true } } },
+      orderBy: [{ periode_akademik: { tanggal_mulai: 'desc' } }, { id: 'desc' }],
+    } }, orderBy: [{ nama_lengkap: 'asc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit }),
+    db.mahasiswa.count({ where }),
+    db.periodeAkademik.findMany({ where: { pengajuan: { some: scope } }, select: rosterPeriod,
+      orderBy: [{ tanggal_mulai: 'desc' }, { id: 'desc' }] }),
+  ]);
+  const applicationIds = students.flatMap(({ pengajuan }) => pengajuan.map(({ id }) => id));
+  const counts = applicationIds.length ? await db.bimbingan.groupBy({
+    by: ['pengajuan_id', 'status_bimbingan'],
+    where: { pengajuan_id: { in: applicationIds }, pengajuan: applications, status_bimbingan: submittedBimbingan },
+    _count: { _all: true },
+  }) : [];
+  const totals = new Map();
+  for (const { pengajuan_id, status_bimbingan, _count } of counts) {
+    const count = totals.get(pengajuan_id) ?? { total: 0, pending: 0 };
+    count.total += _count._all;
+    if (status_bimbingan === BIMBINGAN.MENUNGGU) count.pending += _count._all;
+    totals.set(pengajuan_id, count);
+  }
+  const periodsById = new Map(periods.map((period) => [period.id, period]));
+  const items = students.map(({ pengajuan, ...student }) => ({
+    ...student,
+    periode: [...new Set(pengajuan.map((row) => row.periode_akademik_id))]
+      .map((id) => periodsById.get(id)).filter(Boolean),
+    pengajuan: pengajuan.map(({ id, periode_akademik_id, versi_topik }) => ({
+      id, periode_akademik_id, judul_penelitian: versi_topik?.judul_penelitian ?? null,
+    })),
+    jumlah_sesi: pengajuan.reduce((sum, { id }) => sum + (totals.get(id)?.total ?? 0), 0),
+    menunggu_validasi: pengajuan.reduce((sum, { id }) => sum + (totals.get(id)?.pending ?? 0), 0),
+  }));
+  return { items, periode: periods, pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } };
+}
+
+export async function detailSupervisorStudent(db, userId, mahasiswaId, stage = 'KP') {
+  const scope = supervisorApplicationScope(await supervisorProfile(db, userId), stage);
+  const student = await db.mahasiswa.findFirst({
+    where: { id: mahasiswaId, pengajuan: { some: scope } },
+    select: { ...rosterStudent, pengajuan: {
+      where: scope, orderBy: [{ periode_akademik: { tanggal_mulai: 'desc' } }, { id: 'desc' }],
+      select: { id: true, nomor_pengajuan: true, status_pengajuan: true, status_pengerjaan: true,
+        periode_akademik: { select: rosterPeriod },
+        penyelesaian_tahap: { select: { id: true } },
+        penugasan_dosen: { where: activeSupervisor, select: { id: true } },
+      },
+    } },
+  });
+  if (!student?.pengajuan.length) throw notFound();
+  const openIds = student.pengajuan.filter(isOpenForGuidance).map(({ id }) => id);
+  const eligible = stage === 'KP' || !openIds.length ? openIds : (await db.$queryRaw(Prisma.sql`
+    ${stageFinalizationRows(Prisma.sql`p.id IN (${Prisma.join(openIds)})`, stage)}
+    SELECT id FROM classified WHERE is_ready AND pembimbing_valid`)).map(({ id }) => id);
+  const eligibleIds = new Set(eligible);
+  return {
+    id: student.id,
+    nim: student.nim,
+    nama_lengkap: student.nama_lengkap,
+    pengajuan: student.pengajuan.map(({ id, nomor_pengajuan, periode_akademik }) => ({
+      id, nomor_pengajuan, periode_akademik, boleh_validasi: eligibleIds.has(id),
+    })),
+  };
 }
 
 export async function supervisorSummary(db, userId, stage = 'KP') {
@@ -473,10 +565,9 @@ export async function detailSupervisor(db, userId, id, stage = 'KP') {
   const item = await db.bimbingan.findUnique({ where: { id, status_bimbingan: submittedBimbingan } });
   if (!item) throw notFound();
   const pengajuan = await application(db, item.pengajuan_id, userId, 'supervisor', stage);
-  const editable = stage === 'KP' || (!pengajuan.penyelesaian_tahap &&
-    !['SELESAI', 'DITUTUP'].includes(pengajuan.status_pengerjaan));
   const result = publicItem(item);
-  return { ...result, boleh_validasi: result.boleh_validasi && editable, riwayat: await history(db, id) };
+  const editable = result.boleh_validasi && await canModifyGuidance(db, pengajuan, stage);
+  return { ...result, boleh_validasi: editable, riwayat: await history(db, id) };
 }
 
 export async function historyStudent(db, userId, pengajuanId, id, stage = 'KP') {

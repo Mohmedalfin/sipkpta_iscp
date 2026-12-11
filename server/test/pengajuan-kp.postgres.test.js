@@ -979,6 +979,7 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         { page: 2, limit: 1, total: 3, total_pages: 3 });
       assert.equal(secondReviewerPage.body.data.items.length, 1);
       assert.equal(secondReviewerPage.body.data.jumlah_eligible_bulk, 3);
+      assert.deepEqual(secondReviewerPage.body.data.summary, { BELUM_DIREVIEW: 3, LAYAK: 0, TIDAK_LAYAK: 0 });
       const reviewDetailD = await reviewerRequest(base, reviewerTokenC,
         `/pengajuan/${applicationD}`);
       assert.equal(reviewDetailD.status, 200);

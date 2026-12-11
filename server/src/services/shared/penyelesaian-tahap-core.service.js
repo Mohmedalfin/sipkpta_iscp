@@ -1,5 +1,6 @@
 import { publishApplicationChanges } from '../realtime.service.js';
 import { lockApplication } from '../pengajuan-lock.service.js';
+import { TA_POLICY } from '../ta-policy.service.js';
 import { COMPLETED, COMPLETION_HISTORY, completionReasonMessage, lockStageCompletionRules, presentReadiness, readStageReadiness } from './penyelesaian-readiness-core.service.js';
 class CompletionError extends Error {
   constructor(status, code, message, details) {
@@ -114,6 +115,30 @@ function rejectApproval(errors, bulk) {
   if (error.code === 'PENGAJUAN_TIDAK_DITEMUKAN') throw inaccessible();
   throw new CompletionError(stateConflicts.has(error.code) ? 409 : 422, error.code, completionReasonMessage(error.code) ?? 'Pengajuan telah diselesaikan oleh pembimbing lain.', error);
 }
+async function ensureTaRuleReferences(tx, rows, actorId) {
+  const missing = rows.filter(row => row.status === 'SIAP_ACC' && row.aturan_id === null);
+  if (!missing.length) return;
+
+  const stageId = missing[0].tahap_akademik_id;
+  const periods = [...new Set(missing.map(row => row.periode_akademik_id))].sort((a, b) => a - b);
+  // Bukti ACC membutuhkan FK aturan per periode, meski minimum TA tetap berasal dari kebijakan.
+  await tx.aturanPenyelesaianTahap.createMany({
+    data: periods.map(period => ({
+      tahap_akademik_id: stageId,
+      periode_akademik_id: period,
+      minimal_bimbingan: TA_POLICY.minimumGuidanceSessions,
+      ditetapkan_oleh_user_id: actorId,
+    })),
+    skipDuplicates: true,
+  });
+  const rules = await tx.aturanPenyelesaianTahap.findMany({
+    where: { tahap_akademik_id: stageId, periode_akademik_id: { in: periods } },
+    select: { id: true, periode_akademik_id: true },
+  });
+  const ruleIds = new Map(rules.map(rule => [rule.periode_akademik_id, rule.id]));
+  for (const row of missing) row.aturan_id = ruleIds.get(row.periode_akademik_id);
+}
+
 export async function approveStageCompletion(db, actor, ids, note, {
   bulk = false,
   stage = 'KP'
@@ -125,9 +150,10 @@ export async function approveStageCompletion(db, actor, ids, note, {
   try {
     const result = await db.$transaction(async tx => {
       for (const id of sortedIds) await lockApplication(tx, id);
-      const rules = await lockStageCompletionRules(tx, actor, sortedIds, stage);
+      const fixedMinimum = stage === TA_POLICY.stage;
+      const rules = fixedMinimum ? null : await lockStageCompletionRules(tx, actor, sortedIds, stage);
       const rows = await readStageReadiness(tx, actor, sortedIds, stage);
-      if (rows.some(row => row.status === 'SIAP_ACC' && !rules.has(row.aturan_id))) {
+      if (rules && rows.some(row => row.status === 'SIAP_ACC' && !rules.has(row.aturan_id))) {
         throw new CompletionError(409, 'CONCURRENT_UPDATE', 'Aturan penyelesaian berubah. Muat ulang dan coba lagi.', bulk ? {
           processed_new: 0,
           errors: []
@@ -136,6 +162,7 @@ export async function approveStageCompletion(db, actor, ids, note, {
       const byId = new Map(rows.map(row => [row.id, row]));
       const errors = ids.map(id => approvalProblem(id, byId.get(id), actor)).filter(Boolean);
       if (errors.length) rejectApproval(errors, bulk);
+      if (fixedMinimum) await ensureTaRuleReferences(tx, rows, actor.id);
       const results = [];
       for (const id of ids) results.push(await completeOne(tx, byId.get(id), actor, note));
       if (!bulk) return results[0];
@@ -151,10 +178,8 @@ export async function approveStageCompletion(db, actor, ids, note, {
       isolationLevel: 'ReadCommitted',
       timeout: 15000
     });
-    if (stage !== 'KP') {
-      const changed = (bulk ? result.results : [result]).filter(item => !item.already_completed);
-      await publishApplicationChanges(db, changed.map(item => item.pengajuan_id), 'bimbingan.updated');
-    }
+    const changed = (bulk ? result.results : [result]).filter(item => !item.already_completed);
+    await publishApplicationChanges(db, changed.map(item => item.pengajuan_id), 'bimbingan.updated');
     return result;
   } catch (error) {
     if (['P2002', 'P2034'].includes(error.code)) {
