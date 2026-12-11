@@ -5,6 +5,7 @@ import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { IconCalendar } from '../../components/common/Icons.jsx';
 import { AdminDashboardHero, AdminDashboardMetrics, AdminDashboardQueues, AdminDashboardSchedules,
   AdminDashboardShortcuts } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
+import AdminDashboardProgress from '../../components/admin-prodi/dashboard/AdminDashboardProgress.jsx';
 import useAdminDashboard from '../../hooks/useAdminDashboard.js';
 import { formatGuidancePeriod } from '../../utils/bimbinganFormat.js';
 
@@ -12,14 +13,14 @@ export default function DashboardAdminProdiPage() {
   const dashboard = useAdminDashboard();
   const [entered, setEntered] = useState(false);
   if (!entered && !dashboard.pending) setEntered(true);
-  const { period, options, setSelection, queues, personalQueue } = dashboard;
+  const { period, options, setSelection, queues, personalQueue, allQueues } = dashboard;
 
   return (
     <div className="@container/admin-dashboard mx-auto w-full max-w-screen-2xl">
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Dashboard Admin Prodi</h1>
-          <p className="mt-1 text-sm text-secondary">Pantau antrean verifikasi dan jadwal pengajuan akademik.</p>
+          <p className="mt-1 text-sm text-secondary">Pantau antrean verifikasi, progres penyelesaian, dan jadwal pengajuan akademik.</p>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="admin-dashboard-period" className="sr-only">Periode Akademik</label>
@@ -45,12 +46,13 @@ export default function DashboardAdminProdiPage() {
         </div>
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
-          <AdminDashboardHero period={period} personalQueue={personalQueue} queues={queues} />
+          <AdminDashboardHero period={period} allQueues={allQueues} queues={queues} />
           <AdminDashboardMetrics personalQueue={personalQueue} queues={queues} />
           <div className="grid gap-4 @min-[850px]/admin-dashboard:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <AdminDashboardQueues personalQueue={personalQueue} queues={queues} />
+            <AdminDashboardQueues allQueues={allQueues} />
             <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
           </div>
+          <AdminDashboardProgress queues={allQueues} />
           <AdminDashboardShortcuts />
         </div>
       )}

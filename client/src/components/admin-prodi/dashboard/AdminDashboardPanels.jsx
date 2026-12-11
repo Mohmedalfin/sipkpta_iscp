@@ -1,29 +1,21 @@
 import { Link } from 'react-router-dom';
 import { IconAcademicCap, IconArrowRight, IconCalendar, IconClipboardCheck, IconClock, IconDatabase,
   IconDocumentText, IconUsers } from '../../common/Icons.jsx';
-import { panelClass, primaryClass } from '../../common/WorkspaceUi.jsx';
+import { DashboardHeading, dashboardPanelClass, primaryClass } from '../../common/WorkspaceUi.jsx';
 import { formatDateTime, formatGuidancePeriod } from '../../../utils/bimbinganFormat.js';
-import { adminQueueTotal, priorityAdminQueue } from '../../../utils/adminDashboard.js';
+import { adminQueueTotal, formatQueueCount, priorityAdminQueue } from '../../../utils/adminDashboard.js';
 
-const panel = panelClass + ' h-full min-w-0 shadow-2xs';
 const scheduleLabels = {
   DIBUKA: 'Pendaftaran dibuka', BELUM_DIBUKA: 'Belum dibuka', DITUTUP: 'Pendaftaran ditutup', NONAKTIF: 'Jadwal nonaktif',
 };
 const settingsPath = '/admin-prodi/pengaturan-akademik';
 
-function PanelHeading({ icon: Icon, children }) {
-  return <h2 className="flex items-center gap-2.5 text-base font-bold text-ink">
-    <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />{children}
-  </h2>;
-}
-
-export function AdminDashboardHero({ period, personalQueue, queues }) {
-  const workQueues = [personalQueue, ...queues];
-  const priority = priorityAdminQueue(workQueues);
-  const total = adminQueueTotal(workQueues, 'perluDiperiksa');
+export function AdminDashboardHero({ period, allQueues, queues }) {
+  const priority = priorityAdminQueue(allQueues);
+  const total = adminQueueTotal(allQueues, 'perluDiperiksa');
   const decisions = adminQueueTotal(queues, 'siapPutusan');
   return (
-    <section aria-label="Ringkasan pekerjaan" className={panel + ' flex items-center justify-between gap-6 border-brand/20 bg-linear-to-br from-brand-soft to-blue-100'}>
+    <section aria-label="Ringkasan pekerjaan" className={dashboardPanelClass + ' flex items-center justify-between gap-6 border-brand/20 bg-linear-to-br from-brand-soft to-blue-100'}>
       <div className="min-w-0">
         <p className="inline-flex rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand-pressed">
           {period ? formatGuidancePeriod(period) : 'Periode akademik belum dipilih'}
@@ -53,7 +45,7 @@ export function AdminDashboardMetrics({ personalQueue, queues }) {
   ];
   return <section aria-label="Ringkasan antrean" className="grid gap-3 @min-[640px]/admin-dashboard:grid-cols-3">
     {metrics.map(({ title, value, Icon, description }) => (
-      <article key={title} className={panel + ' flex min-h-32 flex-col justify-between gap-4 @min-[640px]/admin-dashboard:min-h-40'}>
+      <article key={title} className={dashboardPanelClass + ' flex min-h-32 flex-col justify-between gap-4 @min-[640px]/admin-dashboard:min-h-40'}>
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
             <Icon className="size-5" />
@@ -61,7 +53,7 @@ export function AdminDashboardMetrics({ personalQueue, queues }) {
           <div>
             <h2 className="text-xs font-medium leading-snug text-secondary">{title}</h2>
             <p className="mt-1.5 break-all text-3xl font-extrabold leading-none tracking-tight text-ink tabular-nums
-              @min-[640px]/admin-dashboard:text-4xl">{value ?? '—'}</p>
+              @min-[640px]/admin-dashboard:text-4xl">{formatQueueCount(value)}</p>
           </div>
         </div>
         <p className="text-xs text-secondary">{value == null ? 'Data belum tersedia' : description}</p>
@@ -70,25 +62,31 @@ export function AdminDashboardMetrics({ personalQueue, queues }) {
   </section>;
 }
 
-export function AdminDashboardQueues({ personalQueue, queues }) {
+const queueColumns = [
+  { key: 'perluDiperiksa', label: 'Perlu Diperiksa' },
+  { key: 'perluPerbaikan', label: 'Menunggu Perbaikan' },
+  { key: 'siapPutusan', label: 'Siap Diputuskan' },
+];
+
+export function AdminDashboardQueues({ allQueues }) {
   return (
-    <section className={panel} aria-label="Antrean verifikasi">
-      <PanelHeading icon={IconClipboardCheck}>Antrean Verifikasi</PanelHeading>
+    <section className={dashboardPanelClass} aria-label="Antrean verifikasi">
+      <DashboardHeading icon={IconClipboardCheck}>Antrean Verifikasi</DashboardHeading>
       <div tabIndex={0} role="region" aria-label="Daftar antrean verifikasi"
         className="scrollbar-thin mt-3 overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-brand">
         <table className="w-full min-w-max whitespace-nowrap text-left text-sm">
           <thead className="bg-brand-soft text-xs text-ink"><tr>
             <th scope="col" className="px-3 py-2.5">Antrean</th>
-            <th scope="col" className="px-3 py-2.5 text-right">Perlu Diperiksa</th>
-            <th scope="col" className="px-3 py-2.5 text-right">Siap Diputuskan</th>
+            {queueColumns.map(({ key, label }) => <th key={key} scope="col" className="px-3 py-2.5 text-right">{label}</th>)}
             <th scope="col" className="px-3 py-2.5"><span className="sr-only">Aksi</span></th>
           </tr></thead>
           <tbody className="divide-y divide-line">
-            {[personalQueue, ...queues].map((queue) => (
+            {allQueues.map((queue) => (
               <tr key={queue.code}>
                 <th scope="row" className="px-3 py-2.5 font-semibold text-ink">{queue.code}</th>
-                <td className="px-3 py-2.5 text-right tabular-nums text-secondary">{queue.perluDiperiksa ?? '—'}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-secondary">{queue.siapPutusan ?? '—'}</td>
+                {queueColumns.map(({ key }) => <td key={key} className="px-3 py-2.5 text-right tabular-nums text-secondary">
+                  {formatQueueCount(queue[key])}
+                </td>)}
                 <td className="px-3 py-2.5 text-right">
                   <Link to={queue.to} aria-label={`Buka antrean ${queue.code}`}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-pressed hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
@@ -100,15 +98,20 @@ export function AdminDashboardQueues({ personalQueue, queues }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-muted">Antrean Data Diri mencakup seluruh Prodi. Antrean pengajuan mengikuti periode yang dipilih.</p>
+      <ul className="mt-2 space-y-1 text-xs text-muted">
+        <li>Antrean Data Diri mencakup seluruh Prodi. Antrean pengajuan mengikuti periode yang dipilih.</li>
+        <li>Menunggu Perbaikan berarti hasil pemeriksaan meminta mahasiswa memperbaiki data, berkas, atau nilai. Satu pengajuan
+          dapat tercatat di Perlu Diperiksa dan Menunggu Perbaikan sekaligus bila berkas dan nilainya berbeda status.</li>
+        <li>Tanda — berarti kolom tidak berlaku untuk antrean tersebut atau datanya belum tersedia.</li>
+      </ul>
     </section>
   );
 }
 
 export function AdminDashboardSchedules({ schedules, period, ready }) {
   return (
-    <section className={panel} aria-label="Jadwal dan tenggat">
-      <PanelHeading icon={IconCalendar}>Jadwal &amp; Tenggat</PanelHeading>
+    <section className={dashboardPanelClass} aria-label="Jadwal dan tenggat">
+      <DashboardHeading icon={IconCalendar}>Jadwal &amp; Tenggat</DashboardHeading>
       {!period || !ready ? <p className="mt-3 text-sm text-secondary">
         {period ? 'Jadwal belum dapat ditampilkan.' : 'Pilih periode untuk melihat jadwal.'}
       </p> : <ul className="mt-3 divide-y divide-line">
@@ -142,8 +145,8 @@ const shortcuts = [
 ];
 
 export function AdminDashboardShortcuts() {
-  return <section className={panel} aria-label="Akses cepat">
-    <PanelHeading icon={IconArrowRight}>Akses Cepat</PanelHeading>
+  return <section className={dashboardPanelClass} aria-label="Akses cepat">
+    <DashboardHeading icon={IconArrowRight}>Akses Cepat</DashboardHeading>
     <ul className="mt-3 grid gap-2 @min-[420px]/admin-dashboard:grid-cols-2 @min-[850px]/admin-dashboard:grid-cols-4">
       {shortcuts.map(({ label, to, Icon }) => (
         <li key={to}><Link to={to} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm font-semibold text-ink hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
