@@ -87,7 +87,7 @@ export function regularFinalizationRows(filter, stage = 'ISCP') {
       LEFT JOIN versi_topik vt ON vt.id = p.versi_topik_id
       LEFT JOIN topik_penelitian topik ON topik.id = p.topik_penelitian_id
       LEFT JOIN pengajuan kp ON kp.id = p.pengajuan_prasyarat_id AND kp.mahasiswa_id = m.id
-        AND kp.jenis_pengajuan = 'REGULER' AND kp.pilihan_topik IN ('BARU', 'LANJUT')
+        AND kp.jenis_pengajuan IN ('REGULER', 'PERPANJANGAN') AND kp.pilihan_topik IN ('BARU', 'LANJUT')
         AND EXISTS (SELECT 1 FROM tahap_akademik k WHERE k.id = kp.tahap_akademik_id
           AND k.kode_tahap = ${supervisorInheritanceSource(stage)})
       LEFT JOIN penyelesaian_tahap bukti ON bukti.pengajuan_id = kp.id

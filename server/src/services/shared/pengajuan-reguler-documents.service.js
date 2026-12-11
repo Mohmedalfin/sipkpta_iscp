@@ -1,13 +1,16 @@
 import { assertPrivateStorage as assertRegularPrivateStorage } from './proposal-storage.service.js';
 export { assertRegularPrivateStorage };
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { afterApplicationChange } from '../realtime.service.js';
-import { readPrivateDocument, removePrivateDocument, validatePdfDocument, writePrivateDocument } from '../data-diri.service.js';
+import { readPrivateDocument, validatePdfDocument } from '../data-diri.service.js';
 import { ownStudent, serializable } from '../pengajuan-kp.service.js';
 import { lockApplication } from '../pengajuan-lock.service.js';
 import { assertRegularPrerequisite, loadRegularContext } from './pengajuan-reguler-context.service.js';
 import { REGULAR_UPLOAD_LIMIT, RegularApplicationError, regularProposalCode } from './pengajuan-reguler-rules.service.js';
 import { assertRegularEditable, auditRegularRevision, createRegularTopicVersion, regularMutationSelect, ownedRegular } from './pengajuan-reguler-core.service.js';
+import { withNewPdf, writeDocumentVersion } from './pengajuan-file-version.service.js';
+import { historicalProposalScopeSelect } from './academic-execution.service.js';
+import { EXTENSION_APPLICATION, findHistoricalProposal } from './perpanjangan-rules.service.js';
 function allowsDocumentChange(row, stage = 'ISCP') {
   assertRegularEditable(row, stage);
   if (row.status_pengajuan !== 'DRAFT' && !(['DIAJUKAN', 'ACC'].includes(row.status_pengajuan) && row.status_pemeriksaan_berkas === 'BELUM_OK')) {
@@ -34,91 +37,6 @@ function assertSameDocumentPolicy(original, active) {
   const next = active.jenis_dokumen;
   if (original.id !== active.id || type.maks_ukuran_mb !== next.maks_ukuran_mb || type.format_diizinkan.join('|') !== next.format_diizinkan.join('|')) {
     throw new RegularApplicationError(409, 'DOCUMENT_POLICY_CHANGED', 'Persyaratan dokumen sudah berubah.');
-  }
-}
-async function writeDocumentVersion(tx, row, requirement, documentId, {
-  sourceId = null
-} = {}) {
-  const where = {
-    pengajuan_id: row.id,
-    persyaratan_pengajuan_id: requirement.id
-  };
-  const current = await tx.dokumenPengajuan.findFirst({
-    where: {
-      ...where,
-      is_terkini: true
-    },
-    select: {
-      id: true,
-      nomor_versi: true,
-      sumber_dokumen_pengajuan_id: true
-    }
-  });
-  if (sourceId && current?.sumber_dokumen_pengajuan_id === sourceId) return {
-    ...current,
-    idempotent: true
-  };
-  const next = (current?.nomor_versi ?? 0) + 1;
-  if (next > 32767) throw new RegularApplicationError(409, 'VERSION_LIMIT', 'Batas versi dokumen sudah tercapai.');
-  if (current) await tx.dokumenPengajuan.update({
-    where: {
-      id: current.id
-    },
-    data: {
-      is_terkini: false
-    }
-  });
-  const result = await tx.dokumenPengajuan.create({
-    data: {
-      ...where,
-      dokumen_id: documentId,
-      nomor_versi: next,
-      ...(sourceId ? {
-        sumber_dokumen: 'GUNA_ULANG',
-        sumber_dokumen_pengajuan_id: sourceId
-      } : {})
-    },
-    select: {
-      id: true,
-      nomor_versi: true,
-      is_terkini: true,
-      status_pemeriksaan: true,
-      sumber_dokumen_pengajuan_id: true
-    }
-  });
-  // A serializable submit that waited for an upload must re-read the document set.
-  await tx.pengajuan.update({
-    where: {
-      id: row.id
-    },
-    data: {
-      updated_at: new Date()
-    }
-  });
-  return result;
-}
-async function withNewPdf(file, type, action, stage = 'ISCP') {
-  const name = await validatePdfDocument(file, type, REGULAR_UPLOAD_LIMIT);
-  const storageKey = 'pengajuan/' + randomUUID() + '.pdf';
-  await assertRegularPrivateStorage();
-  try {
-    await writePrivateDocument(storageKey, file.buffer);
-    return await action({
-      nama_file_asli: name,
-      storage_key: storageKey,
-      mime_type: 'application/pdf',
-      ukuran_bytes: BigInt(file.buffer.length),
-      checksum_sha256: createHash('sha256').update(file.buffer).digest('hex')
-    });
-  } catch (error) {
-    try {
-      await removePrivateDocument(storageKey, {
-        strict: true
-      });
-    } catch {
-      console.error(`Gagal membersihkan dokumen ${stage} setelah transaksi dibatalkan.`);
-    }
-    throw error;
   }
 }
 export async function uploadRegularDocument(db, userId, id, code, file, stage = 'ISCP') {
@@ -238,24 +156,23 @@ export async function reuseRegularDocument(db, userId, id, code, sourceId, stage
   });
 }
 export async function downloadRegularDocument(db, userId, id, documentId, stage = 'ISCP') {
-  await ownedRegular(db, userId, id, {
-    id: true
-  }, undefined, stage);
-  const link = await db.dokumenPengajuan.findFirst({
+  const row = await ownedRegular(db, userId, id, historicalProposalScopeSelect, undefined, stage, true);
+  const fileSelect = { storage_key: true, nama_file_asli: true, mime_type: true };
+  let link = await db.dokumenPengajuan.findFirst({
     where: {
       id: documentId,
       pengajuan_id: id
     },
     select: {
       dokumen: {
-        select: {
-          storage_key: true,
-          nama_file_asli: true,
-          mime_type: true
-        }
+        select: fileSelect
       }
     }
   });
+  if (!link && row.jenis_pengajuan === EXTENSION_APPLICATION) {
+    const historical = await findHistoricalProposal(db, row, fileSelect);
+    if (historical?.id === documentId) link = historical;
+  }
   if (!link) throw new RegularApplicationError(404, 'DOCUMENT_NOT_FOUND', 'Dokumen tidak ditemukan.');
   await assertRegularPrivateStorage();
   return {

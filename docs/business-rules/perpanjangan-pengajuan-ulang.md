@@ -1,5 +1,7 @@
 # Aturan Bisnis Perpanjangan KP ISCP TA — SIPKITA
 
+> Acuan implementasi terbaru adalah [PRD Backend Pengajuan Perpanjangan](../../PRD_Backend_Pengajuan_Perpanjangan_SIPKITA.md). Untuk `LANJUT`, proposal historis tetap tersedia tanpa review ulang. Untuk `BARU`, proposal baru dan review wajib. Penolakan final tidak mengurangi kesempatan. Pengajuan kembali mengikuti jadwal dan kelayakan yang berlaku. Ketentuan ini menggantikan bagian dokumen historis di bawah yang berbeda.
+
 Dokumen ini mengatur **perpanjangan** Kerja Praktik (KP), Information Systems Capstone Project (ISCP), serta Tugas Akhir (TA) ketika mahasiswa melanjutkan atau harus mengulang tahap pada semester berikutnya. **Tidak ada proses pengajuan ulang terpisah**; seluruh kondisi tersebut memakai alur perpanjangan yang sama dan tetap mempertahankan riwayat pengajuan serta pekerjaan semester lama.
 
 > **Catatan path:** nama file `perpanjangan-pengajuan-ulang.md` dipertahankan sementara sebagai path historis dokumentasi. Istilah pengajuan ulang tidak digunakan sebagai konsep, menu, jenis proses, atau kewenangan terpisah.

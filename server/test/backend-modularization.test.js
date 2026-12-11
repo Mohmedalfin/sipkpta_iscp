@@ -41,6 +41,26 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
     ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
     ['/api/mahasiswa/pengajuan-ta', '/bimbingan/konteks', 'get'],
+    ['/api/admin-prodi/konfigurasi', '/tahap-akademik/:id', 'patch'],
+    ['/api/mahasiswa/perpanjangan', '/eligibility', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/requirements', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/', 'post'],
+    ['/api/mahasiswa/perpanjangan', '/:id', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/:id', 'patch'],
+    ['/api/mahasiswa/perpanjangan', '/:id/documents', 'post'],
+    ['/api/mahasiswa/perpanjangan', '/:id/documents/:documentId/file', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/:id/submit', 'post'],
+    ['/api/mahasiswa/perpanjangan', '/:id/review-sheets/:documentId/file', 'get'],
+    ['/api/mahasiswa/perpanjangan', '/:id/proposal/revision', 'post'],
+    ['/api/kaprodi/perpanjangan', '/', 'get'],
+    ['/api/kaprodi/perpanjangan', '/:id', 'get'],
+    ['/api/kaprodi/perpanjangan', '/:id/documents/:documentId/file', 'get'],
+    ['/api/kaprodi/perpanjangan', '/:id/review-sheets/:documentId/file', 'get'],
+    ['/api/kaprodi/perpanjangan', '/:id/documents/:documentId', 'patch'],
+    ['/api/kaprodi/perpanjangan', '/:id/reviewers', 'post'],
+    ['/api/kaprodi/perpanjangan', '/:id/decision', 'post'],
+    ['/api/reviewer', '/pengajuan/:id/review-sheets/:sheetId/file', 'get'],
     ...['bimbingan', 'bimbingan-iscp', 'bimbingan-ta'].flatMap((path) => [
       ['/api/pembimbing', '/' + path + '/mahasiswa', 'get'],
       ['/api/pembimbing', '/' + path + '/mahasiswa/:mahasiswaId', 'get'],
@@ -48,7 +68,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
   ];
   const addedRoutes = new Set();
   for (const [mount, path, method] of additions) {
-    const matches = routes.filter((route) => route.path === path && route.scope.length === 1
+    const matches = routes.filter((route) => route.path === path && route.methods[method] && route.scope.length === 1
       && new RegExp(route.scope[0]).test(mount));
     assert.equal(matches.length, 1);
     assert.deepEqual({ ...matches[0].methods }, { [method]: true });

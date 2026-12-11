@@ -4,6 +4,7 @@ import {
   listStages, getStage, listDocumentTypes, createDocumentType, updateDocumentType,
   listRequirements, createRequirement, updateRequirement,
   getAvailability, publicSupervisorDispositionSchedules,
+  REQUIREMENT_APPLICATION_TYPES, updateStageExtensionLimit,
 } from '../services/konfigurasi-akademik.service.js';
 import { createKurikulum, getKurikulum, listKurikulum, updateKurikulum } from '../services/kurikulum.service.js';
 
@@ -87,6 +88,8 @@ export const setScheduleActiveController = (prisma, active) => send(withId((_, r
 
 export const listStagesController = (prisma) => send(() => listStages(prisma));
 export const getStageController = (prisma) => send(withId((_, recordId) => getStage(prisma, recordId)));
+export const updateStageExtensionLimitController = (prisma) => send(withId(checkedBody(['maks_perpanjangan'],
+  (request) => updateStageExtensionLimit(prisma, id(request.params.id), request.body.maks_perpanjangan))));
 function pageQuery(query, allowed) {
   if (Object.keys(query).some((key) => !allowed.includes(key))) return null;
   const page = query.page === undefined ? 1 : id(query.page);
@@ -124,7 +127,7 @@ export const listRequirementsController = (prisma) => (request, response, next) 
     request.query.periode !== undefined && !id(request.query.periode) ||
     request.query.tahap !== undefined && !id(request.query.tahap) ||
     request.query.jenis_dokumen !== undefined && !id(request.query.jenis_dokumen) ||
-    request.query.jenis_pengajuan && !['REGULER'].includes(request.query.jenis_pengajuan) ||
+    request.query.jenis_pengajuan && !REQUIREMENT_APPLICATION_TYPES.includes(request.query.jenis_pengajuan) ||
     request.query.pilihan_topik && !['BARU', 'LANJUT'].includes(request.query.pilihan_topik)) return invalid(response);
   const query = { ...pagination, is_aktif, is_wajib, periode: request.query.periode ? id(request.query.periode) : null,
     tahap: request.query.tahap ? id(request.query.tahap) : null,

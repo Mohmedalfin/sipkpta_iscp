@@ -2,6 +2,10 @@ import { requireSemesterQuota, supervisorQuotaOptions } from './semester-quota.s
 import { withNotificationPublication } from './notification-publication.service.js';
 import { createNotifikasi, staffRecipients } from './notifikasi.service.js';
 import { createHash, randomUUID } from 'node:crypto';
+import { lockStudentApplications } from './pengajuan-lock.service.js';
+import { ACTIVE_EXTENSION_SCOPE, EXTENSION_APPLICATION, findHistoricalProposal } from './shared/perpanjangan-rules.service.js';
+import { academicApplicationScope, historicalProposalScopeSelect } from './shared/academic-execution.service.js';
+import { assertPrivateStorage } from './shared/proposal-storage.service.js';
 import { afterApplicationChange } from './realtime.service.js';
 import {
   DataDiriError,
@@ -206,7 +210,7 @@ export async function getKpFormOptions(prisma, userId, tahap) {
   }
   const student = await ownStudent(prisma, userId);
   const context = await configuredContext(prisma);
-  const [themes, supervisors, verification] = await Promise.all([
+  const [themes, supervisors, verification, extension] = await Promise.all([
     prisma.temaPenelitian.findMany({
       where: { is_aktif: true },
       orderBy: [{ nama_tema: 'asc' }, { id: 'asc' }],
@@ -231,6 +235,9 @@ export async function getKpFormOptions(prisma, userId, tahap) {
         },
       },
     }),
+    prisma.pengajuan.findFirst({ where: { ...ACTIVE_EXTENSION_SCOPE, mahasiswa_id: student.id,
+      tahap_akademik_id: context.schedule.tahap_akademik.id, periode_akademik_id: context.schedule.periode_akademik.id },
+    select: { id: true, status_pengajuan: true }, orderBy: { id: 'desc' } }),
   ]);
   const uploadedCodes = new Set(verification?.dokumen_data_diri.map((item) => item.jenis_dokumen.kode_jenis) ?? []);
   return {
@@ -247,6 +254,7 @@ export async function getKpFormOptions(prisma, userId, tahap) {
     },
     jenis_pengajuan: JENIS_PENGAJUAN,
     pilihan_topik: PILIHAN_TOPIK,
+    ...(extension && { perpanjangan: extension }),
     tema: themes,
     kandidat_pembimbing: await supervisorQuotaOptions(prisma, context.schedule.periode_akademik.id, supervisors, 'KP'),
     persyaratan: context.requirements.map((item) => ({
@@ -276,6 +284,7 @@ function summarySelect() {
     jenis_pengajuan: true,
     pilihan_topik: true,
     status_pengajuan: true,
+    status_pengerjaan: true,
     status_pemeriksaan_berkas: true,
     status_pemeriksaan_akademik: true,
     diajukan_at: true,
@@ -291,9 +300,7 @@ export async function listOwnKpApplications(prisma, userId, { page, limit, statu
   const student = await ownStudent(prisma, userId);
   const where = {
     mahasiswa_id: student.id,
-    jenis_pengajuan: JENIS_PENGAJUAN,
-    pilihan_topik: PILIHAN_TOPIK,
-    tahap_akademik: { kode_tahap: TAHAP },
+    ...academicApplicationScope(TAHAP),
     ...(status ? { status_pengajuan: status } : {}),
   };
   const [items, total] = await Promise.all([
@@ -312,7 +319,7 @@ export async function listOwnKpApplications(prisma, userId, { page, limit, statu
 export async function createKpDraft(prisma, userId, input) {
   const student = await ownStudent(prisma, userId);
   return serializable(prisma, async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261105, ${student.id}::int) IS NULL AS locked`;
+    await lockStudentApplications(tx, student.id);
     const lockedStudent = await ownStudent(tx, userId);
     const context = await configuredContext(tx, { requireOpen: true });
     const { themeId, supervisorId } = await validateThemeAndSupervisor(tx, lockedStudent, input);
@@ -322,8 +329,7 @@ export async function createKpDraft(prisma, userId, input) {
         mahasiswa_id: lockedStudent.id,
         tahap_akademik_id: context.schedule.tahap_akademik.id,
         periode_akademik_id: context.schedule.periode_akademik.id,
-        jenis_pengajuan: JENIS_PENGAJUAN,
-        pilihan_topik: PILIHAN_TOPIK,
+        OR: [{ jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK }, ACTIVE_EXTENSION_SCOPE],
       },
       select: { id: true, status_pengajuan: true },
     });
@@ -365,14 +371,14 @@ export async function createKpDraft(prisma, userId, input) {
   });
 }
 
-async function ownedApplication(prisma, studentId, id, select) {
+async function ownedApplication(prisma, studentId, id, select, includeApprovedExtensions = false) {
   const application = await prisma.pengajuan.findFirst({
     where: {
       id,
       mahasiswa_id: studentId,
-      jenis_pengajuan: JENIS_PENGAJUAN,
-      pilihan_topik: PILIHAN_TOPIK,
-      tahap_akademik: { kode_tahap: TAHAP },
+      ...(includeApprovedExtensions ? academicApplicationScope(TAHAP) : {
+        jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK, tahap_akademik: { kode_tahap: TAHAP },
+      }),
     },
     select,
   });
@@ -461,7 +467,13 @@ function serializeApplication(application) {
 
 export async function getOwnKpApplication(prisma, userId, id) {
   const student = await ownStudent(prisma, userId);
-  return serializeApplication(await ownedApplication(prisma, student.id, id, detailSelect()));
+  const row = await ownedApplication(prisma, student.id, id, { ...detailSelect(),
+    pengajuan_sebelumnya_id: true, tahap_akademik_id: true, versi_topik_id: true }, true);
+  const { pengajuan_sebelumnya_id, tahap_akademik_id, versi_topik_id, ...detail } = row;
+  if (row.jenis_pengajuan !== EXTENSION_APPLICATION) return serializeApplication(detail);
+  const previousProposal = await findHistoricalProposal(prisma, { ...row, mahasiswa_id: student.id });
+  return { ...serializeApplication(detail), pengajuan_sebelumnya_id, previousProposal,
+    reviewRequired: row.pilihan_topik === 'BARU' };
 }
 
 export async function updateKpDraft(prisma, userId, id, input) {
@@ -794,13 +806,21 @@ export async function uploadKpDocument(prisma, userId, id, code, file) {
 
 export async function downloadKpDocument(prisma, userId, id, documentId) {
   const student = await ownStudent(prisma, userId);
-  await ownedApplication(prisma, student.id, id, { id: true });
-  const linked = await prisma.dokumenPengajuan.findFirst({
+  const row = await ownedApplication(prisma, student.id, id, historicalProposalScopeSelect, true);
+  const fileSelect = { storage_key: true, nama_file_asli: true, mime_type: true };
+  let linked = await prisma.dokumenPengajuan.findFirst({
     where: { id: documentId, pengajuan_id: id },
     select: {
-      dokumen: { select: { storage_key: true, nama_file_asli: true, mime_type: true } },
+      dokumen: { select: fileSelect },
     },
   });
+  if (row.jenis_pengajuan === EXTENSION_APPLICATION) {
+    if (!linked) {
+      const historical = await findHistoricalProposal(prisma, row, fileSelect);
+      if (historical?.id === documentId) linked = historical;
+    }
+    await assertPrivateStorage();
+  }
   if (!linked) throw new PengajuanKpError(404, 'DOCUMENT_NOT_FOUND', 'Dokumen tidak ditemukan.');
   try {
     return {
@@ -963,8 +983,7 @@ async function submitApplication(prisma, userId, id, setujuPernyataan) {
         mahasiswa_id: lockedStudent.id,
         tahap_akademik_id: application.tahap_akademik_id,
         periode_akademik_id: application.periode_akademik_id,
-        jenis_pengajuan: JENIS_PENGAJUAN,
-        pilihan_topik: PILIHAN_TOPIK,
+        OR: [{ jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK }, ACTIVE_EXTENSION_SCOPE],
       },
       select: { id: true },
     });

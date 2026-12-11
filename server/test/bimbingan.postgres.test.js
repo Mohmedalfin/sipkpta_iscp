@@ -403,7 +403,11 @@ test('Fase I HTTP dan transaksi pada PostgreSQL TEST',
         assert.equal((await req(contextPath, student.token)).body.data.id, application.id);
         await db.penugasanDosen.create({ data: { pengajuan_id: next.id,
           dosen_id: mentor.profileId, jenis_penugasan: 'PEMBIMBING', sumber_penugasan: 'KAPRODI' } });
-        assert.equal((await req(contextPath, student.token)).body.data.id, next.id);
+        // ACC perpanjangan tanpa keputusan dan jejak pewarisan tidak membuka konteks baru.
+        assert.equal((await req(contextPath, student.token)).body.data.id, application.id);
+        const unavailable = await req(`/api/pengajuan/${next.id}/bimbingan`, student.token, 'POST', { jenis_bimbingan: 'ONLINE' });
+        assert.equal(unavailable.status, 409);
+        assert.equal(unavailable.body.error.code, 'BIMBINGAN_UNAVAILABLE');
         await db.pengajuan.update({ where: { id: next.id }, data: { status_pengerjaan: 'SELESAI' } });
         assert.equal((await req(contextPath, student.token)).body.data.id, application.id);
         const result = await req(`/api/pengajuan/${next.id}/bimbingan/progres`, student.token);

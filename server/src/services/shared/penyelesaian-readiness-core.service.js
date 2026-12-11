@@ -3,6 +3,8 @@ export { COMPLETED, COMPLETION_HISTORY, validCompletionSnapshot };
 import { Prisma } from '@prisma/client';
 import { TA_POLICY } from '../ta-policy.service.js';
 import { regularFinalizationRows as stageFinalizationRows } from './finalisasi-readiness-core.service.js';
+import { extensionActivationSql } from './academic-execution.service.js';
+import { EXTENSION_APPLICATION } from './perpanjangan-rules.service.js';
 export const COMPLETION_STATUSES = Object.freeze(['BELUM_MEMENUHI', 'SIAP_ACC', 'SUDAH_ACC', 'KONFIGURASI_BELUM_LENGKAP']);
 const messages = {
   BELUM_ACC_ADMINISTRATIF: 'Pengajuan belum memperoleh ACC administratif.',
@@ -14,6 +16,7 @@ const messages = {
   DATA_PENYELESAIAN_TIDAK_KONSISTEN: 'Bukti penyelesaian dan status pengerjaan tidak konsisten.',
   FINALISASI_TA_BELUM_SAH: 'Pengajuan TA belum memiliki finalisasi dan Pembimbing yang sah.',
   FINALISASI_ISCP_BELUM_SAH: 'Pengajuan ISCP belum memiliki finalisasi dan Pembimbing yang sah.',
+  FINALISASI_PERPANJANGAN_BELUM_SAH: 'Penerusan Pembimbing pada pengajuan perpanjangan belum dapat diverifikasi.',
   JUMLAH_BIMBINGAN_DI_LUAR_BATAS: 'Jumlah bimbingan melampaui kapasitas snapshot ACC.'
 };
 function searchCompletion(search, name, nim, number) {
@@ -35,6 +38,7 @@ function candidateQuery(actor, {
   const bySearch = searchCompletion(search, Prisma.sql`m.nama_lengkap`, Prisma.sql`m.nim`, Prisma.sql`p.nomor_pengajuan`);
   return Prisma.sql`
       SELECT p.id, p.tahap_akademik_id, p.periode_akademik_id, p.nomor_pengajuan, p.status_pengajuan, p.status_pengerjaan,
+        p.jenis_pengajuan, CASE WHEN p.jenis_pengajuan = ${EXTENSION_APPLICATION} THEN ${extensionActivationSql} END AS extension_active,
         t.is_aktif AS tahap_aktif, t.kode_tahap AS tahap,
         jsonb_build_object('id', m.id, 'nim', m.nim, 'nama_lengkap', m.nama_lengkap) AS mahasiswa,
         jsonb_build_object('id', pa.id, 'tahun_ajaran', pa.tahun_ajaran, 'semester', pa.semester) AS periode,
@@ -60,8 +64,11 @@ function candidateQuery(actor, {
         AND a.periode_akademik_id = p.periode_akademik_id
       LEFT JOIN penyelesaian_tahap pt ON pt.pengajuan_id = p.id
       LEFT JOIN aturan_penyelesaian_tahap ar ON ar.id = pt.aturan_penyelesaian_tahap_id
-      WHERE t.kode_tahap = ${stage} AND p.jenis_pengajuan = 'REGULER'
-        AND p.pilihan_topik IN (${Prisma.join(stage !== 'KP' ? ['BARU', 'LANJUT'] : ['BARU'])})
+      WHERE t.kode_tahap = ${stage} AND ((p.jenis_pengajuan = 'REGULER'
+        AND p.pilihan_topik IN (${Prisma.join(stage !== 'KP' ? ['BARU', 'LANJUT'] : ['BARU'])}))
+        OR (p.jenis_pengajuan = ${EXTENSION_APPLICATION} AND p.pilihan_topik IN ('BARU', 'LANJUT')
+          AND p.status_pengajuan = 'ACC' AND p.diajukan_at IS NOT NULL AND p.diputuskan_at IS NOT NULL
+          AND p.diputuskan_oleh_user_id IS NOT NULL))
         AND ${scope} ${byId} ${bySearch} ${completedOnly ? Prisma.sql`AND pt.id IS NOT NULL` : Prisma.empty}
 `;
 }
@@ -91,7 +98,7 @@ function readinessQuery(actor, filters) {
     : Prisma.sql`candidates AS (${candidateQuery(actor, filters)})`;
   const checkIscp = ['ISCP', 'TA'].includes(filters.stage) && !filters.completedOnly;
   const finalization = checkIscp ? Prisma.sql`, finalization AS (
-    ${stageFinalizationRows(Prisma.sql`p.id IN (SELECT id FROM candidates WHERE penyelesaian_id IS NULL)`, filters.stage)}
+    ${stageFinalizationRows(Prisma.sql`p.id IN (SELECT id FROM candidates WHERE penyelesaian_id IS NULL AND jenis_pengajuan = 'REGULER')`, filters.stage)}
     SELECT id, (is_ready AND pembimbing_valid) AS valid FROM classified
   )` : Prisma.empty;
   return Prisma.sql`
@@ -102,7 +109,8 @@ function readinessQuery(actor, filters) {
       GROUP BY b.pengajuan_id
     ), facts AS (
       SELECT c.*, COALESCE(b.total, 0) AS tervalidasi,
-        ${checkIscp ? Prisma.sql`f.valid` : Prisma.sql`TRUE`} AS finalization_valid
+        CASE WHEN c.jenis_pengajuan = ${EXTENSION_APPLICATION} THEN c.extension_active
+             ELSE ${checkIscp ? Prisma.sql`f.valid` : Prisma.sql`TRUE`} END AS finalization_valid
       FROM candidates c LEFT JOIN counts b ON b.pengajuan_id = c.id
       ${checkIscp ? Prisma.sql`LEFT JOIN finalization f ON f.id = c.id` : Prisma.empty}
     ), checked AS (
@@ -117,9 +125,11 @@ function readinessQuery(actor, filters) {
           THEN 'DATA_PENYELESAIAN_TIDAK_KONSISTEN'
         WHEN penyelesaian_id IS NOT NULL THEN 'SUDAH_ACC'
         WHEN status_pengajuan <> 'ACC' THEN 'BELUM_ACC_ADMINISTRATIF'
+        WHEN status_pengerjaan = 'DITUTUP' THEN 'STATUS_PENGERJAAN_TIDAK_VALID'
         WHEN pembimbing IS NULL THEN 'PEMBIMBING_BELUM_DITETAPKAN'
-        WHEN NOT tahap_aktif OR status_pengerjaan = 'DITUTUP' THEN 'STATUS_PENGERJAAN_TIDAK_VALID'
-        WHEN finalization_valid IS NOT TRUE THEN CASE WHEN tahap = 'TA' THEN 'FINALISASI_TA_BELUM_SAH' ELSE 'FINALISASI_ISCP_BELUM_SAH' END
+        WHEN NOT tahap_aktif THEN 'STATUS_PENGERJAAN_TIDAK_VALID'
+        WHEN finalization_valid IS NOT TRUE THEN CASE WHEN jenis_pengajuan = ${EXTENSION_APPLICATION} THEN 'FINALISASI_PERPANJANGAN_BELUM_SAH'
+          WHEN tahap = 'TA' THEN 'FINALISASI_TA_BELUM_SAH' ELSE 'FINALISASI_ISCP_BELUM_SAH' END
         WHEN aturan_aktif IS NOT TRUE OR minimal_bimbingan < 1 THEN 'ATURAN_TIDAK_TERSEDIA'
         WHEN keterangan_syarat_lain ~ '[^[:space:]]' THEN 'SYARAT_TAMBAHAN_BELUM_DIDUKUNG'
         WHEN tervalidasi < minimal_bimbingan THEN 'MINIMAL_BIMBINGAN_BELUM_TERPENUHI'
@@ -195,6 +205,7 @@ export function presentReadiness(row) {
     pengajuan_id: row.id,
     nomor_pengajuan: row.nomor_pengajuan,
     tahap: row.tahap,
+    ...(row.jenis_pengajuan === EXTENSION_APPLICATION && { jenis_pengajuan: EXTENSION_APPLICATION }),
     mahasiswa: row.mahasiswa,
     periode: row.periode,
     pembimbing: row.pembimbing,

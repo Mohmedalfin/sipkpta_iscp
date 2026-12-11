@@ -1,4 +1,3 @@
-import { continuationScope } from './continuation-policy.service.js';
 import { TA_POLICY } from './ta-policy.service.js';
 import { Prisma } from '@prisma/client';
 import { regularFinalizationRows as stageFinalizationRows, readRegularFinalization as getStageFinalization } from './shared/finalisasi-readiness-core.service.js';
@@ -9,6 +8,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readPrivateDocument, removePrivateDocument, validatePdfDocument, writePrivateDocument } from './data-diri.service.js';
 import { serializable } from './pengajuan-kp.service.js';
 import { getStorageBucketName, getSupabaseClient, isSupabaseStorageConfigured } from './supabase-storage.service.js';
+import { academicApplicationScope, approvedExtensionScope, openExtensionGuidanceIds } from './shared/academic-execution.service.js';
+import { EXTENSION_APPLICATION } from './shared/perpanjangan-rules.service.js';
 
 export const BIMBINGAN = Object.freeze({
   OFFLINE: 'OFFLINE', ONLINE: 'ONLINE', DRAFT: 'DRAFT', MENUNGGU: 'MENUNGGU_VALIDASI',
@@ -47,14 +48,14 @@ async function supervisorProfile(db, userId) {
   return row;
 }
 
-const stageScope = (stage) => stage !== 'KP' ? continuationScope(stage) : { tahap_akademik: { kode_tahap: 'KP' } };
+const stageScope = (stage) => stage === 'KP' ? { tahap_akademik: { kode_tahap: 'KP' } } : academicApplicationScope(stage);
 
 async function application(db, id, actorId, actor, stage) {
   const scope = actor === 'student'
     ? { ...stageScope(stage), mahasiswa_id: await studentId(db, actorId) }
-    : supervisorApplicationScope(await supervisorProfile(db, actorId), stage);
+    : supervisorApplicationScope(await supervisorProfile(db, actorId), stage, { includeHistory: true });
   const row = await db.pengajuan.findFirst({ where: { id, ...scope },
-    select: { id: true, status_pengajuan: true, status_pengerjaan: true,
+    select: { id: true, jenis_pengajuan: true, status_pengajuan: true, status_pengerjaan: true,
       tahap_akademik_id: true, periode_akademik_id: true, penyelesaian_tahap: { select: { id: true } },
       mahasiswa: { select: { id: true, nim: true, nama_lengkap: true } },
       versi_topik: { select: { judul_penelitian: true } },
@@ -70,6 +71,9 @@ function isOpenForGuidance(row) {
 
 async function canModifyGuidance(db, row, stage) {
   if (!isOpenForGuidance(row)) return false;
+  if (row.jenis_pengajuan === EXTENSION_APPLICATION) {
+    return (await openExtensionGuidanceIds(db, Prisma.sql`p.id = ${row.id}`)).length === 1;
+  }
   if (stage === 'KP') return true;
   const readiness = await getStageFinalization(db, row.id, undefined, stage);
   return Boolean(readiness?.is_ready && readiness.pembimbing_valid);
@@ -89,12 +93,23 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
     versi_topik: { select: { judul_penelitian: true } },
     penugasan_dosen: { where: activeSupervisor, select: { id: true, mulai_at: true,
       dosen: { select: { id: true, kode_dosen: true, nidn: true, nama_lengkap: true } } } } };
+  const extension = await db.pengajuan.findFirst({ where: { ...approvedExtensionScope,
+    mahasiswa_id: owner, tahap_akademik: { kode_tahap: stage }, ...(selectedId && { id: selectedId }) },
+  orderBy: [{ periode_akademik: { tanggal_mulai: 'desc' } }, { id: 'desc' }],
+  select: { ...select, jenis_pengajuan: true, status_pengerjaan: true } });
+  const extensionActive = extension ? (await openExtensionGuidanceIds(db, Prisma.sql`p.id = ${extension.id}`)).length === 1 : false;
+  const extensionContext = () => {
+    const { penugasan_dosen, ...summary } = extension;
+    return { ...summary, pembimbing: penugasan_dosen[0] ?? null, bimbingan_aktif: extensionActive };
+  };
+  if (extension && (selectedId || extensionActive)) return extensionContext();
   if (stage !== 'KP') {
     const [target] = await db.$queryRaw(Prisma.sql`
       ${stageFinalizationRows(Prisma.sql`m.id = ${owner} ${selectedId ? Prisma.sql`AND p.id = ${selectedId}` : Prisma.empty}`, stage)}
       SELECT id, (is_ready AND pembimbing_valid) AS available
       FROM classified ORDER BY (is_ready AND pembimbing_valid) DESC, id DESC LIMIT 1`);
     if (!target && selectedId) throw notFound();
+    if (extension && !target?.available && (!target || extension.id > target.id)) return extensionContext();
     if (!target) return null;
     const row = await db.pengajuan.findFirst({ where: { id: target.id, ...scope }, select: { ...select, status_pengerjaan: true } });
     if (!row) return null;
@@ -102,10 +117,12 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
     return { ...summary, pembimbing: penugasan_dosen[0] ?? null,
       bimbingan_aktif: target.available && (stage !== 'TA' || penugasan_dosen.length === 1) };
   }
-  const active = await db.pengajuan.findFirst({ where: { ...scope, status_pengajuan: 'ACC',
+  const ordinaryScope = { ...scope, jenis_pengajuan: { not: EXTENSION_APPLICATION } };
+  const active = await db.pengajuan.findFirst({ where: { ...ordinaryScope, status_pengajuan: 'ACC',
     penyelesaian_tahap: null, OR: [{ status_pengerjaan: null }, { status_pengerjaan: { notIn: ['SELESAI', 'DITUTUP'] } }],
     penugasan_dosen: { some: activeSupervisor } }, orderBy, select });
-  const row = active ?? await db.pengajuan.findFirst({ where: scope, orderBy, select });
+  const row = active ?? await db.pengajuan.findFirst({ where: ordinaryScope, orderBy, select });
+  if (!active && extension && (!row || extension.id > row.id)) return extensionContext();
   if (!row) return null;
   const { penugasan_dosen, ...summary } = row;
   return { ...summary, pembimbing: penugasan_dosen[0] ?? null,
@@ -162,6 +179,11 @@ function publicItem(item) {
     boleh_revisi: item.status_bimbingan === BIMBINGAN.REVISI,
     boleh_validasi: item.status_bimbingan === BIMBINGAN.MENUNGGU,
     expected_versi_pengiriman: item.versi_pengiriman_terakhir };
+}
+
+function publicGuidanceItem(item, status) {
+  const response = publicItem(item);
+  return status === 'DITUTUP' ? { ...response, boleh_kirim: false, boleh_revisi: false, boleh_validasi: false } : response;
 }
 
 function historyItem(row) {
@@ -293,20 +315,19 @@ async function decide(tx, item, userId, result, note) {
 }
 
 const decisionNotice = {
-  [BIMBINGAN.VALID]: { judul: 'Bimbingan KP tervalidasi', hasil: 'telah divalidasi' },
-  [BIMBINGAN.REVISI]: { judul: 'Bimbingan KP perlu perbaikan', hasil: 'memerlukan perbaikan' },
-  [BIMBINGAN.DITOLAK]: { judul: 'Bimbingan KP ditolak', hasil: 'ditolak' },
+  [BIMBINGAN.VALID]: { label: 'tervalidasi', hasil: 'telah divalidasi' },
+  [BIMBINGAN.REVISI]: { label: 'perlu perbaikan', hasil: 'memerlukan perbaikan' },
+  [BIMBINGAN.DITOLAK]: { label: 'ditolak', hasil: 'ditolak' },
 };
 
-async function notifyStudentDecision(tx, pengajuanId, actorUserId, result, count) {
-  const { judul, hasil } = decisionNotice[result];
+async function notifyStudentDecision(tx, pengajuanId, actorUserId, result, count, stage) {
+  const { label, hasil } = decisionNotice[result];
+  const number = count === 1 ? 'Sesi' : `${count} sesi`;
   await createNotifikasi(tx, {
-    kategori: 'BIMBINGAN_KP',
-    judul,
-    pesan: count === 1
-      ? 'Sesi bimbingan KP Anda ' + hasil + '. Lihat hasilnya di menu Bimbingan KP.'
-      : count + ' sesi bimbingan KP Anda ' + hasil + '. Lihat hasilnya di menu Bimbingan KP.',
-    route: '/mahasiswa/bimbingan/kp',
+    kategori: `BIMBINGAN_${stage}`,
+    judul: `Bimbingan ${stage} ${label}`,
+    pesan: `${number} bimbingan ${stage} Anda ${hasil}. Lihat hasilnya di menu Bimbingan ${stage}.`,
+    route: `/mahasiswa/bimbingan/${stage.toLowerCase()}`,
     actorUserId,
     recipientIds: [await studentRecipient(tx, pengajuanId)],
   });
@@ -335,7 +356,9 @@ export async function decision(db, userId, id, input, stage = 'KP') {
       input.hasil, input.catatan || null);
     if (change) {
       await decide(tx, item, userId, input.hasil, input.catatan || null);
-      if (stage === 'KP') await notifyStudentDecision(tx, pengajuan.id, userId, input.hasil, 1);
+      if (stage === 'KP' || pengajuan.jenis_pengajuan === EXTENSION_APPLICATION) {
+        await notifyStudentDecision(tx, pengajuan.id, userId, input.hasil, 1, stage);
+      }
     }
     return { pengajuanId: item.pengajuan_id, data: { bimbingan_id: id, status_bimbingan: input.hasil,
       versi_pengiriman: item.versi_pengiriman_terakhir, idempotent: !change } };
@@ -363,12 +386,14 @@ export async function bulkValidate(db, userId, items, stage = 'KP') {
       if (checkDecision(item, userId, expected, BIMBINGAN.VALID)) {
         await decide(tx, item, userId, BIMBINGAN.VALID, null);
         changed += 1;
-        const count = changesByApplication.get(pengajuan.id) ?? 0;
-        changesByApplication.set(pengajuan.id, count + 1);
+        const entry = changesByApplication.get(pengajuan.id) ?? { count: 0,
+          notify: stage === 'KP' || pengajuan.jenis_pengajuan === EXTENSION_APPLICATION };
+        entry.count += 1;
+        changesByApplication.set(pengajuan.id, entry);
       }
     }
-    for (const [pengajuanId, count] of stage === 'KP' ? changesByApplication : []) {
-      await notifyStudentDecision(tx, pengajuanId, userId, BIMBINGAN.VALID, count);
+    for (const [pengajuanId, { count, notify }] of changesByApplication) {
+      if (notify) await notifyStudentDecision(tx, pengajuanId, userId, BIMBINGAN.VALID, count, stage);
     }
     return { applicationIds: [...changesByApplication.keys()], data: { hasil: 'BERHASIL', total_dipilih: items.length,
       total_diperbarui: changed, total_idempotent: items.length - changed } };
@@ -405,9 +430,14 @@ const listSelect = { id: true, pengajuan_id: true, jenis_bimbingan: true, tangga
   ringkasan: true, status_bimbingan: true, versi_pengiriman_terakhir: true,
   catatan_pembimbing_terakhir: true, diajukan_pertama_at: true, diperiksa_at: true,
   created_at: true, updated_at: true,
-  pengajuan: { select: { nomor_pengajuan: true, periode_akademik_id: true,
+  pengajuan: { select: { nomor_pengajuan: true, periode_akademik_id: true, status_pengerjaan: true,
     mahasiswa: { select: { id: true, nim: true, nama_lengkap: true } },
     versi_topik: { select: { judul_penelitian: true } } } } };
+
+function publicListItem(item) {
+  const { status_pengerjaan, ...pengajuan } = item.pengajuan;
+  return publicGuidanceItem({ ...item, pengajuan }, status_pengerjaan);
+}
 
 export async function listStudent(db, userId, pengajuanId, query, stage = 'KP') {
   const search = query.q?.replace(/[\\%_]/g, '\\$&');
@@ -425,13 +455,18 @@ export async function listStudent(db, userId, pengajuanId, query, stage = 'KP') 
     db.bimbingan.count({ where }),
     progressForApplication(db, pengajuan, stage),
   ]);
-  return { items: items.map(publicItem), pagination: { page: query.page, limit: query.limit,
+  return { items: items.map(publicListItem), pagination: { page: query.page, limit: query.limit,
     total, total_pages: Math.ceil(total / query.limit) }, progres };
 }
 
-function supervisorApplicationScope(profile, stage) {
-  return { ...stageScope(stage), ...(stage !== 'KP' ? { mahasiswa: { program_studi_id: profile.program_studi_id } } : {}),
-    penugasan_dosen: { some: { ...activeSupervisor, dosen_id: profile.id } } };
+function supervisorApplicationScope(profile, stage, { includeHistory = false } = {}) {
+  const active = { status_penugasan: activeSupervisor.status_penugasan };
+  const historical = { status_penugasan: 'NONAKTIF', pengajuan: { status_pengerjaan: 'DITUTUP' },
+    penugasan_turunan: { some: { jenis_penugasan: 'PEMBIMBING', sumber_penugasan: 'WARISAN',
+      pengajuan: { jenis_pengajuan: EXTENSION_APPLICATION, status_pengajuan: 'ACC' } } } };
+  return { ...stageScope(stage), mahasiswa: { program_studi_id: profile.program_studi_id },
+    penugasan_dosen: { some: { jenis_penugasan: 'PEMBIMBING', dosen_id: profile.id,
+      ...(includeHistory ? { OR: [active, historical] } : active) } } };
 }
 
 const rosterStudent = { id: true, nim: true, nama_lengkap: true };
@@ -486,12 +521,12 @@ export async function listSupervisorStudents(db, userId, { page, limit, q, perio
 }
 
 export async function detailSupervisorStudent(db, userId, mahasiswaId, stage = 'KP') {
-  const scope = supervisorApplicationScope(await supervisorProfile(db, userId), stage);
+  const scope = supervisorApplicationScope(await supervisorProfile(db, userId), stage, { includeHistory: true });
   const student = await db.mahasiswa.findFirst({
     where: { id: mahasiswaId, pengajuan: { some: scope } },
     select: { ...rosterStudent, pengajuan: {
       where: scope, orderBy: [{ periode_akademik: { tanggal_mulai: 'desc' } }, { id: 'desc' }],
-      select: { id: true, nomor_pengajuan: true, status_pengajuan: true, status_pengerjaan: true,
+      select: { id: true, nomor_pengajuan: true, jenis_pengajuan: true, status_pengajuan: true, status_pengerjaan: true,
         periode_akademik: { select: rosterPeriod },
         penyelesaian_tahap: { select: { id: true } },
         penugasan_dosen: { where: activeSupervisor, select: { id: true } },
@@ -499,11 +534,15 @@ export async function detailSupervisorStudent(db, userId, mahasiswaId, stage = '
     } },
   });
   if (!student?.pengajuan.length) throw notFound();
-  const openIds = student.pengajuan.filter(isOpenForGuidance).map(({ id }) => id);
+  const open = student.pengajuan.filter(isOpenForGuidance);
+  const extensionIds = open.filter((row) => row.jenis_pengajuan === EXTENSION_APPLICATION).map(({ id }) => id);
+  const openIds = open.filter((row) => row.jenis_pengajuan !== EXTENSION_APPLICATION).map(({ id }) => id);
   const eligible = stage === 'KP' || !openIds.length ? openIds : (await db.$queryRaw(Prisma.sql`
     ${stageFinalizationRows(Prisma.sql`p.id IN (${Prisma.join(openIds)})`, stage)}
     SELECT id FROM classified WHERE is_ready AND pembimbing_valid`)).map(({ id }) => id);
-  const eligibleIds = new Set(eligible);
+  const eligibleExtensions = extensionIds.length
+    ? await openExtensionGuidanceIds(db, Prisma.sql`p.id IN (${Prisma.join(extensionIds)})`) : [];
+  const eligibleIds = new Set([...eligible, ...eligibleExtensions]);
   return {
     id: student.id,
     nim: student.nim,
@@ -534,7 +573,8 @@ export async function supervisorSummary(db, userId, stage = 'KP') {
 export async function listSupervisor(db, userId, query, stage = 'KP') {
   const profile = await supervisorProfile(db, userId);
   const search = query.q?.replace(/[\\%_]/g, '\\$&');
-  const where = { pengajuan: { ...supervisorApplicationScope(profile, stage),
+  const includeHistory = Boolean(query.pengajuan_id || query.mahasiswa_id);
+  const where = { pengajuan: { ...supervisorApplicationScope(profile, stage, { includeHistory }),
     ...(query.pengajuan_id ? { id: query.pengajuan_id } : {}),
     ...(query.mahasiswa_id ? { mahasiswa_id: query.mahasiswa_id } : {}),
     ...(query.periode_id ? { periode_akademik_id: query.periode_id } : {}),
@@ -552,20 +592,20 @@ export async function listSupervisor(db, userId, query, stage = 'KP') {
       skip: (query.page - 1) * query.limit, take: query.limit }),
     db.bimbingan.count({ where }),
   ]);
-  return { items: items.map(publicItem), pagination: { page: query.page, limit: query.limit,
+  return { items: items.map(publicListItem), pagination: { page: query.page, limit: query.limit,
     total, total_pages: Math.ceil(total / query.limit) } };
 }
 
 export async function detailStudent(db, userId, pengajuanId, id, stage = 'KP') {
-  const { item } = await ownBimbingan(db, pengajuanId, id, userId, 'student', stage);
-  return { ...publicItem(item), riwayat: await history(db, id) };
+  const { item, pengajuan } = await ownBimbingan(db, pengajuanId, id, userId, 'student', stage);
+  return { ...publicGuidanceItem(item, pengajuan.status_pengerjaan), riwayat: await history(db, id) };
 }
 
 export async function detailSupervisor(db, userId, id, stage = 'KP') {
   const item = await db.bimbingan.findUnique({ where: { id, status_bimbingan: submittedBimbingan } });
   if (!item) throw notFound();
   const pengajuan = await application(db, item.pengajuan_id, userId, 'supervisor', stage);
-  const result = publicItem(item);
+  const result = publicGuidanceItem(item, pengajuan.status_pengerjaan);
   const editable = result.boleh_validasi && await canModifyGuidance(db, pengajuan, stage);
   return { ...result, boleh_validasi: editable, riwayat: await history(db, id) };
 }
