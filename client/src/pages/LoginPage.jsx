@@ -254,14 +254,11 @@ export default function LoginPage() {
                 <h1 className="page-entrance-item [--entrance-delay:60ms] mt-1.5 text-xl sm:text-2xl 3xl:text-[1.375rem] font-bold tracking-tight text-ink">
                   Masuk ke akun Anda
                 </h1>
-                <p className="page-entrance-item [--entrance-delay:120ms] mt-1.5 text-sm text-secondary">
-                  Gunakan NIM untuk mahasiswa atau NIDN untuk dosen dan staf.
-                </p>
               </header>
               <div className="page-entrance-item [--entrance-delay:180ms]">
                 <LoginForm onSubmit={handleLogin} pending={pending} serverError={error} />
               </div>
-              <p className="page-entrance-item [--entrance-delay:240ms] mt-3.5 sm:mt-8 border-t border-line pt-2.5 sm:pt-6 text-center text-[10px] sm:text-xs leading-4 sm:leading-5 text-muted">
+              <p className="page-entrance-item [--entrance-delay:240ms] mt-3.5 sm:mt-2 border-t border-line pt-2.5 sm:pt-6 text-center text-[10px] sm:text-xs leading-4 sm:leading-5 text-muted">
                 Akses akun mengikuti kewenangan dan peran yang diberikan oleh pengelola sistem.
               </p>
             </>
