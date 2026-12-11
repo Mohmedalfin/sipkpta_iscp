@@ -28,6 +28,7 @@ const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbin
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
 const FinalisasiPembimbingKpPage = ManajemenPembimbingPage;
 const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage.jsx'));
+const PerpanjanganPage = lazy(() => import('./pages/mahasiswa/PerpanjanganPage.jsx'));
 const PengajuanTaPage = lazy(() => import('./pages/mahasiswa/PengajuanTaPage.jsx'));
 const VerifikasiPengajuanIscpPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanIscpPage.jsx'));
 const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanTaPage.jsx'));
@@ -121,7 +122,7 @@ export default function App() {
         <Route path="pengajuan/kp" element={<PengajuanKpPage />} />
         <Route path="pengajuan/iscp" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan ISCP" />}><PengajuanIscpPage /></LoadedPage>} />
         <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
-        <Route path="perpanjangan" element={<PlaceholderPage />} />
+        <Route path="perpanjangan" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat perpanjangan" />}><PerpanjanganPage /></LoadedPage>} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
         <Route path="status-pengajuan" element={<PlaceholderPage />} />
         <Route path="review-proposal" element={<PlaceholderPage />} />

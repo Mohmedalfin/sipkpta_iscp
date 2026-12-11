@@ -219,9 +219,12 @@ export async function getExtensionRequirements(prisma, userId, stageCode, topicC
   const { data, requirements } = await prisma.$transaction((tx) => resolveExtensionEligibility(tx, userId, stageCode),
     { isolationLevel: 'RepeatableRead' });
   const available = requirements[topicChoice];
+  const themes = available && topicChoice === 'BARU' ? await prisma.temaPenelitian.findMany({
+    where: { is_aktif: true }, orderBy: [{ nama_tema: 'asc' }, { id: 'asc' }],
+    select: { id: true, kode_tema: true, nama_tema: true } }) : [];
   const errors = available ? [] : data.reasons.length ? data.reasons :
     [data.topicChoiceReasons[topicChoice] ?? reason('TOPIC_CHOICE_NOT_ALLOWED')];
   return { stage: stageCode, topicChoice, targetPeriodId: data.targetPeriodId, eligible: Boolean(available),
-    reasons: errors, requirements: available ?? [],
+    reasons: errors, requirements: available ?? [], themes,
     previousProposal: available && topicChoice === 'LANJUT' ? data.previousProposal : null };
 }

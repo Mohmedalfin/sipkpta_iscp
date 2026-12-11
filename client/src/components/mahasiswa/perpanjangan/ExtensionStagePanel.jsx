@@ -1,0 +1,36 @@
+import ErrorBanner from '../../common/ErrorBanner.jsx';
+import { extensionErrorMessage } from '../../../services/perpanjangan.js';
+import useExtensionStage from '../../../hooks/useExtensionStage.js';
+import StudentPageSkeleton from '../StudentPageSkeleton.jsx';
+import ExtensionApplicationView from './ExtensionApplicationView.jsx';
+import ExtensionEligibilityPanel from './ExtensionEligibilityPanel.jsx';
+import ExtensionHistoryList from './ExtensionHistoryList.jsx';
+import ExtensionStartPanel from './ExtensionStartPanel.jsx';
+
+/** Isi satu tab tahap: pengajuan berjalan, atau kelayakan dan formulir awal. */
+export default function ExtensionStagePanel({ stage }) {
+  const state = useExtensionStage(stage);
+  const { eligibility, list, detail } = state;
+
+  if (eligibility.isPending) return <StudentPageSkeleton page="pengajuan" label={`Memuat perpanjangan ${stage}`} />;
+  if (eligibility.isError) {
+    return <ErrorBanner title={`Gagal Memuat Perpanjangan ${stage}`} message={extensionErrorMessage(eligibility.error)}
+      onRetry={() => eligibility.refetch()} retrying={eligibility.isFetching} />;
+  }
+
+  const hasApplication = state.applicationId !== null;
+  return (
+    <div className="space-y-6">
+      <ExtensionEligibilityPanel stage={stage} eligibility={eligibility.data} showReasons={!hasApplication} />
+      {hasApplication && detail.isError && (
+        <ErrorBanner title="Detail pengajuan gagal dimuat" message={extensionErrorMessage(detail.error)}
+          onRetry={() => detail.refetch()} retrying={detail.isFetching} />
+      )}
+      {hasApplication && detail.data && <ExtensionApplicationView stage={stage} detail={detail.data} actions={state} />}
+      {!hasApplication && eligibility.data.eligible && (
+        <ExtensionStartPanel stage={stage} eligibility={eligibility.data} createDraft={state.createDraft} />
+      )}
+      <ExtensionHistoryList stage={stage} items={(list.data?.items ?? []).filter((item) => item.id !== state.applicationId)} />
+    </div>
+  );
+}
