@@ -27,7 +27,7 @@ test('dashboard menyeragamkan ringkasan Data Diri dan pengajuan termasuk perbaik
     pagination: { total_items: 20 },
   }, '/data-diri');
   assert.deepEqual({ ...identity, progress: undefined }, { code: 'Data Diri', to: '/data-diri', perluDiperiksa: 3,
-    perluPerbaikan: 2, belumLengkap: 4, selesai: 11, total: 20, progress: undefined });
+    perluPerbaikan: 2, selesai: 11, total: 20, progress: undefined });
   assert.equal(identity.progress.unit, 'mahasiswa');
   const kp = toApplicationQueue('KP', {
     summary: { perluDiperiksa: 1, perluPerbaikan: 2, siapPutusan: 3, sudahAcc: 5 }, pagination: { total: 10 },

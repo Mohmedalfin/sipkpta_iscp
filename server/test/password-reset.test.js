@@ -410,4 +410,5 @@ test('kebijakan tanggal lahir, validasi body, dan adapter SMTP aman', async () =
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, user.email);
   assert.equal(sent[0].text.includes(rawToken), true);
+  assert.equal(sent[0].html.includes(rawToken), true);
 });

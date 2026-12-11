@@ -41,6 +41,9 @@ const BimbinganPembimbingPage = lazy(() => import('./pages/pembimbing/BimbinganP
 const DaftarMahasiswaBimbinganPage = lazy(() => import('./pages/pembimbing/DaftarMahasiswaBimbinganPage.jsx'));
 const DetailMahasiswaBimbinganPage = lazy(() => import('./pages/pembimbing/DetailMahasiswaBimbinganPage.jsx'));
 
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.jsx'));
+
 const SUPERVISOR_GUIDANCE_STAGES = ['KP', 'ISCP', 'TA'];
 
 function ProtectedRoute({ role, children }) {
@@ -105,6 +108,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/lupa-kata-sandi" element={<LoadedPage><ForgotPasswordPage /></LoadedPage>} />
+      <Route path="/atur-ulang-kata-sandi" element={<LoadedPage><ResetPasswordPage /></LoadedPage>} />
       <Route path="/" element={<ProtectedRoute><RoleLanding /></ProtectedRoute>} />
       <Route path="/mahasiswa" element={<ProtectedRoute role="MAHASISWA"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/mahasiswa/dashboard" replace />} />

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import AuthSubmitButton from './AuthSubmitButton.jsx';
+import FormAlert from './FormAlert.jsx';
 import FormField from './FormField.jsx';
 
 export default function LoginForm({ onSubmit, pending, serverError }) {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
-  const [showForgotNote, setShowForgotNote] = useState(false);
 
   useEffect(() => {
     setLoginId('');
@@ -36,11 +38,7 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
 
   return (
     <form className="space-y-3.5 sm:space-y-5 3xl:space-y-4" onSubmit={handleSubmit} autoComplete="off" noValidate>
-      {serverError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm 3xl:py-2.5 3xl:text-xs text-danger" role="alert">
-          {serverError}
-        </div>
-      )}
+      <FormAlert>{serverError}</FormAlert>
       <FormField id="login-id" label="NIM / NIDN" required error={errors.loginId}>
         <input
           id="login-id"
@@ -74,28 +72,16 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
         />
       </FormField>
 
-      <div className="flex flex-col items-end -mt-2 3xl:-mt-1.5">
-        <button
-          type="button"
-          onClick={() => setShowForgotNote((prev) => !prev)}
-          className="text-[13px] 3xl:text-[12px] font-bold text-brand hover:text-brand-hover hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded cursor-pointer"
+      <div className="flex justify-end -mt-2 3xl:-mt-1.5">
+        <Link
+          to="/lupa-kata-sandi"
+          className="text-[13px] 3xl:text-[12px] font-bold text-brand hover:text-brand-hover hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded"
         >
-          Lupa Password?
-        </button>
-        {showForgotNote && (
-          <div className="mt-2.5 w-full rounded-lg bg-blue-50/80 p-3 3xl:p-2.5 text-xs 3xl:text-[11px] leading-relaxed border border-blue-100 text-secondary transition-all">
-            <p className="font-semibold text-ink">Bantuan Pemulihan Akun</p>
-            <p className="mt-0.5 text-muted">
-              Silakan hubungi Admin Program Studi atau gunakan email akademik yang terdaftar di SIPKITA untuk pemulihan kata sandi.
-            </p>
-          </div>
-        )}
+          Lupa kata sandi?
+        </Link>
       </div>
 
-      <button type="submit" className="primary-button" disabled={pending}>
-        {pending && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />}
-        {pending ? 'Memeriksa akun…' : 'Masuk ke Akun'}
-      </button>
+      <AuthSubmitButton pending={pending} pendingLabel="Memeriksa akun…">Masuk ke Akun</AuthSubmitButton>
     </form>
   );
 }

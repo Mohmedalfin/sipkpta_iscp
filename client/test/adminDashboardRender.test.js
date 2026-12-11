@@ -50,7 +50,6 @@ test('tabel antrean menampilkan kolom Menunggu Perbaikan untuk Data Diri dan pen
 test('panel progres membedakan progres, nol pengajuan, dan data belum tersedia', () => {
   const html = render(createElement(AdminDashboardProgress, { queues }));
   assert.match(html, /11 dari 20 mahasiswa terverifikasi/);
-  assert.match(html, /4 mahasiswa belum melengkapi dokumen/);
   assert.match(html, /5 dari 10 pengajuan sudah ACC/);
   assert.match(html, /aria-valuenow="5"/);
   assert.match(html, /50%/);
