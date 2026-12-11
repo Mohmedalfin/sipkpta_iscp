@@ -1,6 +1,7 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 import { readListResponse } from './apiResponse.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 export function dosenErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada data dosen.') {
   return apiErrorMessage(error, { fallback: defaultMessage });
@@ -30,6 +31,17 @@ export async function fetchDosenList({
 export async function fetchDosenDetail(id, { signal } = {}) {
   const response = await api.get(`/api/master/dosen/${encodeURIComponent(id)}`, { signal });
   return response.data.data;
+}
+
+export const DOSEN_DETAIL_QUERY = 'master-dosen-detail';
+
+/** Query options for the detail modal: one cache entry per dosen. */
+export function dosenDetailQuery(id) {
+  return {
+    queryKey: [DOSEN_DETAIL_QUERY, id],
+    queryFn: async ({ signal }) => requireDetail(await fetchDosenDetail(id, { signal }), id,
+      'Rincian dosen tidak tersedia.'),
+  };
 }
 
 /**

@@ -4,6 +4,7 @@ import { IconArrowRight, IconClipboardCheck } from '../../common/Icons.jsx';
 import StatusBadge from '../shared/StatusBadge.jsx';
 import AdminPagination from '../shared/AdminPagination.jsx';
 import ApprovalCheckbox from '../verifikasi-pengajuan-bersama/ApprovalCheckbox.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 function formatDate(isoString) {
   if (!isoString) return '-';
@@ -20,7 +21,7 @@ function formatDate(isoString) {
 }
 
 export default function DataDiriTable({
-  students, pagination, initialLoading, isFetching, error, loadStudentList, handleOpenReview,
+  students, pagination, initialLoading, isFetching, error, loadStudentList, handleOpenReview, onPrefetch,
   hasActiveFilter, onResetFilter, onPageChange, selection,
 }) {
   const { eligibleIds, selectedIds, toggle, togglePage, busy } = selection;
@@ -141,6 +142,7 @@ export default function DataDiriTable({
                     <button
                       type="button"
                       onClick={() => handleOpenReview(student.id, index)}
+                      {...prefetchOnIntent(() => onPrefetch?.(student.id))}
                       className="group/btn whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50/80 hover:bg-blue-600 hover:border-blue-600 text-blue-700 hover:text-white px-3.5 py-1.5 text-xs font-semibold shadow-none transition-all duration-150 cursor-pointer"
                     >
                       <span>Periksa Berkas</span>

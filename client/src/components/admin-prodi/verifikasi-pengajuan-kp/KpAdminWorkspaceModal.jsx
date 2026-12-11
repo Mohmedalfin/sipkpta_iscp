@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
   IconAcademicCap,
@@ -25,8 +24,10 @@ import {
   decideAdminKpApplication,
   downloadAdminKpDocumentFile,
   examineAdminKpCategory,
+  adminKpDetailQuery,
   fetchAdminKpDetail,
 } from '../../../services/adminPengajuanKp.js';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 
 const PdfPreview = lazy(() => import('../../common/PdfPreview.jsx'));
@@ -72,37 +73,38 @@ function formatBytes(bytes) {
  * @param {Function} [props.onPrevStudent] - Navigasi ke pengajuan sebelumnya
  * @param {Function} [props.onNextStudent] - Navigasi ke pengajuan berikutnya
  */
+const EMPTY_PREVIEW = { url: null, title: '', loading: false, error: '' };
+
 export default function KpAdminWorkspaceModal({
   open,
   pengajuanId,
   onClose,
   onStatusUpdated,
   onDetailLoaded,
+  previewMahasiswa,
   queueIndex = 0,
   queueTotal = 0,
   onPrevStudent,
   onNextStudent,
 }) {
   const toast = useToast();
-  const queryClient = useQueryClient();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [detail, setDetail] = useState(null);
-  const detailRequestIdRef = useRef(0);
-  const requestController = useRef(null);
+  const detailQuery = useDetailQuery(adminKpDetailQuery(pengajuanId), {
+    enabled: open && pengajuanId != null,
+    live: true,
+    errorMessage: (reason) => adminPengajuanKpErrorMessage(reason, 'Gagal memuat detail pengajuan KP.'),
+    notifyError: true,
+  });
+  const { loading, error } = detailQuery;
+  const detail = detailQuery.data ?? null;
+  const loadDetailData = detailQuery.refetch;
   const previewRequestIdRef = useRef(0);
   const previewController = useRef(null);
   const previewUrlRef = useRef(null);
 
   // Berkas yang sedang aktif dipratinjau di sisi kanan
   const [selectedDocId, setSelectedDocId] = useState(null);
-  const [previewState, setPreviewState] = useState({
-    url: null,
-    title: '',
-    loading: false,
-    error: '',
-  });
+  const [previewState, setPreviewState] = useState(EMPTY_PREVIEW);
 
   // State Dialog Aksi Utama (ACC, Minta Perbaikan, Tolak)
   const [actionDialog, setActionDialog] = useState({
@@ -122,88 +124,40 @@ export default function KpAdminWorkspaceModal({
   // Toggle riwayat audit timeline di sisi kiri
   const [showHistory, setShowHistory] = useState(false);
 
-  /**
-   * Mengambil detail pengajuan terbaru dari backend
-   */
-  const loadDetailData = async () => {
-    if (!pengajuanId) return;
-    requestController.current?.abort();
-    const controller = new AbortController();
-    requestController.current = controller;
-    const requestId = ++detailRequestIdRef.current;
+  const resetPreview = () => {
     previewRequestIdRef.current += 1;
     previewController.current?.abort();
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
-    setLoading(true);
-    setError('');
-    setDetail(null);
-    setSelectedDocId(null);
-    setPreviewState({ url: null, title: '', loading: false, error: '' });
-
-    try {
-      const data = await queryClient.fetchQuery({ queryKey: ['admin-kp-detail', pengajuanId],
-        queryFn: ({ signal }) => fetchAdminKpDetail(pengajuanId, { signal: AbortSignal.any([signal, controller.signal]) }), staleTime: 0 });
-      if (requestId !== detailRequestIdRef.current) return;
-      if (data?.id == null || String(data.id) !== String(pengajuanId)) {
-        setError('Detail pengajuan tidak tersedia. Coba lagi.');
-        return;
-      }
-      setDetail(data);
-      onDetailLoaded?.(data);
-
-      // Otomatis pilih berkas pertama (biasanya proposal) jika belum ada yang dipilih
-      const firstDoc = data.dokumen_pengajuan?.[0];
-      if (firstDoc) {
-        setSelectedDocId(firstDoc.id);
-        loadPdfPreview(
-          data.id,
-          firstDoc.id,
-          firstDoc.persyaratan_pengajuan?.jenis_dokumen?.nama_jenis || 'Pratinjau Dokumen'
-        );
-      }
-    } catch (err) {
-      if (requestId !== detailRequestIdRef.current) return;
-      const msg = adminPengajuanKpErrorMessage(err, 'Gagal memuat detail pengajuan KP.');
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      if (requestId === detailRequestIdRef.current) setLoading(false);
-    }
+    setPreviewState(EMPTY_PREVIEW);
   };
 
+  // Pindah pengajuan atau tutup modal: kosongkan pilihan berkas, pratinjau, dan riwayat.
   useEffect(() => {
-    if (open && pengajuanId) {
-      loadDetailData();
-    } else {
-      detailRequestIdRef.current += 1;
-      previewRequestIdRef.current += 1;
-      previewController.current?.abort();
-      setDetail(null);
-      setLoading(true);
-      setError('');
-      setSelectedDocId(null);
-      setShowHistory(false);
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-      setPreviewState({ url: null, title: '', loading: false, error: '' });
-    }
-    return () => {
-      detailRequestIdRef.current += 1;
-      requestController.current?.abort();
-      previewRequestIdRef.current += 1;
-      previewController.current?.abort();
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-    };
+    setSelectedDocId(null);
+    resetPreview();
+    if (!open) setShowHistory(false);
+    return resetPreview;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pengajuanId]);
+
+  // Data baru (dari cache, server, atau event realtime): pertahankan berkas yang sedang dipratinjau,
+  // atau pratinjau berkas pertama (biasanya proposal) bila belum ada yang dipilih.
+  useEffect(() => {
+    if (!detail) return;
+    onDetailLoaded?.(detail);
+    const documents = detail.dokumen_pengajuan ?? [];
+    if (documents.some((doc) => doc.id === selectedDocId)) return;
+    const firstDoc = documents[0];
+    setSelectedDocId(firstDoc?.id ?? null);
+    if (firstDoc) {
+      loadPdfPreview(detail.id, firstDoc.id,
+        firstDoc.persyaratan_pengajuan?.jenis_dokumen?.nama_jenis || 'Pratinjau Dokumen');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
 
   /**
    * Memuat pratinjau file PDF secara privat
@@ -417,6 +371,8 @@ export default function KpAdminWorkspaceModal({
 
   const visibleDetail = detail?.id != null && String(detail.id) === String(pengajuanId) ? detail : null;
   const showDetailLoading = loading || (!error && !visibleDetail);
+  // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
+  const headerMahasiswa = visibleDetail?.mahasiswa ?? previewMahasiswa;
   const isSubmittedState = !showDetailLoading && !error && visibleDetail?.status_pengajuan === 'DIAJUKAN';
   const isDataDiriVerified = !showDetailLoading && !error && visibleDetail?.mahasiswa?.verifikasi_data_diri?.status_verifikasi === 'TERVERIFIKASI';
   const isBerkasOk = visibleDetail?.status_pemeriksaan_berkas === 'OK_LENGKAP';
@@ -447,8 +403,8 @@ export default function KpAdminWorkspaceModal({
             <span className="inline-flex items-center gap-2.5">
               <span className="relative shrink-0 inline-flex">
                 <span className="size-7 sm:size-8 rounded-full bg-white/20 border border-white/30 inline-flex items-center justify-center text-white font-bold text-[11px] sm:text-xs tracking-tight select-none">
-                  {visibleDetail?.mahasiswa?.nama_lengkap
-                    ? visibleDetail.mahasiswa.nama_lengkap
+                  {headerMahasiswa?.nama_lengkap
+                    ? headerMahasiswa.nama_lengkap
                         .split(' ')
                         .map((n) => n[0])
                         .slice(0, 2)
@@ -462,12 +418,12 @@ export default function KpAdminWorkspaceModal({
                   aria-hidden="true"
                 />
               </span>
-              <span className="truncate">{visibleDetail?.mahasiswa?.nama_lengkap || 'Memuat data mahasiswa…'}</span>
+              <span className="truncate">{headerMahasiswa?.nama_lengkap || 'Memuat data mahasiswa…'}</span>
             </span>
           }
           subtitle={
             <span>
-              NIM: <span className="font-mono font-semibold text-white">{visibleDetail?.mahasiswa?.nim || '-'}</span>
+              NIM: <span className="font-mono font-semibold text-white">{headerMahasiswa?.nim || '-'}</span>
               <span> • {visibleDetail?.mahasiswa?.program_studi?.nama_prodi || 'Sistem Informasi'}</span>
             </span>
           }

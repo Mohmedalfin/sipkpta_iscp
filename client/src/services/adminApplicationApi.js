@@ -1,5 +1,6 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 export function adminApplicationErrorMessage(stage, error, defaultMessage = `Terjadi kesalahan pada pemeriksaan pengajuan ${stage}.`) {
   const errData = error?.response?.data?.error;
@@ -68,6 +69,15 @@ export function createAdminApplicationApi(stage) {
     return response.data?.data;
   }
 
+  /** Query options for the review workspace; realtime events refresh this family. */
+  function detailQuery(id) {
+    return {
+      queryKey: [`${stage.toLowerCase()}-admin-detail`, id],
+      queryFn: async ({ signal }) => requireDetail(await detail(id, { signal }), id,
+        `Detail pengajuan ${stage} tidak tersedia. Coba lagi.`),
+    };
+  }
+
   async function downloadDocument(id, dokumenId, { signal } = {}) {
     const response = await api.get(`${basePath}/${id}/dokumen/${dokumenId}/file`, {
       responseType: 'blob',
@@ -92,6 +102,6 @@ export function createAdminApplicationApi(stage) {
     return data.data;
   }
 
-  return { list, detail, downloadDocument, examine, decide, approveSelected,
+  return { list, detail, detailQuery, downloadDocument, examine, decide, approveSelected,
     errorMessage: (error, fallback) => adminApplicationErrorMessage(stage, error, fallback) };
 }

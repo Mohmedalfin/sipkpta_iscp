@@ -10,7 +10,7 @@ const filesToCheck = [
   'client/src/components/common/ErrorBanner.jsx',
   'client/src/services/kaprodiFinalisasiKp.js',
   'client/src/hooks/useKaprodiFinalisasiKpList.js',
-  'client/src/hooks/useAssignmentModalDetail.js',
+  'client/src/hooks/useDetailQuery.js',
   'client/src/components/kaprodi/manajemen-pembimbing/PembimbingStatusBadge.jsx',
   'client/src/components/kaprodi/manajemen-pembimbing/PembimbingSummaryCards.jsx',
   'client/src/components/kaprodi/manajemen-pembimbing/PembimbingToolbar.jsx',

@@ -1,6 +1,7 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
 import { readListResponse } from './apiResponse.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 export function adminDataDiriErrorMessage(error, defaultMessage = 'Terjadi kesalahan pada verifikasi data diri.') {
   return apiErrorMessage(error, { fallback: defaultMessage });
@@ -36,6 +37,17 @@ export async function fetchAdminDataDiriList({
 export async function fetchAdminDataDiriDetail(mahasiswaId, { signal } = {}) {
   const response = await api.get(`/api/admin-prodi/verifikasi-data-diri/${encodeURIComponent(mahasiswaId)}`, { signal });
   return response.data.data;
+}
+
+export const ADMIN_DATA_DIRI_DETAIL_QUERY = 'admin-data-diri-detail';
+
+/** Query options for the review workspace: one cache entry per mahasiswa. */
+export function adminDataDiriDetailQuery(mahasiswaId) {
+  return {
+    queryKey: [ADMIN_DATA_DIRI_DETAIL_QUERY, mahasiswaId],
+    queryFn: async ({ signal }) => requireDetail(await fetchAdminDataDiriDetail(mahasiswaId, { signal }), mahasiswaId,
+      'Detail mahasiswa tidak tersedia. Buka ulang pemeriksaan.', (data) => data?.mahasiswa?.id),
+  };
 }
 
 /**

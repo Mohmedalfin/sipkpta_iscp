@@ -74,7 +74,7 @@ export function isRealtimeQuery(key, events = null, data) {
     return !events || events.some((event) => (event.tahap ?? 'KP') === key[1] &&
       String(event.resource_id) === String(key[2]) && applicationChanges.includes(event.type));
   }
-  if (key[0] === 'ta-history' || key[0] === 'ta-student-detail') {
+  if (key[0] === 'ta-history' || key[0] === 'ta-student-detail' || key[0] === 'ta-admin-detail') {
     return !events || events.some((event) => event.tahap === 'TA' &&
       applicationChanges.includes(event.type) && String(key[1]) === String(event.resource_id));
   }

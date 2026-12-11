@@ -8,9 +8,9 @@ import {
   IconClose,
   IconDocumentText,
   IconExclamationCircle,
-  IconSpinner,
   IconUser,
 } from '../../common/Icons.jsx';
+import { StackModalSkeleton } from '../../common/ModalSkeleton.jsx';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '-';
@@ -86,10 +86,7 @@ export default function ApplicationHistory({
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {query.isRefetchError && <ErrorBanner title="Gagal Menyegarkan Riwayat" message={error} onRetry={retry} retrying={isFetching} />}
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-2 text-secondary text-xs">
-              <IconSpinner className="size-6 animate-spin text-brand" />
-              <span>Memuat data riwayat...</span>
-            </div>
+            <StackModalSkeleton label="Memuat data riwayat" sections={[2, 4]} />
           ) : query.isLoadingError ? (
             <div className="py-6"><ContentState error title="Gagal Memuat Riwayat" description={error} onAction={retry} busy={isFetching} /></div>
           ) : (

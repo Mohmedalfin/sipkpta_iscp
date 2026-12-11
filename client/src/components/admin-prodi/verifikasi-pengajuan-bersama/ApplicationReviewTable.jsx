@@ -11,6 +11,7 @@ import {
 } from '../../common/Icons.jsx';
 import AdminPagination from '../shared/AdminPagination.jsx';
 import ApprovalCheckbox from './ApprovalCheckbox.jsx';
+import { prefetchOnIntent } from '../../../utils/detailQuery.js';
 
 /**
  * Format tanggal Indonesia ringkas
@@ -93,6 +94,7 @@ function StatusPengajuanBadge({ status }) {
  * @param {object} props.pagination - Data pagination { page, limit, total, total_pages }
  * @param {Function} props.onPageChange - Handler ganti halaman
  * @param {Function} props.onOpenDetail - Handler saat tombol 'Periksa' diklik
+ * @param {Function} [props.onPrefetch] - Memuat detail lebih awal saat tombol 'Periksa' ditunjuk
  * @param {boolean} [props.loading] - State loading
  * @param {string} [props.error] - Pesan error
  * @param {Function} [props.onRetry] - Handler coba lagi bila error
@@ -104,6 +106,7 @@ export default function ApplicationReviewTable({
   pagination = { page: 1, limit: 15, total: 0, total_pages: 1 },
   onPageChange,
   onOpenDetail,
+  onPrefetch,
   loading = false,
   error = '',
   onRetry,
@@ -244,6 +247,7 @@ export default function ApplicationReviewTable({
                       <button
                         type="button"
                         onClick={() => onOpenDetail(row.id)}
+                        {...prefetchOnIntent(() => onPrefetch?.(row.id))}
                         className="inline-flex items-center justify-center rounded-lg border border-slate-900/[0.12] bg-white px-3 py-1.5 text-xs font-bold text-ink hover:bg-brand hover:text-white hover:border-brand transition-colors cursor-pointer shadow-2xs"
                       >
                         Periksa

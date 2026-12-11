@@ -20,12 +20,19 @@ import {
   changeMahasiswaStatus,
   deleteMahasiswa,
   fetchMahasiswaList,
+  MAHASISWA_DETAIL_QUERY,
+  mahasiswaDetailQuery,
   mahasiswaErrorMessage,
 } from '../../services/masterMahasiswa.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
+import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterMahasiswaPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
+  const prefetchDetail = usePrefetchDetail();
 
   // State Data & Loading
   const [initialLoading, setInitialLoading] = useState(true);
@@ -163,6 +170,12 @@ export default function MasterMahasiswaPage() {
     return () => { requestSeqRef.current += 1; requestControllerRef.current?.abort(); };
   }, [loadStudentList]);
 
+  // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
+  const reloadAfterChange = () => {
+    void refreshQueries(queryClient, [MAHASISWA_DETAIL_QUERY]);
+    loadStudentList();
+  };
+
   // Generate dynamic list of available angkatan years
   const availableAngkatan = useMemo(() => {
     const yearsSet = new Set([2026, 2025, 2024, 2023, 2022, 2021, 2020]);
@@ -203,7 +216,7 @@ export default function MasterMahasiswaPage() {
   }, []);
 
   const handleImportSuccess = () => {
-    loadStudentList();
+    reloadAfterChange();
   };
 
   // Buka Modal Detail Mahasiswa
@@ -250,7 +263,7 @@ export default function MasterMahasiswaPage() {
         targetStatus: 'AKTIF',
         loading: false,
       });
-      loadStudentList();
+      reloadAfterChange();
     } catch (err) {
       const msg = mahasiswaErrorMessage(err, 'Gagal mengubah status akun mahasiswa.');
       toast.error(msg);
@@ -305,7 +318,7 @@ export default function MasterMahasiswaPage() {
 
   // Callback sukses setelah submit form create/edit
   const handleFormSuccess = () => {
-    loadStudentList();
+    reloadAfterChange();
   };
 
   const isSearchActive = searchInput !== activeSearch || (isFetching && Boolean(activeSearch));
@@ -396,6 +409,7 @@ export default function MasterMahasiswaPage() {
 
       {/* 5. Tabel Data Mahasiswa */}
       <MahasiswaTable
+        onPrefetch={(row) => prefetchDetail(mahasiswaDetailQuery(row.id))}
         refreshing={isFetching}
         students={students}
         loading={initialLoading || (isFetching && loadedListKey !== listKey)}

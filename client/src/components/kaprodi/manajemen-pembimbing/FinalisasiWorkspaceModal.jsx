@@ -1,7 +1,7 @@
 import { isContinuationStage, supervisorSourceStage } from '../../../services/academicStage.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
-import useAssignmentModalDetail from '../../../hooks/useAssignmentModalDetail.js';
+import useDetailQuery from '../../../hooks/useDetailQuery.js';
 import { getAssignmentInitials } from '../assignmentDisplay.js';
 import { useRef, useState } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
@@ -23,18 +23,11 @@ import SupervisorDraftEditor from './SupervisorDraftEditor.jsx';
 import SupervisorManagementCard from './SupervisorManagementCard.jsx';
 import {
   downloadProposalDocument,
-  fetchKaprodiFinalisasiKpDetail,
+  kaprodiFinalisasiDetailQuery,
   kaprodiFinalisasiKpErrorMessage,
 } from '../../../services/kaprodiFinalisasiKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
-
-const detailSettings = {
-  queryKey: (id, stage) => ['kaprodi-finalisasi-kp-detail', stage, id],
-  fetchDetail: fetchKaprodiFinalisasiKpDetail,
-  missingMessage: 'Data pengajuan tidak ditemukan atau tidak tersedia.',
-  errorMessage: kaprodiFinalisasiKpErrorMessage,
-  errorFallback: 'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.',
-};
+import { SplitModalSkeleton } from '../../common/ModalSkeleton.jsx';
 
 /**
  * Format tanggal ringkas Indonesia
@@ -62,6 +55,7 @@ function formatShortDate(isoString) {
  * @param {boolean} props.open - State modal terbuka
  * @param {Function} props.onClose - Handler saat modal ditutup
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
+ * @param {{ nama_lengkap?: string, nim?: string }} [props.previewMahasiswa] - Mahasiswa dari baris antrean, ditampilkan selama detail dimuat
  * @param {Function} [props.onDraftSaved] - Callback saat draf tersimpan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
@@ -73,6 +67,7 @@ export default function FinalisasiWorkspaceModal({
   stage = 'KP',
   onClose,
   pengajuanId,
+  previewMahasiswa,
   onDraftSaved,
   queueIndex = 1,
   queueTotal = 1,
@@ -85,9 +80,14 @@ export default function FinalisasiWorkspaceModal({
   useFocusTrap(modalRef, open, () => { if (!mutationInFlight.current) onClose(); });
   const mutationInFlight = useRef(false);
 
-  const { detail, setDetail, loading, error, reload: loadDetail } = useAssignmentModalDetail({
-    open, id: pengajuanId, stage, settings: detailSettings,
+  const detailQuery = useDetailQuery(kaprodiFinalisasiDetailQuery(pengajuanId, stage), {
+    enabled: open && pengajuanId != null,
+    live: true,
+    errorMessage: (reason) => kaprodiFinalisasiKpErrorMessage(reason, 'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.'),
+    notifyError: true,
   });
+  const { loading, error, replace: setDetail, refetch: loadDetail } = detailQuery;
+  const detail = detailQuery.data ?? null;
   const candidateQuery = useModalCandidates('supervisor', open && (!hasInheritance ||
     Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing)), pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
@@ -98,8 +98,10 @@ export default function FinalisasiWorkspaceModal({
 
   if (!open) return null;
 
-  const mahasiswaNama = detail?.mahasiswa?.nama_lengkap || 'Mahasiswa';
-  const mahasiswaNim = detail?.mahasiswa?.nim || '-';
+  // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
+  const headerMahasiswa = detail?.mahasiswa ?? previewMahasiswa;
+  const mahasiswaNama = headerMahasiswa?.nama_lengkap || 'Mahasiswa';
+  const mahasiswaNim = headerMahasiswa?.nim || '-';
   const periode = detail?.periode_akademik
     ? `${detail.periode_akademik.tahun_ajaran} (${detail.periode_akademik.semester})`
     : '';
@@ -224,10 +226,7 @@ export default function FinalisasiWorkspaceModal({
             )}
 
             {loading || (!error && !detail) ? (
-              <div className="flex flex-col items-center justify-center py-20 text-muted">
-                <IconSpinner className="size-7 animate-spin text-brand mb-2" />
-                <p className="text-xs font-semibold">Memuat rincian kelayakan & kandidat pembimbing…</p>
-              </div>
+              <SplitModalSkeleton label="Memuat rincian kelayakan & kandidat pembimbing" />
             ) : error && !detail ? null : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* Kolom Kiri: Informasi Proposal & Dokumen (5 Cols) */}

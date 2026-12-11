@@ -1,5 +1,6 @@
 import api from './api.js';
 import { apiErrorMessage } from './apiError.js';
+import { requireDetail } from '../utils/detailQuery.js';
 
 const reviewerWorkspacePath = '/api/kaprodi/akademik/penugasan-reviewer';
 const reviewSchedulePath = reviewerWorkspacePath + '/jadwal';
@@ -192,6 +193,15 @@ export async function fetchKaprodiKpDetail(id, { signal, stage } = {}) {
   const response = await api.get(url, { params: stage ? { tahap } : undefined, signal });
   const data = response.data?.data;
   return data?.item || data;
+}
+
+/** Query options for the reviewer assignment modal; realtime events refresh this family. */
+export function kaprodiReviewerDetailQuery(id, stage) {
+  return {
+    queryKey: ['kaprodi-reviewer-detail', id, stage],
+    queryFn: async ({ signal }) => requireDetail(await fetchKaprodiKpDetail(id, { stage, signal }), id,
+      'Detail pengajuan tidak tersedia. Coba lagi.'),
+  };
 }
 
 /**
