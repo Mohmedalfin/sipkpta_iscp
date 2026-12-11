@@ -17,7 +17,6 @@ export function toIdentityQueue(result, to) {
     code: 'Data Diri', to,
     perluDiperiksa: summary?.belumDiverifikasi,
     perluPerbaikan: summary?.perluPerbaikan,
-    belumLengkap: summary?.belumLengkap,
     selesai: summary?.terverifikasi,
     total: result?.pagination?.total_items,
     progress: IDENTITY_PROGRESS,
