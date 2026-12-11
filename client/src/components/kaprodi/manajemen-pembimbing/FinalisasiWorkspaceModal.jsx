@@ -80,14 +80,10 @@ export default function FinalisasiWorkspaceModal({
   useFocusTrap(modalRef, open, () => { if (!mutationInFlight.current) onClose(); });
   const mutationInFlight = useRef(false);
 
-  const detailQuery = useDetailQuery(kaprodiFinalisasiDetailQuery(pengajuanId, stage), {
+  const { data: detail, loading, error, replace: setDetail, refetch: loadDetail } = useDetailQuery(kaprodiFinalisasiDetailQuery(pengajuanId, stage), {
     enabled: open && pengajuanId != null,
-    live: true,
     errorMessage: (reason) => kaprodiFinalisasiKpErrorMessage(reason, 'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.'),
-    notifyError: true,
   });
-  const { loading, error, replace: setDetail, refetch: loadDetail } = detailQuery;
-  const detail = detailQuery.data ?? null;
   const candidateQuery = useModalCandidates('supervisor', open && (!hasInheritance ||
     Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing)), pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];

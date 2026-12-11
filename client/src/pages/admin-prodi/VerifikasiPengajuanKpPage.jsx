@@ -14,7 +14,7 @@ import {
   adminPengajuanKpErrorMessage,
   approveSelectedAdminKp,
 } from '../../services/adminPengajuanKp.js';
-import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { readAdminQueuePeriod } from '../../utils/adminDashboard.js';
@@ -165,9 +165,8 @@ export default function VerifikasiPengajuanKpPage() {
   // Navigasi antrean di dalam modal workspace
   const currentQueueIndex = items.findIndex((i) => i.id === selectedPengajuanId);
 
-  const prefetchDetail = usePrefetchDetail();
-  usePrefetchQueueNeighbors({ ids: items.map((item) => item.id), index: currentQueueIndex,
-    toOptions: adminKpDetailQuery, enabled: workspaceOpen && currentQueueIndex >= 0, live: true });
+  const prefetchDetail = useDetailPrefetch(adminKpDetailQuery,
+    { items, index: currentQueueIndex, enabled: workspaceOpen });
 
   const handlePrevQueueItem = () => {
     if (currentQueueIndex > 0) {
@@ -269,7 +268,7 @@ export default function VerifikasiPengajuanKpPage() {
         pagination={pagination}
         onPageChange={(newPage) => setPagination((prev) => ({ ...prev, page: newPage }))}
         onOpenDetail={handleOpenWorkspace}
-        onPrefetch={(id) => prefetchDetail(adminKpDetailQuery(id), { live: true })}
+        onPrefetch={prefetchDetail}
         loading={loading}
         error={error}
         onRetry={loadData}

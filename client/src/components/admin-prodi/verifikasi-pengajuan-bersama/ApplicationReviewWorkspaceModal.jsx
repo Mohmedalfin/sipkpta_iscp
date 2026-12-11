@@ -35,14 +35,11 @@ export default function ApplicationReviewWorkspaceModal({
 }) {
   const toast = useToast();
 
-  const detailQuery = useDetailQuery(api.detailQuery(pengajuanId), {
+  const { data: detail, loading, error, refetch: loadDetail } = useDetailQuery(api.detailQuery(pengajuanId), {
     enabled: open && pengajuanId != null,
-    live: true,
     errorMessage: (reason) => api.errorMessage(reason),
+    notifyError: false,
   });
-  const { loading, error } = detailQuery;
-  const detail = detailQuery.data ?? null;
-  const loadDetail = detailQuery.refetch;
 
   // Berkas yang sedang aktif dipratinjau
   const [selectedDocId, setSelectedDocId] = useState(null);

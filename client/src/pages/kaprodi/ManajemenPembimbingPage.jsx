@@ -6,7 +6,7 @@ import {
   canPublishSupervisorDraft, fetchDispositionSchedules, fetchKaprodiFinalisasiKpList,
   kaprodiFinalisasiKpErrorMessage, publishSupervisorDrafts, saveDispositionSchedule, kaprodiFinalisasiDetailQuery,
 } from '../../services/kaprodiFinalisasiKp.js';
-import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
@@ -77,10 +77,8 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
   const queueIndex = currentIndex >= 0 ? currentIndex + 1 : 1;
   const queueTotal = list.items.length;
 
-  const toDetailQuery = (id) => kaprodiFinalisasiDetailQuery(id, stage);
-  const prefetchDetail = usePrefetchDetail();
-  usePrefetchQueueNeighbors({ ids: list.items.map((item) => item.id), index: currentIndex,
-    toOptions: toDetailQuery, enabled: workspaceModalOpen && currentIndex >= 0, live: true });
+  const prefetchDetail = useDetailPrefetch((id) => kaprodiFinalisasiDetailQuery(id, stage),
+    { items: list.items, index: currentIndex, enabled: workspaceModalOpen });
 
   const handlePrevStudent = () => {
     if (currentIndex > 0) {
@@ -178,7 +176,7 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
         onToggleSelect={selection.toggle}
         onToggleSelectAll={selection.togglePage}
         onOpenAction={handleOpenAction}
-        onPrefetch={(id) => prefetchDetail(toDetailQuery(id), { live: true })}
+        onPrefetch={prefetchDetail}
         pagination={list.pagination}
         onPageChange={list.setPage}
         hasActiveFilter={Boolean(

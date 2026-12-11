@@ -20,7 +20,7 @@ import DataDiriTable from '../../components/admin-prodi/verifikasi-data-diri/Dat
 import { dataDiriApprovalCopy, dataDiriApprovalPolicy } from '../../components/admin-prodi/verifikasi-data-diri/dataDiriApproval.js';
 import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
 import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
-import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 
 export default function VerifikasiDataDiriPage() {
   const toast = useToast();
@@ -161,9 +161,8 @@ export default function VerifikasiDataDiriPage() {
     }
   };
 
-  const prefetchDetail = usePrefetchDetail();
-  usePrefetchQueueNeighbors({ ids: students.map((student) => student.id), index: reviewModal.queueIndex,
-    toOptions: adminDataDiriDetailQuery, enabled: reviewModal.open });
+  const prefetchDetail = useDetailPrefetch(adminDataDiriDetailQuery,
+    { items: students, index: reviewModal.queueIndex, enabled: reviewModal.open });
 
   // After approval or revision in modal, silently reload table and counts
   // Detail yang tersimpan di cache ditandai usang agar dibuka ulang dengan data terbaru.
@@ -249,7 +248,7 @@ export default function VerifikasiDataDiriPage() {
         disabled={initialLoading || isFetching || Boolean(error)} />
       <DataDiriTable students={students} pagination={pagination} initialLoading={initialLoading}
         isFetching={isFetching} error={error} loadStudentList={loadStudentList} handleOpenReview={handleOpenReview}
-        onPrefetch={(id) => prefetchDetail(adminDataDiriDetailQuery(id))}
+        onPrefetch={prefetchDetail}
         hasActiveFilter={Boolean(activeSearch || activeStatus)} onPageChange={setPage} selection={approval}
         onResetFilter={() => { handleClearSearch(); setActiveStatus(''); setPage(1); }} />
 

@@ -3,15 +3,13 @@ import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import api from '../src/services/api.js';
 import {
-  DETAIL_STALE_TIME_MS,
   DetailUnavailableError,
-  LIVE_DETAIL_STALE_TIME_MS,
+  PREFETCH_INTENT_DELAY_MS,
   detailErrorMessage,
-  detailStaleTime,
   prefetchOnIntent,
   requireDetail,
 } from '../src/utils/detailQuery.js';
-import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
+import { LIVE_DETAIL_STALE_TIME_MS, detailCacheOptions, isRealtimeQuery } from '../src/services/realtimeQueries.js';
 import { mahasiswaDetailQuery } from '../src/services/masterMahasiswa.js';
 import { dosenDetailQuery } from '../src/services/masterDosen.js';
 import { adminDataDiriDetailQuery } from '../src/services/adminDataDiri.js';
@@ -41,16 +39,40 @@ test('requireDetail accepts the requested record and rejects any other', () => {
   assert.equal(requireDetail({ mahasiswa: { id: 3 } }, 3, 'x', (value) => value.mahasiswa.id).mahasiswa.id, 3);
 });
 
-test('detail helpers pick the error message, freshness window and intent events', () => {
+test('detail error message prefers the missing-record message over the domain one', () => {
   const domainMessage = () => 'Pesan domain';
   assert.equal(detailErrorMessage(null, domainMessage), '');
   assert.equal(detailErrorMessage(new DetailUnavailableError('Tidak tersedia'), domainMessage), 'Tidak tersedia');
   assert.equal(detailErrorMessage(new Error('jaringan'), domainMessage), 'Pesan domain');
-  assert.equal(detailStaleTime(true), LIVE_DETAIL_STALE_TIME_MS);
-  assert.equal(detailStaleTime(false), DETAIL_STALE_TIME_MS);
-  assert.ok(LIVE_DETAIL_STALE_TIME_MS > DETAIL_STALE_TIME_MS);
-  const prefetch = () => {};
-  assert.deepEqual(prefetchOnIntent(prefetch), { onPointerEnter: prefetch, onFocus: prefetch });
+});
+
+test('only detail families refreshed by realtime events get the longer cache window', () => {
+  const live = { staleTime: LIVE_DETAIL_STALE_TIME_MS };
+  assert.deepEqual(detailCacheOptions(adminKpDetailQuery(3).queryKey), live);
+  assert.deepEqual(detailCacheOptions(createAdminApplicationApi('ISCP').detailQuery(3).queryKey), live);
+  assert.deepEqual(detailCacheOptions(createAdminApplicationApi('TA').detailQuery(3).queryKey), live);
+  assert.deepEqual(detailCacheOptions(kaprodiReviewerDetailQuery(3, 'KP').queryKey), live);
+  assert.deepEqual(detailCacheOptions(kaprodiFinalisasiDetailQuery(3, 'KP').queryKey), live);
+  // No SSE events cover these, so they inherit the client default instead of a longer window.
+  assert.deepEqual(detailCacheOptions(mahasiswaDetailQuery(3).queryKey), {});
+  assert.deepEqual(detailCacheOptions(dosenDetailQuery(3).queryKey), {});
+  assert.deepEqual(detailCacheOptions(adminDataDiriDetailQuery(3).queryKey), {});
+});
+
+test('prefetch waits for the pointer to rest and is cancelled by leaving', async () => {
+  const calls = [];
+  const intent = prefetchOnIntent(() => calls.push('prefetch'), 20);
+  const button = {};
+  intent.onPointerEnter({ currentTarget: button });
+  intent.onPointerLeave({ currentTarget: button });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(calls, []);
+
+  intent.onFocus({ currentTarget: button });
+  intent.onPointerEnter({ currentTarget: button });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(calls, ['prefetch']);
+  assert.ok(PREFETCH_INTENT_DELAY_MS > 0);
 });
 
 test('modal detail query keys stay in the families that realtime events refresh', () => {

@@ -25,14 +25,14 @@ import {
   mahasiswaErrorMessage,
 } from '../../services/masterMahasiswa.js';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePrefetchDetail } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function MasterMahasiswaPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const prefetchDetail = usePrefetchDetail();
+  const prefetchDetail = useDetailPrefetch(mahasiswaDetailQuery);
 
   // State Data & Loading
   const [initialLoading, setInitialLoading] = useState(true);
@@ -409,7 +409,7 @@ export default function MasterMahasiswaPage() {
 
       {/* 5. Tabel Data Mahasiswa */}
       <MahasiswaTable
-        onPrefetch={(row) => prefetchDetail(mahasiswaDetailQuery(row.id))}
+        onPrefetch={prefetchDetail}
         refreshing={isFetching}
         students={students}
         loading={initialLoading || (isFetching && loadedListKey !== listKey)}

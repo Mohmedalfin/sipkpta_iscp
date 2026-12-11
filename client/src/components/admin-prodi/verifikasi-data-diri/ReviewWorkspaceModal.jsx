@@ -64,13 +64,10 @@ export default function ReviewWorkspaceModal({
   const toast = useToast();
   const modalRef = useRef(null);
 
-  const detailQuery = useDetailQuery(adminDataDiriDetailQuery(studentId), {
+  const { data: detail, loading, error, refetch } = useDetailQuery(adminDataDiriDetailQuery(studentId), {
     enabled: open && studentId != null,
     errorMessage: (reason) => adminDataDiriErrorMessage(reason, 'Gagal memuat detail data diri mahasiswa.'),
-    notifyError: true,
   });
-  const { loading, error } = detailQuery;
-  const detail = detailQuery.data ?? null;
 
   // Active document selected for preview
   const [selectedDocCode, setSelectedDocCode] = useState(null);
@@ -172,7 +169,7 @@ export default function ReviewWorkspaceModal({
         expectedVersion: docItem.dokumen_terkini.versi,
       });
       toast.success(`Dokumen ${docItem.nama_jenis} berhasil disetujui.`);
-      await detailQuery.refetch();
+      await refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal menyetujui dokumen.');
@@ -201,7 +198,7 @@ export default function ReviewWorkspaceModal({
       toast.success(`Permintaan perbaikan untuk ${targetRevisionDoc.nama_jenis} telah dikirim.`);
       setRevisionModalOpen(false);
       setTargetRevisionDoc(null);
-      await detailQuery.refetch();
+      await refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal mengirim catatan perbaikan.');
@@ -219,7 +216,7 @@ export default function ReviewWorkspaceModal({
       await verifyAllAdminDataDiri(studentId, currentDocumentVersions(detail.dokumen));
       toast.success('Seluruh 6 berkas data diri mahasiswa berhasil diverifikasi!');
       setConfirmVerifyAllOpen(false);
-      await detailQuery.refetch();
+      await refetch();
       if (onStatusUpdated) onStatusUpdated();
     } catch (err) {
       const msg = adminDataDiriErrorMessage(err, 'Gagal memverifikasi seluruh dokumen.');
@@ -229,14 +226,12 @@ export default function ReviewWorkspaceModal({
     }
   }
 
-  const visibleDetail = detail;
-  const showDetailLoading = loading || (!error && !visibleDetail);
-  const student = visibleDetail?.mahasiswa;
+  const student = detail?.mahasiswa;
   // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
   const headerStudent = student ?? previewStudent;
-  const verifikasi = visibleDetail?.verifikasi;
-  const kelengkapan = visibleDetail?.kelengkapan;
-  const documents = visibleDetail?.dokumen || [];
+  const verifikasi = detail?.verifikasi;
+  const kelengkapan = detail?.kelengkapan;
+  const documents = detail?.dokumen || [];
 
   // Determine if Verify All button is eligible
   const canVerifyAll =
@@ -342,7 +337,7 @@ export default function ReviewWorkspaceModal({
 
         {/* ================= 3. MAIN WORKSPACE CONTENT ================= */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-          {showDetailLoading ? (
+          {loading ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8">
               <IconSpinner className="size-8 text-brand" />
               <p className="text-xs text-secondary font-medium">Memuat data berkas mahasiswa…</p>
@@ -353,7 +348,7 @@ export default function ReviewWorkspaceModal({
               <p className="text-sm font-bold text-ink">Gagal Memuat Data</p>
               <p className="text-xs text-secondary mt-1 max-w-md">{error}</p>
             </div>
-          ) : !visibleDetail ? null : (
+          ) : !detail ? null : (
             <>
               {/* ------------ LEFT PANE: CHECKLIST 6 DOKUMEN & DATA AKADEMIK ------------ */}
               <div

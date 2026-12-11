@@ -73,9 +73,7 @@ export default function DosenDetailModal({
     enabled: open && lecturer?.id != null,
     placeholder: lecturer,
     errorMessage: (reason) => dosenErrorMessage(reason, 'Gagal memuat rincian dosen.'),
-    notifyError: true,
   });
-  const { error } = detail;
 
   useFocusTrap(modalRef, open, onClose);
 
@@ -151,12 +149,12 @@ export default function DosenDetailModal({
           )}
 
           {/* Banner Error jika gagal memuat detail */}
-          {error && (
+          {detail.error && (
             <div className="rounded-[14px] border border-rose-200 bg-rose-50/80 p-3.5 flex items-start gap-3 text-xs text-rose-800">
               <IconExclamationCircle className="size-4.5 text-rose-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Koneksi Detail Terkendala</p>
-                <p className="mt-0.5">{error}</p>
+                <p className="mt-0.5">{detail.error}</p>
               </div>
             </div>
           )}

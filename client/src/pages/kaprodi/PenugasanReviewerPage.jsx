@@ -17,7 +17,7 @@ import {
   kaprodiReviewerKpErrorMessage,
   canPublishReviewerDraft, fetchKaprodiKpApplications, publishReviewerDrafts, kaprodiReviewerDetailQuery,
 } from '../../services/kaprodiReviewerKp.js';
-import { usePrefetchDetail, usePrefetchQueueNeighbors } from '../../hooks/useDetailQuery.js';
+import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { readKaprodiWorkspaceContext, readKaprodiWorkspaceStage, withKaprodiWorkspacePeriod } from '../../services/academicStage.js';
 
@@ -172,10 +172,8 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
   const queueIndex = selectedPengajuanId && items.length > 0 ? currentIndex + 1 : 1;
   const queueTotal = items.length;
 
-  const toDetailQuery = (id) => kaprodiReviewerDetailQuery(id, stage);
-  const prefetchDetail = usePrefetchDetail();
-  usePrefetchQueueNeighbors({ ids: items.map((item) => item.id), index: currentIndex,
-    toOptions: toDetailQuery, enabled: assignModalOpen && currentIndex >= 0, live: true });
+  const prefetchDetail = useDetailPrefetch((id) => kaprodiReviewerDetailQuery(id, stage),
+    { items, index: currentIndex, enabled: assignModalOpen });
 
   const handlePrevStudent = () => {
     if (currentIndex > 0) {
@@ -269,7 +267,7 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
         onToggleSelect={selection.toggle}
         onToggleSelectAll={selection.togglePage}
         onOpenAssign={handleOpenAssign}
-        onPrefetch={(id) => prefetchDetail(toDetailQuery(id), { live: true })}
+        onPrefetch={prefetchDetail}
         onResetFilter={handleResetFilters}
         hasActiveFilter={Boolean(
           activeSearch.trim() || statusPenugasan || statusPengajuan || sort !== 'baru' || context.periode || context.pengajuan_id

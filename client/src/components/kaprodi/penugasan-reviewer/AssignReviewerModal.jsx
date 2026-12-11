@@ -88,14 +88,10 @@ export default function AssignReviewerModal({
   const toast = useToast();
   const mutationInFlight = useRef(false);
 
-  const detailQuery = useDetailQuery(kaprodiReviewerDetailQuery(pengajuanId, stage), {
+  const { data: detail, loading, error, replace: setDetail } = useDetailQuery(kaprodiReviewerDetailQuery(pengajuanId, stage), {
     enabled: open && pengajuanId != null,
-    live: true,
     errorMessage: (reason) => kaprodiReviewerKpErrorMessage(reason, 'Gagal memuat detail pengajuan atau daftar kandidat reviewer.'),
-    notifyError: true,
   });
-  const { loading, error, replace: setDetail } = detailQuery;
-  const detail = detailQuery.data ?? null;
   const candidateQuery = useModalCandidates('reviewer', open, pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
@@ -108,7 +104,6 @@ export default function AssignReviewerModal({
   if (!open) return null;
 
   // Reviewer Aktif & Riwayat
-  const showDetailLoading = loading || (!error && !detail);
   const isLocked = Boolean(detail?.pembimbing) || !detail?.can_assign_reviewer ||
     !detail?.proposal_terkini_id;
   const activeAssignments =
@@ -230,7 +225,7 @@ export default function AssignReviewerModal({
             </div>
           )}
 
-          {showDetailLoading ? (
+          {loading ? (
             <SplitModalSkeleton label="Memuat rincian pengajuan & kandidat reviewer" />
           ) : error && !detail ? null : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

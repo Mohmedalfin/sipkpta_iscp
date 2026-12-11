@@ -89,15 +89,10 @@ export default function KpAdminWorkspaceModal({
 }) {
   const toast = useToast();
 
-  const detailQuery = useDetailQuery(adminKpDetailQuery(pengajuanId), {
+  const { data: detail, loading, error, refetch: loadDetailData } = useDetailQuery(adminKpDetailQuery(pengajuanId), {
     enabled: open && pengajuanId != null,
-    live: true,
     errorMessage: (reason) => adminPengajuanKpErrorMessage(reason, 'Gagal memuat detail pengajuan KP.'),
-    notifyError: true,
   });
-  const { loading, error } = detailQuery;
-  const detail = detailQuery.data ?? null;
-  const loadDetailData = detailQuery.refetch;
   const previewRequestIdRef = useRef(0);
   const previewController = useRef(null);
   const previewUrlRef = useRef(null);
@@ -369,14 +364,12 @@ export default function KpAdminWorkspaceModal({
 
   if (!open) return null;
 
-  const visibleDetail = detail?.id != null && String(detail.id) === String(pengajuanId) ? detail : null;
-  const showDetailLoading = loading || (!error && !visibleDetail);
   // Nama & NIM dari baris antrean tampil lebih dulu selama detail dimuat.
-  const headerMahasiswa = visibleDetail?.mahasiswa ?? previewMahasiswa;
-  const isSubmittedState = !showDetailLoading && !error && visibleDetail?.status_pengajuan === 'DIAJUKAN';
-  const isDataDiriVerified = !showDetailLoading && !error && visibleDetail?.mahasiswa?.verifikasi_data_diri?.status_verifikasi === 'TERVERIFIKASI';
-  const isBerkasOk = visibleDetail?.status_pemeriksaan_berkas === 'OK_LENGKAP';
-  const isNilaiOk = visibleDetail?.status_pemeriksaan_akademik === 'OK_LENGKAP';
+  const headerMahasiswa = detail?.mahasiswa ?? previewMahasiswa;
+  const isSubmittedState = !loading && !error && detail?.status_pengajuan === 'DIAJUKAN';
+  const isDataDiriVerified = !loading && !error && detail?.mahasiswa?.verifikasi_data_diri?.status_verifikasi === 'TERVERIFIKASI';
+  const isBerkasOk = detail?.status_pemeriksaan_berkas === 'OK_LENGKAP';
+  const isNilaiOk = detail?.status_pemeriksaan_akademik === 'OK_LENGKAP';
 
   return (
     <div
@@ -424,7 +417,7 @@ export default function KpAdminWorkspaceModal({
           subtitle={
             <span>
               NIM: <span className="font-mono font-semibold text-white">{headerMahasiswa?.nim || '-'}</span>
-              <span> • {visibleDetail?.mahasiswa?.program_studi?.nama_prodi || 'Sistem Informasi'}</span>
+              <span> • {detail?.mahasiswa?.program_studi?.nama_prodi || 'Sistem Informasi'}</span>
             </span>
           }
           actions={
@@ -490,7 +483,7 @@ export default function KpAdminWorkspaceModal({
         {/* 2. Main Workspace Area (2 Columns)                           */}
         {/* ============================================================ */}
         <div className="flex flex-1 min-h-0 flex-col lg:flex-row overflow-hidden">
-          {showDetailLoading ? (
+          {loading ? (
             <div className="grid flex-1 place-items-center p-8">
               <div className="flex flex-col items-center gap-2 text-secondary text-xs">
                 <IconSpinner className="size-8 text-brand animate-spin" />

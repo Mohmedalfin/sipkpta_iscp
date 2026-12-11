@@ -1,7 +1,5 @@
-/** Detail reads kept fresh by realtime events may stay cached longer than other reads. */
-export const LIVE_DETAIL_STALE_TIME_MS = 120_000;
-/** Short window that lets a hover prefetch serve the modal opened right after it. */
-export const DETAIL_STALE_TIME_MS = 10_000;
+/** Hover or focus must rest this long before a detail is prefetched, so sweeping the pointer over a list loads nothing. */
+export const PREFETCH_INTENT_DELAY_MS = 120;
 
 /** A response that does not describe the record the modal asked for. */
 export class DetailUnavailableError extends Error {
@@ -18,17 +16,26 @@ export function requireDetail(data, id, message, getId = (value) => value?.id) {
   return data;
 }
 
-export function detailStaleTime(live) {
-  return live ? LIVE_DETAIL_STALE_TIME_MS : DETAIL_STALE_TIME_MS;
-}
-
 /** Message for a failed detail read: the missing-record message, or the domain's own. */
 export function detailErrorMessage(error, errorMessage) {
   if (!error) return '';
   return error instanceof DetailUnavailableError ? error.message : errorMessage(error);
 }
 
-/** Event props that start `prefetch` when the user points at or focuses the control that opens a record. */
-export function prefetchOnIntent(prefetch) {
-  return { onPointerEnter: prefetch, onFocus: prefetch };
+const intentTimers = new WeakMap();
+
+/**
+ * Event props that call `prefetch` once the user rests on, or focuses, the control that opens a record.
+ * Leaving the control before `delayMs` passes cancels it. Spread them next to the control's own `onClick`.
+ */
+export function prefetchOnIntent(prefetch, delayMs = PREFETCH_INTENT_DELAY_MS) {
+  const cancel = ({ currentTarget }) => {
+    clearTimeout(intentTimers.get(currentTarget));
+    intentTimers.delete(currentTarget);
+  };
+  const start = (event) => {
+    cancel(event);
+    intentTimers.set(event.currentTarget, setTimeout(prefetch, delayMs));
+  };
+  return { onPointerEnter: start, onFocus: start, onPointerLeave: cancel, onBlur: cancel };
 }

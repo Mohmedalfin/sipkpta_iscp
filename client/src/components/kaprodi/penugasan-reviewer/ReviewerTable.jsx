@@ -185,6 +185,7 @@ export default function ReviewerTable({
               // Data Rows
               items.map((item) => {
                 const isSelected = selectedIds.includes(item.id);
+                const openIntent = prefetchOnIntent(() => onPrefetch?.(item.id));
                 const nim = item.mahasiswa?.nim || '-';
                 const nama = item.mahasiswa?.nama_lengkap || '-';
                 const judul = item.versi_topik?.judul_penelitian || item.judul_terkini || 'Judul belum diisi';
@@ -272,7 +273,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/90 hover:bg-white text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                           title="Lihat rincian proposal & penugasan"
                         >
@@ -283,7 +284,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                         >
                           <IconDocumentSearch className="size-3" />
@@ -293,7 +294,7 @@ export default function ReviewerTable({
                         <button
                           type="button"
                           onClick={() => onOpenAssign && onOpenAssign(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white/90 hover:bg-white text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                         >
                           <IconUsers className="size-3" />

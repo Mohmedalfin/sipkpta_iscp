@@ -152,6 +152,7 @@ export default function PembimbingTable({
               items.map((item) => {
                 const isSelected = selectedIds.includes(item.id);
                 const isEligible = canPublishSupervisorDraft(item);
+                const openIntent = prefetchOnIntent(() => onPrefetch?.(item.id));
                 const nim = item.mahasiswa?.nim || '-';
                 const nama = item.mahasiswa?.nama_lengkap || '-';
                 const initial = nama.charAt(0).toUpperCase();
@@ -298,7 +299,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                           title={`Wariskan Dosen Pembimbing ${supervisorSourceStage(stage)} untuk ${stage}`}
                         >
@@ -311,7 +312,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                           title="Tetapkan Dosen Pembimbing untuk pengajuan ini"
                         >
@@ -322,7 +323,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.12] bg-white hover:bg-slate-50 text-secondary hover:text-ink px-2.5 py-1.5 text-xs font-semibold shadow-none transition-colors cursor-pointer"
                           title="Kelola atau ganti Dosen Pembimbing"
                         >
@@ -333,7 +334,7 @@ export default function PembimbingTable({
                         <button
                           type="button"
                           onClick={() => onOpenAction && onOpenAction(item)}
-                          {...prefetchOnIntent(() => onPrefetch?.(item.id))}
+                          {...openIntent}
                           className="inline-flex items-center gap-1 rounded-lg border border-amber-200/80 bg-amber-50/70 hover:bg-amber-100/70 text-amber-800 px-2.5 py-1.5 text-xs font-medium shadow-none transition-colors cursor-pointer"
                           title="Periksa rincian syarat kelayakan yang belum terpenuhi"
                         >
