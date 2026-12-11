@@ -73,6 +73,15 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
         />
       </FormField>
 
+      <div className="flex justify-end -mt-2 3xl:-mt-1.5">
+        <button
+          type="button"
+          className="text-[13px] 3xl:text-[12px] font-bold text-brand hover:text-brand-hover hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded cursor-pointer"
+        >
+          Lupa kata sandi?
+        </button>
+      </div>
+
       <button type="submit" className="primary-button" disabled={pending}>
         {pending && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />}
         {pending ? 'Memeriksa akun…' : 'Masuk ke Akun'}
