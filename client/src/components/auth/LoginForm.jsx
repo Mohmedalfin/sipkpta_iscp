@@ -5,7 +5,6 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
-  const [showForgotNote, setShowForgotNote] = useState(false);
 
   useEffect(() => {
     setLoginId('');
@@ -73,24 +72,6 @@ export default function LoginForm({ onSubmit, pending, serverError }) {
           disabled={pending}
         />
       </FormField>
-
-      <div className="flex flex-col items-end -mt-2 3xl:-mt-1.5">
-        <button
-          type="button"
-          onClick={() => setShowForgotNote((prev) => !prev)}
-          className="text-[13px] 3xl:text-[12px] font-bold text-brand hover:text-brand-hover hover:underline transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand rounded cursor-pointer"
-        >
-          Lupa kata sandi?
-        </button>
-        {showForgotNote && (
-          <div className="page-entrance-item mt-2.5 w-full rounded-lg bg-blue-50/80 p-3 3xl:p-2.5 text-xs 3xl:text-[11px] leading-relaxed border border-blue-100 text-secondary">
-            <p className="font-semibold text-ink">Bantuan Pemulihan Akun</p>
-            <p className="mt-0.5 text-muted">
-              Silakan hubungi Admin Program Studi atau gunakan email akademik yang terdaftar di SIPKITA untuk pemulihan kata sandi.
-            </p>
-          </div>
-        )}
-      </div>
 
       <button type="submit" className="primary-button" disabled={pending}>
         {pending && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />}
