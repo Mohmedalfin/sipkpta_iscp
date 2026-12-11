@@ -8,6 +8,16 @@ export const inputClass = 'min-w-0 w-full rounded-xl border border-line bg-white
 export const primaryClass = 'inline-flex items-center justify-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50';
 export const secondaryClass = 'inline-flex items-center justify-center rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-semibold text-secondary hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50';
 export const panelClass = 'rounded-2xl border border-line bg-white p-4 sm:p-5';
+export const dashboardPanelClass = panelClass + ' h-full min-w-0 shadow-2xs';
+
+export function DashboardHeading({ icon: Icon, children }) {
+  return (
+    <h2 className="flex items-center gap-2.5 text-base font-bold tracking-tight text-ink">
+      <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
+      {children}
+    </h2>
+  );
+}
 
 export function Section({ title, description, action, children, wide = false }) {
   return <div className={`mx-auto w-full max-w-7xl space-y-5${wide ? ' 2xl:max-w-screen-2xl' : ''}`}>

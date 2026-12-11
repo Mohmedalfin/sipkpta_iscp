@@ -5,6 +5,7 @@ import { buildSync } from 'esbuild';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { toApplicationQueue, toIdentityQueue } from '../src/utils/adminDashboard.js';
 
 const require = createRequire(import.meta.url);
 const { outputFiles: [bundle] } = buildSync({
@@ -28,10 +29,13 @@ new Function('module', 'exports', 'require', bundle.text)(module, module.exports
 const { AdminDashboardProgress, AdminDashboardQueues } = module.exports;
 
 const queues = [
-  { code: 'Data Diri', to: '/dd', perluDiperiksa: 3, perluPerbaikan: 2, belumLengkap: 4, selesai: 11, total: 20 },
-  { code: 'KP', to: '/kp', perluDiperiksa: 1, perluPerbaikan: 2, siapPutusan: 3, selesai: 5, total: 10 },
-  { code: 'ISCP', to: '/iscp', perluDiperiksa: 0, perluPerbaikan: 0, siapPutusan: 0, selesai: 0, total: 0 },
-  { code: 'TA', to: '/ta' },
+  toIdentityQueue({ summary: { belumDiverifikasi: 3, perluPerbaikan: 2, belumLengkap: 4, terverifikasi: 11 },
+    pagination: { total_items: 20 } }, '/dd'),
+  toApplicationQueue('KP', { summary: { perluDiperiksa: 1, perluPerbaikan: 2, siapPutusan: 3, sudahAcc: 5 },
+    pagination: { total: 10 } }, '/kp'),
+  toApplicationQueue('ISCP', { summary: { perluDiperiksa: 0, perluPerbaikan: 0, siapPutusan: 0, sudahAcc: 0 },
+    pagination: { total: 0 } }, '/iscp'),
+  toApplicationQueue('TA', undefined, '/ta'),
 ];
 const render = (element) => renderToStaticMarkup(createElement(MemoryRouter, null, element));
 

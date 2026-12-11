@@ -1,19 +1,10 @@
 import { Link } from 'react-router-dom';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
 import { IconAcademicCap, IconArrowRight, IconCheck, IconDocumentText } from '../../common/Icons.jsx';
-import { panelClass, primaryClass, secondaryClass } from '../../common/WorkspaceUi.jsx';
+import { dashboardPanelClass, primaryClass, secondaryClass } from '../../common/WorkspaceUi.jsx';
 import { dashboardNextSteps, STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
 
-export const dashboardPanelClass = panelClass + ' h-full min-w-0 shadow-2xs';
-
-export function DashboardHeading({ icon: Icon, children }) {
-  return (
-    <h2 className="flex items-center gap-2.5 text-base font-bold tracking-tight text-ink">
-      <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
-      {children}
-    </h2>
-  );
-}
+export { dashboardPanelClass, DashboardHeading } from '../../common/WorkspaceUi.jsx';
 
 function HeroIllustration() {
   return (

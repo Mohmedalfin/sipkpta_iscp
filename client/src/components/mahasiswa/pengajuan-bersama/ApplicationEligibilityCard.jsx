@@ -1,3 +1,4 @@
+import ProgressBar from '../../common/ProgressBar.jsx';
 import { IconCheck, IconSpinner } from '../../common/Icons.jsx';
 
 export default function ApplicationEligibilityCard({
@@ -29,19 +30,8 @@ export default function ApplicationEligibilityCard({
       </div>
 
       {/* Progress Bar */}
-      <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
-        role="progressbar"
-        aria-label="Progres kelayakan pengajuan"
-        aria-valuemin={0}
-        aria-valuemax={checklistItems.length}
-        aria-valuenow={completedCount}
-      >
-        <div
-          className="h-full bg-brand transition-all duration-300 rounded-full"
-          style={{ width: `${(completedCount / checklistItems.length) * 100}%` }}
-        />
-      </div>
+      <ProgressBar value={completedCount} max={checklistItems.length} label="Progres kelayakan pengajuan"
+        valueText={`${completedCount} dari ${checklistItems.length} syarat terpenuhi`} className="block h-1.5 w-full" />
 
       {/* Checklist List */}
       <ul className="space-y-2.5 text-xs">

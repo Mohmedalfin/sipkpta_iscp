@@ -1,17 +1,12 @@
 import ProgressBar from '../../common/ProgressBar.jsx';
 import { IconChartBar } from '../../common/Icons.jsx';
-import { adminQueueProgress } from '../../../utils/adminDashboard.js';
-import { adminDashboardPanelClass, formatQueueCount, PanelHeading } from './AdminDashboardPanel.jsx';
-
-const progressCopy = {
-  'Data Diri': { done: 'terverifikasi', unit: 'mahasiswa', empty: 'Belum ada data mahasiswa.' },
-  default: { done: 'sudah ACC', unit: 'pengajuan', empty: 'Belum ada pengajuan pada periode ini.' },
-};
+import { DashboardHeading, dashboardPanelClass } from '../../common/WorkspaceUi.jsx';
+import { adminQueueProgress, formatQueueCount } from '../../../utils/adminDashboard.js';
 
 function ProgressItem({ queue }) {
-  const copy = progressCopy[queue.code] ?? progressCopy.default;
+  const { unit, doneLabel, emptyText } = queue.progress;
   const ratio = adminQueueProgress(queue);
-  const summary = `${formatQueueCount(queue.selesai)} dari ${formatQueueCount(queue.total)} ${copy.unit} ${copy.done}`;
+  const summary = `${formatQueueCount(queue.selesai)} dari ${formatQueueCount(queue.total)} ${unit} ${doneLabel}`;
   return (
     <li className="min-w-0 rounded-xl border border-line p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -20,10 +15,10 @@ function ProgressItem({ queue }) {
       </div>
       {ratio !== null ? <>
         <ProgressBar value={queue.selesai} max={queue.total} label={`Progres ${queue.code}`} valueText={summary}
-          className="mt-2.5 block" />
+          className="mt-2.5 h-2" />
         <p className="mt-2 text-xs text-secondary">{summary}</p>
-      </> : <p className="mt-2.5 text-xs text-secondary">{queue.total === 0 ? copy.empty : 'Data belum tersedia.'}</p>}
-      {Number.isInteger(queue.belumLengkap) && queue.belumLengkap > 0 &&
+      </> : <p className="mt-2.5 text-xs text-secondary">{queue.total === 0 ? emptyText : 'Data belum tersedia.'}</p>}
+      {queue.belumLengkap > 0 &&
         <p className="mt-1 text-xs text-muted">{queue.belumLengkap} mahasiswa belum melengkapi dokumen.</p>}
     </li>
   );
@@ -31,8 +26,8 @@ function ProgressItem({ queue }) {
 
 export default function AdminDashboardProgress({ queues }) {
   return (
-    <section className={adminDashboardPanelClass} aria-label="Progres penyelesaian">
-      <PanelHeading icon={IconChartBar}>Progres Penyelesaian</PanelHeading>
+    <section className={dashboardPanelClass} aria-label="Progres penyelesaian">
+      <DashboardHeading icon={IconChartBar}>Progres Penyelesaian</DashboardHeading>
       <ul className="mt-3 grid gap-3 @min-[520px]/admin-dashboard:grid-cols-2 @min-[1024px]/admin-dashboard:grid-cols-4">
         {queues.map((queue) => <ProgressItem key={queue.code} queue={queue} />)}
       </ul>

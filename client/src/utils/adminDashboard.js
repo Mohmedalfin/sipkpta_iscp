@@ -5,6 +5,11 @@ export function selectAdminDashboardPeriod(periods, selectedId) {
     null;
 }
 
+const IDENTITY_PROGRESS = Object.freeze({
+  unit: 'mahasiswa', doneLabel: 'terverifikasi', emptyText: 'Belum ada data mahasiswa.' });
+const APPLICATION_PROGRESS = Object.freeze({
+  unit: 'pengajuan', doneLabel: 'sudah ACC', emptyText: 'Belum ada pengajuan pada periode ini.' });
+
 /** Menyeragamkan ringkasan verifikasi Data Diri dengan bentuk antrean pengajuan. */
 export function toIdentityQueue(result, to) {
   const summary = result?.summary;
@@ -15,14 +20,18 @@ export function toIdentityQueue(result, to) {
     belumLengkap: summary?.belumLengkap,
     selesai: summary?.terverifikasi,
     total: result?.pagination?.total_items,
+    progress: IDENTITY_PROGRESS,
   };
 }
 
 /** Menyeragamkan ringkasan pengajuan per tahap; `selesai` berarti pengajuan berstatus ACC. */
 export function toApplicationQueue(code, result, to) {
   const { sudahAcc, ...summary } = result?.summary ?? {};
-  return { code, to, ...summary, selesai: sudahAcc, total: result?.pagination?.total };
+  return { code, to, ...summary, selesai: sudahAcc, total: result?.pagination?.total, progress: APPLICATION_PROGRESS };
 }
+
+/** Angka antrean; `—` menandakan data belum tersedia atau tidak berlaku untuk antrean tersebut. */
+export const formatQueueCount = (value) => value ?? '—';
 
 /** Rasio selesai 0–1, atau null bila data belum tersedia/tidak ada yang dihitung. */
 export function adminQueueProgress({ selesai, total }) {

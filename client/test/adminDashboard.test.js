@@ -26,12 +26,15 @@ test('dashboard menyeragamkan ringkasan Data Diri dan pengajuan termasuk perbaik
     summary: { belumLengkap: 4, belumDiverifikasi: 3, perluPerbaikan: 2, terverifikasi: 11 },
     pagination: { total_items: 20 },
   }, '/data-diri');
-  assert.deepEqual(identity, { code: 'Data Diri', to: '/data-diri', perluDiperiksa: 3, perluPerbaikan: 2,
-    belumLengkap: 4, selesai: 11, total: 20 });
+  assert.deepEqual({ ...identity, progress: undefined }, { code: 'Data Diri', to: '/data-diri', perluDiperiksa: 3,
+    perluPerbaikan: 2, belumLengkap: 4, selesai: 11, total: 20, progress: undefined });
+  assert.equal(identity.progress.unit, 'mahasiswa');
   const kp = toApplicationQueue('KP', {
     summary: { perluDiperiksa: 1, perluPerbaikan: 2, siapPutusan: 3, sudahAcc: 5 }, pagination: { total: 10 },
   }, '/kp');
-  assert.deepEqual(kp, { code: 'KP', to: '/kp', perluDiperiksa: 1, perluPerbaikan: 2, siapPutusan: 3, selesai: 5, total: 10 });
+  assert.deepEqual({ ...kp, progress: undefined }, { code: 'KP', to: '/kp', perluDiperiksa: 1, perluPerbaikan: 2,
+    siapPutusan: 3, selesai: 5, total: 10, progress: undefined });
+  assert.equal(kp.progress.doneLabel, 'sudah ACC');
   assert.equal(adminQueueProgress(kp), 0.5);
   assert.equal(priorityAdminQueue([identity, kp])?.code, 'KP');
 });
