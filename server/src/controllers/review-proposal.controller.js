@@ -5,12 +5,15 @@ import {
   HASIL_REVIEW, markReviewerProposalsLayakBulk, downloadReviewerProposal,
   getOwnKpReviews, getReviewerHistory, getReviewerTask,
   listReviewerTasks, prepareReviewerProposalZip, reviseOwnKpProposal,
-  submitReviewerReview,
+  downloadReviewerSheet, submitReviewerReview,
 } from '../services/review-proposal.service.js';
 
 const upload = multer({ storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 2, parts: 3 },
 }).single('file');
+const uploadSheet = multer({ storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 4, parts: 6, fieldSize: 6000 },
+}).single('sheet');
 
 function invalid(response) {
   response.status(400).json({ success: false,
@@ -116,7 +119,7 @@ export function downloadReviewerProposalController(prisma) {
 }
 
 export function submitReviewerReviewController(prisma) {
-  return handler(prisma, submitReviewerReview, (request) => {
+  const submit = handler(prisma, submitReviewerReview, (request) => {
     const applicationId = id(request.params.id);
     const body = request.body;
     const stage = reviewStage(request);
@@ -132,8 +135,31 @@ export function submitReviewerReviewController(prisma) {
       hasil_review: body.hasil_review, catatan_reviewer: parsedNote,
       expected_dokumen_pengajuan_id: id(body.expected_dokumen_pengajuan_id),
       expected_versi_topik_id: id(body.expected_versi_topik_id),
+      ...(request.is('multipart/form-data') && { sheet: request.file }),
     }, stage];
   });
+  return (request, response, next) => {
+    if (!request.is('multipart/form-data')) return submit(request, response, next);
+    return uploadSheet(request, response, (error) => {
+      if (error?.code === 'LIMIT_FILE_SIZE') return response.status(413).json({ success: false,
+        error: { code: 'FILE_TOO_LARGE', message: 'Lembar review melebihi batas ukuran.' } });
+      if (error || !request.file) return invalid(response);
+      return submit(request, response, next);
+    });
+  };
+}
+
+export function downloadReviewerSheetController(prisma) {
+  return async (request, response, next) => {
+    const applicationId = id(request.params.id);
+    const sheetId = id(request.params.sheetId);
+    const stage = reviewStage(request);
+    if (!applicationId || !sheetId || !stage) return invalid(response);
+    try {
+      const file = await downloadReviewerSheet(prisma, request.auth.user.id, applicationId, sheetId, stage);
+      return response.attachment(file.filename).type('application/pdf').set('X-Content-Type-Options', 'nosniff').send(file.bytes);
+    } catch (error) { return failure(error, response, next); }
+  };
 }
 
 export function markReviewerProposalsLayakBulkController(prisma) {

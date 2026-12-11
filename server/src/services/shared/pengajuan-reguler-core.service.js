@@ -2,7 +2,10 @@ import { continuationScope } from '../continuation-policy.service.js';
 import { presentRegularFinalization, readRegularFinalization } from './finalisasi-readiness-core.service.js';
 import { ownStudent, serializable } from '../pengajuan-kp.service.js';
 import { afterApplicationChange } from '../realtime.service.js';
-import { lockApplication } from '../pengajuan-lock.service.js';
+import { lockApplication, lockStudentApplications } from '../pengajuan-lock.service.js';
+import { ACTIVE_EXTENSION_SCOPE, EXTENSION_APPLICATION, findHistoricalProposal, loadExtensionRequirements } from './perpanjangan-rules.service.js';
+import { academicApplicationScope, openExtensionGuidanceIds } from './academic-execution.service.js';
+import { Prisma } from '@prisma/client';
 import { assertRegularPrerequisite, loadRegularContext } from './pengajuan-reguler-context.service.js';
 import { RegularApplicationError, regularProposalCode, regularRequirements, lockRegularRequirements } from './pengajuan-reguler-rules.service.js';
 const topicFields = ['judul_penelitian', 'objek_penelitian', 'lokasi_penelitian'];
@@ -52,11 +55,11 @@ const summary = {
 function takeFields(input, fields) {
   return Object.fromEntries(fields.filter(field => Object.hasOwn(input, field)).map(field => [field, input[field]]));
 }
-export async function ownedRegular(db, userId, id, select, student, stage = 'ISCP') {
+export async function ownedRegular(db, userId, id, select, student, stage = 'ISCP', includeApprovedExtensions = false) {
   const owner = student ?? (await ownStudent(db, userId));
   const application = await db.pengajuan.findFirst({
     where: {
-      ...continuationScope(stage),
+      ...(includeApprovedExtensions ? academicApplicationScope(stage) : continuationScope(stage)),
       id,
       mahasiswa_id: owner.id
     },
@@ -111,7 +114,7 @@ export function assertRegularEditable(row, stage = 'ISCP') {
     throw new RegularApplicationError(409, 'APPLICATION_FINALIZED', `Pengajuan ${stage} sudah terkunci.`);
   }
 }
-async function createTopic(tx, studentId, themeId) {
+export async function createApplicationTopic(tx, studentId, themeId) {
   const theme = await tx.temaPenelitian.findFirst({
     where: {
       id: themeId,
@@ -159,13 +162,14 @@ export async function createRegularTopicVersion(tx, topicId, input, prior = {}) 
 export async function createRegularDraft(db, userId, input, stage = 'ISCP') {
   return db.$transaction(async tx => {
     const student = await ownStudent(tx, userId);
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261105, ${student.id}::int) IS NULL AS locked`;
+    await lockStudentApplications(tx, student.id);
     await lockRegularRequirements(tx, input.periode_akademik_id);
     const source = await assertRegularPrerequisite(tx, userId, student.id, input.pengajuan_prasyarat_id, stage);
     const context = await loadRegularContext(tx, input.periode_akademik_id, input.pilihan_topik, undefined, stage);
     const existing = await tx.pengajuan.findFirst({
       where: {
-        ...continuationScope(stage),
+        tahap_akademik_id: context.stageId,
+        OR: [continuationScope(stage), ACTIVE_EXTENSION_SCOPE],
         mahasiswa_id: student.id,
         periode_akademik_id: input.periode_akademik_id
       },
@@ -181,7 +185,7 @@ export async function createRegularDraft(db, userId, input, stage = 'ISCP') {
     if (isContinuation && input.tema_penelitian_id !== undefined && input.tema_penelitian_id !== source.topik_penelitian.tema_penelitian_id) {
       throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME', 'Tema jalur LANJUT mengikuti pengajuan KP.');
     }
-    const topicId = isContinuation ? source.topik_penelitian_id : (await createTopic(tx, student.id, input.tema_penelitian_id)).id;
+    const topicId = isContinuation ? source.topik_penelitian_id : (await createApplicationTopic(tx, student.id, input.tema_penelitian_id)).id;
     const version = await createRegularTopicVersion(tx, topicId, input, isContinuation ? source.versi_topik : {});
     return tx.pengajuan.create({
       data: {
@@ -204,7 +208,7 @@ export async function createRegularDraft(db, userId, input, stage = 'ISCP') {
 export async function listOwnRegular(db, userId, query, stage = 'ISCP') {
   const student = await ownStudent(db, userId);
   const where = {
-    ...continuationScope(stage),
+    ...academicApplicationScope(stage),
     mahasiswa_id: student.id,
     ...(query.periode ? {
       periode_akademik_id: query.periode
@@ -288,6 +292,10 @@ export async function getOwnRegular(db, userId, id, stage = 'ISCP') {
   const row = await ownedRegular(db, userId, id, {
     ...summary,
     tahap_akademik_id: true,
+    mahasiswa_id: true,
+    topik_penelitian_id: true,
+    versi_topik_id: true,
+    pengajuan_sebelumnya_id: true,
     ...Object.fromEntries(academicFields.map(field => [field, true])),
     catatan_pemeriksaan_berkas: true,
     catatan_pemeriksaan_akademik: true,
@@ -310,7 +318,23 @@ export async function getOwnRegular(db, userId, id, stage = 'ISCP') {
       },
       select: docSelect
     }
-  }, undefined, stage);
+  }, undefined, stage, true);
+  const { mahasiswa_id, topik_penelitian_id, versi_topik_id, pengajuan_sebelumnya_id, ...detail } = row;
+  if (row.jenis_pengajuan === EXTENSION_APPLICATION) {
+    const [requirements, active, historical] = await Promise.all([
+      loadExtensionRequirements(db, { periodId: row.periode_akademik_id, stageId: row.tahap_akademik_id, stageCode: stage }, [row.pilihan_topik]),
+      openExtensionGuidanceIds(db, Prisma.sql`p.id = ${row.id}`),
+      findHistoricalProposal(db, { ...row, tahap_akademik: { kode_tahap: stage } }),
+    ]);
+    const bimbingan_terbuka = active.length === 1;
+    const supervisor = row.penugasan_dosen.find((item) => item.jenis_penugasan === 'PEMBIMBING');
+    return { ...detail, pengajuan_sebelumnya_id, previousProposal: historical, reviewRequired: row.pilihan_topik === 'BARU',
+      dokumen_pengajuan: row.dokumen_pengajuan.map(presentDoc), persyaratan: requirements[row.pilihan_topik] ?? [],
+      finalisasi: { is_ready: bimbingan_terbuka, status_finalisasi: supervisor ? 'SUDAH_DITETAPKAN' : 'BELUM_SIAP',
+        pembimbing: supervisor ? { penugasan_id: supervisor.id, dosen_id: supervisor.dosen.id,
+          nama_lengkap: supervisor.dosen.nama_lengkap, sumber_penugasan: supervisor.sumber_penugasan,
+          asal_penugasan_id: supervisor.asal_penugasan_id } : null, bimbingan_terbuka } };
+  }
   const [requirements, readiness] = await Promise.all([regularRequirements(db, row.periode_akademik_id, row.tahap_akademik_id, [row.pilihan_topik]), readRegularFinalization(db, row.id, undefined, stage)]);
   const reusable = requirements.filter(requirement => requirement.boleh_gunakan_dokumen_sebelumnya && requirement.jenis_dokumen.kode_jenis !== regularProposalCode(stage));
   const candidates = reusable.length && row.pengajuan_prasyarat_id ? await db.dokumenPengajuan.findMany({
@@ -358,7 +382,7 @@ export async function getOwnRegular(db, userId, id, stage = 'ISCP') {
     }
   }) : [];
   return {
-    ...row,
+    ...detail,
     finalisasi: readiness ? presentRegularFinalization(readiness) : null,
     dokumen_pengajuan: row.dokumen_pengajuan.map(presentDoc),
     persyaratan: requirements.map(({
@@ -433,7 +457,7 @@ export async function getOwnRegularHistory(db, userId, id, stage = 'ISCP') {
         }
       }
     }
-  }, undefined, stage);
+  }, undefined, stage, true);
   return {
     ...row,
     riwayat_status: row.riwayat_status.map(item => ({
@@ -456,7 +480,7 @@ async function saveIscpChanges(tx, studentId, row, input) {
   let topicId = row.topik_penelitian_id;
   if (input.tema_penelitian_id && input.tema_penelitian_id !== row.topik_penelitian.tema_penelitian_id) {
     if (row.pilihan_topik !== 'BARU') throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME', 'Tema jalur LANJUT mengikuti KP.');
-    topicId = (await createTopic(tx, studentId, input.tema_penelitian_id)).id;
+    topicId = (await createApplicationTopic(tx, studentId, input.tema_penelitian_id)).id;
   }
   const changesTopic = topicId !== row.topik_penelitian_id || topicFields.some(key => Object.hasOwn(input, key) && input[key] !== row.versi_topik[key]);
   const version = changesTopic ? await createRegularTopicVersion(tx, topicId, input, row.versi_topik) : row.versi_topik;
@@ -515,6 +539,11 @@ export async function submitRegular(db, userId, id, stage = 'ISCP') {
     }
     await assertRegularPrerequisite(tx, userId, student.id, row.pengajuan_prasyarat_id, stage);
     const context = await loadRegularContext(tx, row.periode_akademik_id, row.pilihan_topik, undefined, stage);
+    const extension = await tx.pengajuan.findFirst({ where: { ...ACTIVE_EXTENSION_SCOPE,
+      mahasiswa_id: student.id, tahap_akademik_id: context.stageId, periode_akademik_id: row.periode_akademik_id },
+    select: { id: true } });
+    if (extension) throw new RegularApplicationError(409, 'APPLICATION_ALREADY_EXISTS',
+      `Pengajuan ${stage} pada periode ini sudah ada.`, extension);
     assertCompleteRegular(row, context, stage);
     const now = new Date();
     await tx.pengajuan.update({

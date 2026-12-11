@@ -5,7 +5,7 @@ import {
   markReviewerProposalsLayakBulkController, downloadReviewerProposalController,
   downloadReviewerProposalZipController, getReviewerHistoryController,
   getReviewerTaskController, listReviewerTasksController,
-  submitReviewerReviewController,
+  submitReviewerReviewController, downloadReviewerSheetController,
 } from '../controllers/review-proposal.controller.js';
 
 export function createReviewProposalRoutes({ prisma }) {
@@ -19,6 +19,7 @@ export function createReviewProposalRoutes({ prisma }) {
   router.get('/pengajuan/:id', getReviewerTaskController(prisma));
   router.get('/pengajuan/:id/proposal/file', downloadReviewerProposalController(prisma));
   router.get('/pengajuan/:id/riwayat', getReviewerHistoryController(prisma));
+  router.get('/pengajuan/:id/review-sheets/:sheetId/file', downloadReviewerSheetController(prisma));
   router.post('/pengajuan/:id/review', submitReviewerReviewController(prisma));
   router.post('/review/bulk-layak', markReviewerProposalsLayakBulkController(prisma));
   router.post('/proposal/download-bulk', downloadReviewerProposalZipController(prisma));

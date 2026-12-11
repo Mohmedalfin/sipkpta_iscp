@@ -6,8 +6,10 @@ import { readPrivateDocument } from './data-diri.service.js';
 import { serializable, transactionWithRetry } from './pengajuan-kp.service.js';
 import { afterApplicationChange } from './realtime.service.js';
 import { lockApplication } from './pengajuan-lock.service.js';
-import { ensureReviewerPrivateStorage, reviewerApplicationScope, reviewerCandidateWhere, reviewerStageEnabled, reviewProposalIds } from './reviewer-stage.service.js';
+import { ensureReviewerPrivateStorage, extensionReviewerScope, reviewerApplicationScope, reviewerCandidateWhere, reviewerStageEnabled, reviewProposalIds } from './reviewer-stage.service.js';
 import { requireAssignmentQuota } from './semester-quota.service.js';
+import { resolveFinalisasiKpProdi } from './finalisasi-kp.service.js';
+import { EXTENSION_APPLICATION, EXTENSION_STAGES } from './shared/perpanjangan-rules.service.js';
 
 export class PenugasanReviewerKpError extends Error {
   constructor(status, code, message, details) {
@@ -241,7 +243,7 @@ async function requireReviewerMutable(tx, id) {
     'Pembimbing sudah ditetapkan; penugasan Reviewer terkunci.');
 }
 
-async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null) {
+async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null, extension = false) {
   await requireAssignmentQuota(tx, 'REVIEWER', id, dosen.id);
   // Kuota mengambil lock yang juga digunakan saat role Reviewer diubah.
   await candidate(tx, dosen.id, dosen.program_studi_id);
@@ -255,9 +257,10 @@ async function createAssignment(tx, id, dosen, actorUserId, stage, previous = nu
     data_sebelum: { penugasan_id: previous.id, dosen_id: previous.dosen_id },
     data_sesudah: { penugasan_id: created.id, dosen_id: dosen.id }, keterangan: reason,
   } });
-  if (stage === 'KP') await createNotifikasi(tx, { kategori: 'PENUGASAN_REVIEWER_KP',
-    judul: 'Penugasan Reviewer KP', pesan: 'Anda mendapat penugasan review proposal KP.',
-    route: '/reviewer/review-kp', actorUserId, recipientIds: [dosen.user_id],
+  if (stage === 'KP' || extension) await createNotifikasi(tx, { kategori: extension ? 'PENUGASAN_REVIEWER_PERPANJANGAN' : 'PENUGASAN_REVIEWER_KP',
+    judul: extension ? `Penugasan Reviewer Perpanjangan ${stage}` : 'Penugasan Reviewer KP',
+    pesan: extension ? `Anda mendapat penugasan review proposal perpanjangan ${stage}.` : 'Anda mendapat penugasan review proposal KP.',
+    route: `/reviewer/review-${stage.toLowerCase()}`, actorUserId, recipientIds: [dosen.user_id],
   });
   return created;
 }
@@ -371,19 +374,23 @@ export function publishReviewerDrafts(db, items, reason, actorUserId, stage) {
   }, { timeout: 60000 }), (result) => result.pengajuan_ids);
 }
 
-async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prodiId, stage) {
+async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prodiId, stage, extension = false) {
   await requireStageEnabled(tx, stage);
+  const applicationScope = extension ? { ...extensionReviewerScope(stage), mahasiswa: { program_studi_id: prodiId } } :
+    applicationWhere(prodiId, stage);
   const results = [];
   const errors = [];
   for (const id of applicationIds) {
     await lockApplication(tx, id);
-    const item = await tx.pengajuan.findFirst({ where: { id, ...applicationWhere(prodiId, stage) },
+    const item = await tx.pengajuan.findFirst({ where: { id, ...applicationScope },
       select: { id: true, status_pengajuan: true, status_pengerjaan: true, diajukan_at: true } });
     if (!item) errors.push({ pengajuan_id: id, code: 'APPLICATION_NOT_FOUND' });
-    else if (!assignable(item, stage)) errors.push({ pengajuan_id: id, code: 'APPLICATION_NOT_ASSIGNABLE' });
+    else if (extension ? item.status_pengajuan !== 'DIAJUKAN' || item.status_pengerjaan : !assignable(item, stage)) {
+      errors.push({ pengajuan_id: id, code: 'APPLICATION_NOT_ASSIGNABLE' });
+    }
     else {
       await requireReviewerMutable(tx, id);
-      if (stage !== 'KP' && !(await reviewProposalIds(tx, [id], stage)).length) {
+      if ((stage !== 'KP' || extension) && !(await reviewProposalIds(tx, [id], stage)).length) {
         errors.push({ pengajuan_id: id, code: 'PROPOSAL_UNAVAILABLE' });
       }
     }
@@ -402,13 +409,13 @@ async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prod
           penugasan_id: existing.id, result: 'already_assigned' });
         continue;
       }
-      const created = await createAssignment(tx, id, candidates.get(dosenId), actorUserId, stage);
+      const created = await createAssignment(tx, id, candidates.get(dosenId), actorUserId, stage, null, null, extension);
       createdForApplication = true;
       results.push({ pengajuan_id: id, dosen_id: dosenId,
         penugasan_id: created.id, result: 'created' });
     }
     if (createdForApplication) await clearReviewerDraft(tx, id);
-    if (stage !== 'KP' && createdForApplication) {
+    if ((stage !== 'KP' || extension) && createdForApplication) {
       await tx.pengajuan.update({ where: { id }, data: { updated_at: new Date() } });
     }
   }
@@ -417,6 +424,22 @@ async function createAssignments(tx, applicationIds, dosenIds, actorUserId, prod
   return { created: additions.length,
     already_assigned: results.filter((row) => row.result === 'already_assigned').length,
     items: results };
+}
+
+export function assignExtensionReviewers(prisma, actorUserId, id, dosenIds) {
+  return reviewerAssignmentTransaction(prisma, async (tx) => {
+    const prodiId = await resolveFinalisasiKpProdi(tx, actorUserId);
+    const row = await tx.pengajuan.findFirst({ where: { id, jenis_pengajuan: EXTENSION_APPLICATION,
+      tahap_akademik: { kode_tahap: { in: EXTENSION_STAGES } },
+      diajukan_at: { not: null }, mahasiswa: { program_studi_id: prodiId } },
+    select: { pilihan_topik: true, tahap_akademik: { select: { kode_tahap: true } } } });
+    if (!row) throw new PenugasanReviewerKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan perpanjangan tidak ditemukan.');
+    if (row.pilihan_topik !== 'BARU') {
+      throw new PenugasanReviewerKpError(409, 'REVIEW_NOT_REQUIRED', 'Jalur LANJUT menggunakan proposal historis.');
+    }
+    return createAssignments(tx, [id], [...new Set(dosenIds)].sort((a, b) => a - b),
+      actorUserId, prodiId, row.tahap_akademik.kode_tahap, true);
+  });
 }
 
 export function assignApplicationReviewers(prisma, id, dosenIds, actorUserId, stage = 'KP') {

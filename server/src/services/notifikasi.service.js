@@ -3,6 +3,8 @@ import { publishNotificationChanges } from './realtime.service.js';
 const allowedRoutes = new Set([
   '/mahasiswa/pengajuan/kp', '/admin-prodi/verifikasi-pengajuan-kp',
   '/kaprodi/kp/penugasan-reviewer', '/reviewer/review-kp', '/mahasiswa/bimbingan/kp',
+  '/reviewer/review-iscp', '/reviewer/review-ta', '/mahasiswa/dashboard',
+  '/mahasiswa/bimbingan/iscp', '/mahasiswa/bimbingan/ta',
 ]);
 
 export class NotifikasiError extends Error {

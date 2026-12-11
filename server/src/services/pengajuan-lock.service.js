@@ -1,3 +1,7 @@
+export async function lockStudentApplications(tx, studentId) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(20261105, ${studentId}::int) IS NULL AS locked`;
+}
+
 // Fase H, I, and J use this lock before reading or changing an application's execution state.
 export async function lockApplication(tx, id) {
   try {

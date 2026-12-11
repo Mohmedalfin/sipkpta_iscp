@@ -1,7 +1,12 @@
 import { regularProposalCode, regularRequirementAllowed as iscpRequirementAllowed, lockRegularRequirements as lockIscpRequirements } from './shared/pengajuan-reguler-rules.service.js';
 import { authorizedProdiId } from './mahasiswa.service.js';
+import {
+  EXTENSION_APPLICATION, EXTENSION_PROCESS, EXTENSION_STAGES,
+  extensionRequirementAllowed, lockExtensionRequirements,
+} from './shared/perpanjangan-rules.service.js';
 
-export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', 'PENGAJUAN_PERPANJANGAN']);
+export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', EXTENSION_PROCESS]);
+export const REQUIREMENT_APPLICATION_TYPES = Object.freeze(['REGULER', EXTENSION_APPLICATION]);
 export const REVIEW_PROCESS = 'REVIEW_PROPOSAL';
 export const SUPERVISOR_DISPOSITION = 'DISPOSISI_PEMBIMBING';
 export const STATUS_PERIODE = Object.freeze(['DRAFT', 'AKTIF', 'NONAKTIF']);
@@ -66,7 +71,7 @@ const wibDate = (now = new Date()) => {
   const part = (type) => parts.find((item) => item.type === type).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
-const wibTime = (date) => date ? new Date(date.getTime() + 7 * 60 * 60 * 1000)
+export const wibTime = (date) => date ? new Date(date.getTime() + 7 * 60 * 60 * 1000)
   .toISOString().replace('Z', '+07:00') : null;
 const periodCounts = { jadwal_proses: true, pengajuan: true };
 function presentPeriod(row, now = new Date()) {
@@ -394,6 +399,20 @@ export async function getStage(prisma, id) {
   return presentStage(row);
 }
 
+export async function updateStageExtensionLimit(prisma, id, limit) {
+  await scoped(prisma);
+  if (limit !== null && (!Number.isInteger(limit) || limit < 0 || limit > 32767)) {
+    fail(400, 'VALIDATION_ERROR', 'Batas perpanjangan harus bilangan bulat 0–32767 atau null.');
+  }
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.tahapAkademik.updateMany({
+      where: { id, kode_tahap: { in: EXTENSION_STAGES } }, data: { maks_perpanjangan: limit },
+    });
+    if (!count) fail(404, 'STAGE_NOT_FOUND', 'Tahap KP, ISCP, atau TA tidak ditemukan.');
+    return presentStage(await tx.tahapAkademik.findUniqueOrThrow({ where: { id } }));
+  });
+}
+
 export async function listDocumentTypes(prisma, query) {
   await scoped(prisma);
   const where = { kategori_dokumen: 'PENGAJUAN',
@@ -454,6 +473,7 @@ export async function updateDocumentType(prisma, id, input) {
       (typeof input.deskripsi !== 'string' || input.deskripsi.length > 2000) ||
     input.is_aktif !== undefined && typeof input.is_aktif !== 'boolean') fail(400, 'VALIDATION_ERROR', 'Jenis dokumen tidak valid.');
   try { return await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM jenis_dokumen WHERE id = ${id} AND kategori_dokumen = 'PENGAJUAN' FOR UPDATE`;
     const current = await tx.jenisDokumen.findFirst({ where: { id, kategori_dokumen: 'PENGAJUAN' } });
     if (!current) fail(404, 'DOCUMENT_TYPE_NOT_FOUND', 'Jenis dokumen tidak ditemukan.');
     if (kpDocumentSizes.has(current.kode_jenis) && input.kode_jenis !== undefined &&
@@ -504,7 +524,7 @@ export async function listRequirements(prisma, query) {
 export async function createRequirement(prisma, input) {
   await scoped(prisma);
   if (!Number.isSafeInteger(input.periode_akademik_id) || !Number.isSafeInteger(input.tahap_akademik_id) ||
-    !Number.isSafeInteger(input.jenis_dokumen_id) || !['REGULER'].includes(input.jenis_pengajuan) ||
+    !Number.isSafeInteger(input.jenis_dokumen_id) || !REQUIREMENT_APPLICATION_TYPES.includes(input.jenis_pengajuan) ||
     !['BARU', 'LANJUT'].includes(input.pilihan_topik) || typeof input.is_wajib !== 'boolean' ||
     typeof input.boleh_gunakan_dokumen_sebelumnya !== 'boolean' ||
     !Number.isInteger(input.urutan_tampil) || input.urutan_tampil < 1 || input.urutan_tampil > 32767 ||
@@ -515,6 +535,9 @@ export async function createRequirement(prisma, input) {
     prisma.jenisDokumen.findFirst({ where: { id: input.jenis_dokumen_id, kategori_dokumen: 'PENGAJUAN' } }),
   ]);
   if (!periode || !tahap || !jenis) fail(404, 'CONFIGURATION_REFERENCE_NOT_FOUND', 'Referensi persyaratan tidak ditemukan.');
+  if (input.jenis_pengajuan === EXTENSION_APPLICATION) {
+    return createExtensionRequirement(prisma, input, tahap.kode_tahap);
+  }
   if (['ISCP', 'TA'].includes(tahap.kode_tahap)) {
     return createContinuationStageRequirement(prisma, input, jenis, tahap.kode_tahap);
   }
@@ -531,6 +554,34 @@ export async function createRequirement(prisma, input) {
   if (used) fail(409, 'REQUIREMENT_PERIOD_IN_USE', 'Persyaratan periode yang sudah memiliki Pengajuan tidak boleh ditambah.');
   try { return await prisma.persyaratanPengajuan.create({ data: { ...input, is_aktif: input.is_aktif ?? true } }); }
   catch (error) { dbConflict(error); }
+}
+
+function assertExtensionRequirement(type, input, stage) {
+  if (!EXTENSION_STAGES.includes(stage) || !extensionRequirementAllowed(type, input, stage)) {
+    fail(409, 'EXTENSION_DOCUMENT_POLICY', 'Berkas perpanjangan harus menerima PDF. Proposal baru wajib untuk jalur BARU sesuai tahap.');
+  }
+}
+
+async function createExtensionRequirement(prisma, input, stage) {
+  if (input.petunjuk != null && (typeof input.petunjuk !== 'string' || input.petunjuk.length > 2000)) {
+    fail(400, 'VALIDATION_ERROR', 'Petunjuk persyaratan tidak valid.');
+  }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await lockExtensionRequirements(tx, input.periode_akademik_id);
+      const type = await tx.jenisDokumen.findUnique({ where: { id: input.jenis_dokumen_id } });
+      if (type?.kategori_dokumen !== 'PENGAJUAN') {
+        fail(404, 'CONFIGURATION_REFERENCE_NOT_FOUND', 'Jenis dokumen pengajuan tidak ditemukan.');
+      }
+      assertExtensionRequirement(type, input, stage);
+      const used = await tx.pengajuan.count({ where: {
+        periode_akademik_id: input.periode_akademik_id, tahap_akademik_id: input.tahap_akademik_id,
+        jenis_pengajuan: EXTENSION_APPLICATION, pilihan_topik: input.pilihan_topik,
+      } });
+      if (used) fail(409, 'REQUIREMENT_PERIOD_IN_USE', 'Persyaratan periode yang sudah memiliki Pengajuan tidak boleh ditambah.');
+      return tx.persyaratanPengajuan.create({ data: { ...input, is_aktif: input.is_aktif ?? true } });
+    });
+  } catch (error) { dbConflict(error); }
 }
 
 async function createContinuationStageRequirement(prisma, input, type, stage) {
@@ -556,7 +607,10 @@ export async function updateRequirement(prisma, id, input) {
     const load = () => tx.persyaratanPengajuan.findUnique({ where: { id },
       include: { jenis_dokumen: true, tahap_akademik: true } });
     let current = await load();
-    if (['ISCP', 'TA'].includes(current?.tahap_akademik.kode_tahap)) {
+    if (current?.jenis_pengajuan === EXTENSION_APPLICATION) {
+      await lockExtensionRequirements(tx, current.periode_akademik_id);
+      current = await load();
+    } else if (['ISCP', 'TA'].includes(current?.tahap_akademik.kode_tahap)) {
       await lockIscpRequirements(tx, current.periode_akademik_id);
       current = await load();
     }
@@ -571,10 +625,13 @@ export async function updateRequirement(prisma, id, input) {
         input.urutan_tampil < 1 || input.urutan_tampil > 32767)) {
       fail(400, 'VALIDATION_ERROR', 'Perubahan persyaratan tidak valid.');
     }
-    const substantive = allowed.filter((key) => key !== 'petunjuk');
+    const isExtension = current.jenis_pengajuan === EXTENSION_APPLICATION;
+    const substantive = isExtension ? allowed : allowed.filter((key) => key !== 'petunjuk');
     const changed = substantive.some((key) => Object.hasOwn(input, key) && input[key] !== current[key]);
     if (changed) {
-      if (['ISCP', 'TA'].includes(current.tahap_akademik.kode_tahap) &&
+      if (isExtension) {
+        assertExtensionRequirement(current.jenis_dokumen, { ...current, ...input }, current.tahap_akademik.kode_tahap);
+      } else if (['ISCP', 'TA'].includes(current.tahap_akademik.kode_tahap) &&
         !iscpRequirementAllowed(current.jenis_dokumen, { ...current, ...input }, current.tahap_akademik.kode_tahap)) {
         fail(409, 'ISCP_DOCUMENT_POLICY', `Proposal ${current.tahap_akademik.kode_tahap} harus tetap wajib dan diunggah baru.`);
       }

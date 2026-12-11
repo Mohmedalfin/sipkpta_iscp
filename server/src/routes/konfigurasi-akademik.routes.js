@@ -6,6 +6,7 @@ import {
   createScheduleController, getScheduleController, listSchedulesController, setScheduleActiveController, updateScheduleController,
   listStagesController, getStageController, listDocumentTypesController, createDocumentTypeController, updateDocumentTypeController,
   listRequirementsController, createRequirementController, updateRequirementController,
+  updateStageExtensionLimitController,
   listKurikulumController, getKurikulumController, createKurikulumController, updateKurikulumController,
 } from '../controllers/konfigurasi-akademik.controller.js';
 
@@ -30,6 +31,7 @@ export function createKonfigurasiAkademikRoutes({ prisma }) {
   router.post('/jadwal-proses/:id/nonaktivasi', setScheduleActiveController(prisma, false));
   router.get('/tahap-akademik', listStagesController(prisma));
   router.get('/tahap-akademik/:id', getStageController(prisma));
+  router.patch('/tahap-akademik/:id', updateStageExtensionLimitController(prisma));
   router.get('/jenis-dokumen', listDocumentTypesController(prisma));
   router.post('/jenis-dokumen', createDocumentTypeController(prisma));
   router.patch('/jenis-dokumen/:id', updateDocumentTypeController(prisma));
