@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildDraftPayload, buildResearchChanges, canSubmitExtension, documentProgress, extensionChecklist, extensionStatusKey,
-  isEditable, trackerSteps, validateResearch, withDocumentCodes,
+  isEditable, validateResearch, withDocumentCodes,
 } from '../src/utils/perpanjangan.js';
 
 const requirements = [
@@ -64,28 +64,6 @@ test('perubahan topik hanya memuat field yang berbeda', () => {
   assert.deepEqual(buildResearchChanges({ ...same, themeId: '5', object: 'Mitra' }, base), { themeId: 5, object: 'Mitra' });
 });
 
-test('langkah progres: review hanya pada jalur BARU dan LANJUT tanpa review', () => {
-  const keys = (detail) => trackerSteps(detail).map((step) => step.key);
-  assert.deepEqual(keys(base), ['draft', 'submitted', 'files', 'review', 'decision']);
-  assert.deepEqual(keys({ ...base, reviewRequired: false }), ['draft', 'submitted', 'files', 'decision']);
-});
-
-test('status langkah mengikuti pemeriksaan berkas, review, dan keputusan', () => {
-  const state = (detail, key) => trackerSteps(detail).find((step) => step.key === key).state;
-  const submitted = { ...base, status_pengajuan: 'DIAJUKAN' };
-  assert.equal(state(base, 'submitted'), 'current');
-  assert.equal(state(submitted, 'submitted'), 'done');
-  assert.equal(state(submitted, 'files'), 'current');
-  assert.equal(state({ ...submitted, status_pemeriksaan_berkas: 'BELUM_OK' }, 'files'), 'blocked');
-  assert.equal(state({ ...submitted, status_pemeriksaan_berkas: 'OK_LENGKAP' }, 'files'), 'done');
-  const reviewed = { ...submitted, penugasan_dosen: [
-    { jenis_penugasan: 'REVIEWER', review_proposal: { hasil_review: 'LAYAK' } },
-    { jenis_penugasan: 'REVIEWER', review_proposal: { hasil_review: 'REVISI' } }] };
-  assert.equal(state(reviewed, 'review'), 'current');
-  assert.equal(state({ ...submitted, status_pengajuan: 'ACC' }, 'decision'), 'done');
-  assert.equal(state({ ...submitted, status_pengajuan: 'TIDAK_ACC' }, 'decision'), 'blocked');
-});
-
 test('checklist kelayakan: topik BARU mengikuti validitas, LANJUT selalu terpenuhi, berkas wajib per butir', () => {
   const withDoc = { ...base, dokumen_pengajuan: [{ persyaratan_pengajuan_id: 1, is_terkini: true }] };
   assert.deepEqual(extensionChecklist(base, false), [
@@ -97,4 +75,33 @@ test('checklist kelayakan: topik BARU mengikuti validitas, LANJUT selalu terpenu
   // berkas opsional tidak menjadi butir; dokumen yang bukan versi terkini tidak dihitung
   assert.equal(extensionChecklist(base, true).length, 2);
   assert.equal(extensionChecklist({ ...base, dokumen_pengajuan: [{ persyaratan_pengajuan_id: 1, is_terkini: false }] }, true)[1].completed, false);
+});
+
+test('progres perpanjangan terkirim memakai tampilan bersama dengan istilah Kaprodi', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { loadBundled, normalizeMarkup } = await import('./helpers/bundleRender.js');
+  const { default: View } = loadBundled('client/test/entries/extensionProgressEntry.jsx');
+  const render = (props) => normalizeMarkup(renderToStaticMarkup(createElement(View, props)));
+  const sent = { ...base, status_pengajuan: 'DIAJUKAN', status_pemeriksaan_berkas: 'BELUM_DIPERIKSA', diajukan_at: '2026-12-01T03:00:00Z',
+    nomor_pengajuan: null, periode_akademik: { semester: 'GENAP', tahun_ajaran: '2026/2027' },
+    versi_topik: { id: 3, judul_penelitian: 'Judul A', objek_penelitian: 'Mitra X' } };
+
+  const lanjut = render({ detail: { ...sent, pilihan_topik: 'LANJUT', reviewRequired: false } });
+  for (const text of ['Perpanjangan', 'Menunggu Keputusan Kaprodi', 'Tidak Diperlukan', 'Genap 2026/2027', 'Rincian Data Perpanjangan ISCP', 'Mengikuti pembimbing pengajuan sebelumnya']) {
+    assert.ok(lanjut.includes(text), text);
+  }
+  assert.ok(!lanjut.includes('Verifikasi Admin'));
+
+  const reviews = { dokumen_pengajuan_id: 7, riwayat_revisi: [], items: [{ penugasan_id: 1, status_penugasan: 'AKTIF',
+    hasil_versi_terkini: 'TIDAK_LAYAK', reviewer: { nama_lengkap: 'Siti Aminah' },
+    riwayat: [{ dokumen_pengajuan_id: 7, versi_topik_id: 3, catatan_reviewer: 'Perjelas metodologi.' }] }] };
+  const baru = render({ detail: sent, reviews, stage: 'TA' });
+  assert.ok(baru.includes('Catatan Evaluasi Reviewer Proposal') && baru.includes('Perjelas metodologi.'));
+  assert.ok(!baru.includes('Tidak Diperlukan'));
+  assert.ok(baru.includes('Judul Tugas Akhir'));
+
+  const approved = render({ detail: { ...sent, status_pengajuan: 'ACC', status_pemeriksaan_berkas: 'OK_LENGKAP', reviewRequired: false, pilihan_topik: 'LANJUT',
+    catatan_keputusan: 'Disetujui.', penugasan_dosen: [{ jenis_penugasan: 'PEMBIMBING', dosen: { nama_lengkap: 'Dr. Budi' } }] } });
+  assert.ok(approved.includes('Dr. Budi') && approved.includes('>Disetujui<') && approved.includes('Catatan keputusan Kaprodi'));
 });

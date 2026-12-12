@@ -463,7 +463,22 @@ export async function markReviewerProposalsLayakBulk(prisma, userId, items, stag
 
 /** Catatan review proposal milik mahasiswa; bentuk respons sama untuk KP, ISCP, dan TA. */
 export async function getOwnStageReviews(prisma, userId, id, stage = 'KP') {
-  const application = await studentApplication(prisma, userId, id, true, stage);
+  return stageReviews(prisma, await studentApplication(prisma, userId, id, true, stage), id, stage);
+}
+
+/** Review proposal perpanjangan milik mahasiswa, termasuk yang masih diproses Kaprodi. */
+export async function getOwnExtensionReviews(prisma, userId, id) {
+  const student = await ownedStudent(prisma, userId);
+  const application = await prisma.pengajuan.findFirst({
+    where: { id, mahasiswa_id: student.id, jenis_pengajuan: EXTENSION_APPLICATION, status_pengajuan: { not: 'DRAFT' } },
+    select: { id: true, jenis_pengajuan: true, pilihan_topik: true, status_pengajuan: true, versi_topik_id: true,
+      tahap_akademik: { select: { kode_tahap: true } } },
+  });
+  if (!application) throw new ReviewKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
+  return stageReviews(prisma, application, id, application.tahap_akademik.kode_tahap);
+}
+
+async function stageReviews(prisma, application, id, stage) {
   const extension = application.jenis_pengajuan === EXTENSION_APPLICATION;
   if (extension && application.pilihan_topik === 'LANJUT') {
     return { pengajuan_id: id, versi_proposal: null, dokumen_pengajuan_id: null, items: [], riwayat_revisi: [],

@@ -41,6 +41,7 @@ export const extensionApi = Object.freeze({
   createDraft: async (payload) => unwrap(await api.post(BASE_PATH, payload)),
   updateDraft: async (id, research) => unwrap(await api.patch(`${BASE_PATH}/${id}`, { research })),
   submit: async (id) => unwrap(await api.post(`${BASE_PATH}/${id}/submit`, { declarationAccepted: true })),
+  getReviews: async (id, { signal } = {}) => unwrap(await api.get(`${BASE_PATH}/${id}/review`, { signal })),
   uploadDocument: async (id, requirementId, file) => {
     const form = new FormData();
     form.append('requirementId', String(requirementId));

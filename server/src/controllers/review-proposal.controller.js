@@ -3,7 +3,7 @@ import multer from 'multer';
 import { REVIEW_STAGES } from '../services/reviewer-stage.service.js';
 import {
   HASIL_REVIEW, markReviewerProposalsLayakBulk, downloadReviewerProposal,
-  getOwnStageReviews, getReviewerHistory, getReviewerTask,
+  getOwnExtensionReviews, getOwnStageReviews, getReviewerHistory, getReviewerTask,
   listReviewerTasks, prepareReviewerProposalZip, reviseOwnKpProposal,
   downloadReviewerSheet, submitReviewerReview,
 } from '../services/review-proposal.service.js';
@@ -214,6 +214,13 @@ export function getOwnStageReviewsController(prisma, stage = 'KP') {
   return handler(prisma, getOwnStageReviews, (request) => {
     const applicationId = id(request.params.id);
     return applicationId ? [request.auth.user.id, applicationId, stage] : null;
+  });
+}
+
+export function getOwnExtensionReviewsController(prisma) {
+  return handler(prisma, getOwnExtensionReviews, (request) => {
+    const applicationId = id(request.params.id);
+    return applicationId ? [request.auth.user.id, applicationId] : null;
   });
 }
 

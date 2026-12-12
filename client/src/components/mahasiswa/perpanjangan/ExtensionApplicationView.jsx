@@ -4,32 +4,33 @@ import { useToast } from '../../../context/ToastContext.jsx';
 import ApplicationDocumentUploader from '../pengajuan-bersama/ApplicationDocumentUploader.jsx';
 import ApplicationEligibilityCard from '../pengajuan-bersama/ApplicationEligibilityCard.jsx';
 import useExtensionResearchForm from '../../../hooks/useExtensionResearchForm.js';
-import { extensionApi, extensionBlobErrorMessage, extensionErrorMessage } from '../../../services/perpanjangan.js';
-import { downloadBlob } from '../../../utils/downloadBlob.js';
+import useExtensionDownload from '../../../hooks/useExtensionDownload.js';
+import { extensionApi, extensionErrorMessage } from '../../../services/perpanjangan.js';
 import { formatDateTime } from '../../../utils/bimbinganFormat.js';
 import {
   EXTENSION_CHOICE_COPY, extensionChecklist, extensionStatusKey, isCorrection, isEditable, withDocumentCodes,
 } from '../../../utils/perpanjangan.js';
 import ExtensionNotes from './ExtensionNotes.jsx';
 import ExtensionStatusBadge from './ExtensionStatusBadge.jsx';
-import ExtensionSubmitPanel from './ExtensionSubmitPanel.jsx';
+import ExtensionSubmittedView from './ExtensionSubmittedView.jsx';
 import ExtensionTopicSection from './ExtensionTopicSection.jsx';
-import ExtensionTracker from './ExtensionTracker.jsx';
 
-/** Pengajuan perpanjangan yang sudah dibuat: topik, berkas, progres, dan pengiriman. */
+/** Pengajuan perpanjangan: dapat diubah (draf/perbaikan berkas) atau tampilan progres setelah dikirim. */
 export default function ExtensionApplicationView(props) {
+  const { detail } = props;
+  if (!isEditable(detail)) return <ExtensionSubmittedView stage={props.stage} detail={detail} />;
   // Isian topik dimulai ulang bila versi topik berganti.
-  return <ExtensionApplication key={`${props.detail.id}:${props.detail.versi_topik?.id}`} {...props} />;
+  return <ExtensionEditor key={`${detail.id}:${detail.versi_topik?.id}`} {...props} />;
 }
 
-function ExtensionApplication({ stage, detail, actions }) {
+/** Draf atau perbaikan berkas: topik, berkas, dan kartu kelayakan untuk mengirim. */
+function ExtensionEditor({ stage, detail, actions }) {
   const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [declared, setDeclared] = useState(false);
-  const editable = isEditable(detail);
   const correction = isCorrection(detail);
   const requirements = detail.requirements ?? [];
-  const research = useExtensionResearchForm(stage, detail, editable);
+  const research = useExtensionResearchForm(stage, detail, true);
   const checklist = extensionChecklist(detail, research.isValid);
   const saving = actions.updateDraft.isPending;
 
@@ -38,13 +39,7 @@ function ExtensionApplication({ stage, detail, actions }) {
     await actions.upload.mutateAsync({ id: detail.id, requirementId: requirement.id, file });
   };
 
-  const handleDownload = async (documentId, fileName) => {
-    try {
-      downloadBlob(await extensionApi.downloadDocument(detail.id, documentId), fileName);
-    } catch (error) {
-      toast.error(await extensionBlobErrorMessage(error, 'Gagal mengunduh berkas. Silakan coba kembali.'));
-    }
-  };
+  const handleDownload = useExtensionDownload(detail.id);
 
   const handleSaveDraft = () => {
     if (research.validate()) actions.updateDraft.mutate({ id: detail.id, research: research.changes });
@@ -90,31 +85,24 @@ function ExtensionApplication({ stage, detail, actions }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <ExtensionTopicSection stage={stage} detail={detail} research={research} editable={editable} saving={saving} />
+          <ExtensionTopicSection stage={stage} detail={detail} research={research} editable saving={saving} />
           <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} errorMessage={extensionErrorMessage}
             downloadDocument={extensionApi.downloadDocument} pengajuanId={detail.id} requirements={requirements}
             dokumenList={withDocumentCodes(detail)} onUpload={handleUpload} onDownload={handleDownload}
-            editable={editable} disabled={actions.submit.isPending} />
+            editable disabled={actions.submit.isPending} />
         </div>
-        <div className="space-y-6 lg:col-span-4">
-          {editable ? (
-            <aside aria-label="Kelayakan Pengajuan Perpanjangan" className="sticky top-20">
-              <ApplicationEligibilityCard checklistItems={checklist}
-                integrityStatement="Saya menyatakan bahwa seluruh isian data dan berkas yang saya ajukan adalah benar, orisinal, serta memenuhi ketentuan akademik Program Studi."
-                setujuPernyataan={declared} onTogglePernyataan={setDeclared}
-                saveLabel="Simpan Perubahan Topik" canSave={research.isNew && research.hasChanges}
-                onSaveDraft={handleSaveDraft} isSaving={saving}
-                canSubmit={declared && checklist.every((item) => item.completed)}
-                onSubmitPengajuan={handleOpenSubmit} isSubmitting={actions.submit.isPending}
-                submitLabel={correction ? 'Kirim Perbaikan Berkas' : `Kirim Pengajuan Perpanjangan ${stage}`}
-                readOnly={false} />
-            </aside>
-          ) : (
-            <>
-              <ExtensionTracker detail={detail} />
-              <ExtensionSubmitPanel detail={detail} />
-            </>
-          )}
+        <div className="lg:col-span-4">
+          <aside aria-label="Kelayakan Pengajuan Perpanjangan" className="sticky top-20">
+            <ApplicationEligibilityCard checklistItems={checklist}
+              integrityStatement="Saya menyatakan bahwa seluruh isian data dan berkas yang saya ajukan adalah benar, orisinal, serta memenuhi ketentuan akademik Program Studi."
+              setujuPernyataan={declared} onTogglePernyataan={setDeclared}
+              saveLabel="Simpan Perubahan Topik" canSave={research.isNew && research.hasChanges}
+              onSaveDraft={handleSaveDraft} isSaving={saving}
+              canSubmit={declared && checklist.every((item) => item.completed)}
+              onSubmitPengajuan={handleOpenSubmit} isSubmitting={actions.submit.isPending}
+              submitLabel={correction ? 'Kirim Perbaikan Berkas' : `Kirim Pengajuan Perpanjangan ${stage}`}
+              readOnly={false} />
+          </aside>
         </div>
       </div>
 

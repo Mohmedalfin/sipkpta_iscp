@@ -99,29 +99,5 @@ export function buildDraftPayload({ previousApplicationId, topicChoice, form }) 
     : { previousApplicationId, topicChoice };
 }
 
-const stepState = (done, current, blocked = false) => blocked ? 'blocked' : done ? 'done' : current ? 'current' : 'todo';
-
-/** Langkah proses yang tampil ke mahasiswa; review hanya ada pada jalur BARU. */
-export function trackerSteps(detail) {
-  const submitted = detail.status_pengajuan !== 'DRAFT';
-  const decided = ['ACC', 'TIDAK_ACC'].includes(detail.status_pengajuan);
-  const filesOk = detail.status_pemeriksaan_berkas === 'OK_LENGKAP';
-  const steps = [
-    { key: 'draft', label: 'Draf dibuat', state: 'done' },
-    { key: 'submitted', label: 'Pengajuan dikirim', state: stepState(submitted, !submitted) },
-    { key: 'files', label: 'Pemeriksaan berkas oleh Kaprodi',
-      state: stepState(filesOk, submitted && !decided, isCorrection(detail)) },
-  ];
-  if (detail.reviewRequired) {
-    const reviewers = (detail.penugasan_dosen ?? []).filter((item) => item.jenis_penugasan === 'REVIEWER');
-    const reviewed = reviewers.length > 0 && reviewers.every((item) => item.review_proposal?.hasil_review === 'LAYAK');
-    steps.push({ key: 'review', label: reviewers.length ? 'Review proposal oleh Reviewer' : 'Penugasan Reviewer oleh Kaprodi',
-      state: stepState(reviewed, submitted && !decided) });
-  }
-  steps.push({ key: 'decision', label: 'Keputusan Kaprodi',
-    state: decided ? (detail.status_pengajuan === 'ACC' ? 'done' : 'blocked') : 'todo' });
-  return steps;
-}
-
 /** Pengajuan yang sedang berjalan pada semester tujuan, bila ada. */
 export const currentApplicationId = (eligibility) => eligibility?.existingApplicationId ?? null;

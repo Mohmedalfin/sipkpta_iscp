@@ -42,6 +42,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
     ['/api/mahasiswa/pengajuan-ta', '/bimbingan/konteks', 'get'],
     ...['pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/mahasiswa/' + path, '/:id/review', 'get']),
+  ['/api/mahasiswa/perpanjangan', '/:id/review', 'get'],
     ['/api/admin-prodi/konfigurasi', '/tahap-akademik/:id', 'patch'],
     ['/api/mahasiswa/perpanjangan', '/eligibility', 'get'],
     ['/api/mahasiswa/perpanjangan', '/requirements', 'get'],

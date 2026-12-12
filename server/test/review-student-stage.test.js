@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getOwnStageReviews } from '../src/services/review-proposal.service.js';
+import { getOwnExtensionReviews, getOwnStageReviews } from '../src/services/review-proposal.service.js';
 import { createPengajuanIscpRoutes } from '../src/routes/pengajuan-iscp.routes.js';
 import { createPengajuanKpRoutes } from '../src/routes/pengajuan-kp.routes.js';
 import { createPengajuanTaRoutes } from '../src/routes/pengajuan-ta.routes.js';
+import { createPerpanjanganRoutes } from '../src/routes/perpanjangan.routes.js';
 
 process.env.SIPKITA_ISCP_PROPOSAL_CODE = 'PROPOSAL_ISCP';
 process.env.SIPKITA_TA_PROPOSAL_CODE = 'PROPOSAL_TA';
@@ -76,4 +77,34 @@ test('route /:id/review tersedia untuk KP, ISCP, dan TA', () => {
   for (const router of routes) {
     assert.ok(router.stack.some((layer) => layer.route?.path === '/:id/review' && layer.route.methods.get));
   }
+});
+
+const extensionApplication = (overrides = {}) => ({ id: 4, jenis_pengajuan: 'PERPANJANGAN', pilihan_topik: 'BARU',
+  status_pengajuan: 'DIAJUKAN', versi_topik_id: 9, tahap_akademik: { kode_tahap: 'ISCP' }, ...overrides });
+
+test('review perpanjangan BARU yang masih diajukan dibaca sesuai tahap pengajuan', async () => {
+  const { prisma, calls } = fakePrisma({ application: extensionApplication() });
+  const result = await getOwnExtensionReviews(prisma, 1, 4);
+  const where = calls.application.where;
+  assert.equal(where.mahasiswa_id, 7);
+  assert.equal(where.jenis_pengajuan, 'PERPANJANGAN');
+  assert.deepEqual(where.status_pengajuan, { not: 'DRAFT' });
+  assert.equal(calls.versions.where.persyaratan_pengajuan.jenis_dokumen.kode_jenis, 'PROPOSAL_ISCP');
+  assert.equal(calls.audit.where.aksi, 'PERPANJANGAN_REVISI_PROPOSAL');
+  assert.equal(result.items[0].hasil_versi_terkini, 'LAYAK');
+  assert.equal(result.rekap.jumlah_reviewer_aktif, 1);
+});
+
+test('review perpanjangan LANJUT kosong dan pengajuan yang bukan miliknya 404', async () => {
+  const lanjut = fakePrisma({ application: extensionApplication({ pilihan_topik: 'LANJUT' }) });
+  const result = await getOwnExtensionReviews(lanjut.prisma, 1, 4);
+  assert.equal(result.reviewRequired, false);
+  assert.deepEqual(result.items, []);
+  const missing = fakePrisma({ application: null });
+  await assert.rejects(getOwnExtensionReviews(missing.prisma, 1, 4), { status: 404, code: 'APPLICATION_NOT_FOUND' });
+});
+
+test('route review perpanjangan tersedia', () => {
+  const router = createPerpanjanganRoutes({ prisma: {} });
+  assert.ok(router.stack.some((layer) => layer.route?.path === '/:id/review' && layer.route.methods.get));
 });

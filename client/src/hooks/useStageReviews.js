@@ -8,11 +8,12 @@ import { useQuery } from '@tanstack/react-query';
  * @param {'ISCP'|'TA'} stage
  * @param {object|null} application Detail pengajuan aktif.
  * @param {Function} getReviews `(id, { signal }) => Promise<object>` dari API tahap.
+ * @param {string} [family] Kunci keluarga query; default riwayat tahap yang disegarkan event realtime.
  */
-export default function useStageReviews(stage, application, getReviews) {
+export default function useStageReviews(stage, application, getReviews, family = `${stage.toLowerCase()}-history`) {
   const enabled = Boolean(application && application.status_pengajuan !== 'DRAFT' && application.reviewRequired !== false);
   const query = useQuery({
-    queryKey: [`${stage.toLowerCase()}-history`, application?.id, 'reviews'],
+    queryKey: [family, application?.id, 'reviews'],
     queryFn: ({ signal }) => getReviews(application.id, { signal }),
     enabled,
   });

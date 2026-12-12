@@ -6,7 +6,8 @@ import {
 import { refreshQueries } from '../utils/refreshQueries.js';
 import { currentApplicationId } from '../utils/perpanjangan.js';
 
-const FAMILIES = ['perpanjangan-eligibility', 'perpanjangan-list', 'perpanjangan-detail'];
+export const EXTENSION_REVIEWS_FAMILY = 'perpanjangan-reviews';
+const FAMILIES = ['perpanjangan-eligibility', 'perpanjangan-list', 'perpanjangan-detail', EXTENSION_REVIEWS_FAMILY];
 
 /** Data dan aksi satu tahap perpanjangan; komponen UI hanya menampilkan dan memanggil aksi. */
 export default function useExtensionStage(stage) {
