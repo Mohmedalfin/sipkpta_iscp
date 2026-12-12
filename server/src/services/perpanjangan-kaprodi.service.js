@@ -42,9 +42,13 @@ async function scopedExtension(db, id, prodiId, select = fullSelect) {
 
 export const present = (row) => ({ ...row, reviewRequired: row.pilihan_topik === 'BARU' });
 
+const detailSelect = { ...fullSelect,
+  versi_topik: { select: { id: true, judul_penelitian: true, objek_penelitian: true } },
+  sebelumnya: { select: { versi_topik: { select: { judul_penelitian: true, objek_penelitian: true } } } } };
+
 export async function getKaprodiExtension(db, userId, id) {
   const prodiId = await resolveFinalisasiKpProdi(db, userId);
-  const { mahasiswa, ...row } = await scopedExtension(db, id, prodiId);
+  const { mahasiswa, ...row } = await scopedExtension(db, id, prodiId, detailSelect);
   const [requirements, previousProposal, assignments, history] = await Promise.all([
     extensionRequirementsForApplication(db, row), findHistoricalProposal(db, row),
     db.penugasanDosen.findMany({ where: { pengajuan_id: { in: [row.id, row.pengajuan_sebelumnya_id].filter(Number.isInteger) },

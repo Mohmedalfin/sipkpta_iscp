@@ -63,8 +63,13 @@ test('KAPRODI_NAVIGATION menyediakan akses langsung ke penugasan dosen', () => {
     [
       { label: 'Penugasan Reviewer', to: '/kaprodi/penugasan-reviewer' },
       { label: 'Manajemen Pembimbing', to: '/kaprodi/manajemen-pembimbing' },
+      { label: 'Perpanjangan', to: '/kaprodi/perpanjangan' },
     ]
   );
+  assert.deepEqual(getBreadcrumb('/kaprodi/perpanjangan'), [
+    { label: 'Penugasan Dosen' },
+    { label: 'Perpanjangan' },
+  ]);
 });
 
 test('getBreadcrumb menghasilkan label hierarki yang benar untuk rute Kaprodi', () => {

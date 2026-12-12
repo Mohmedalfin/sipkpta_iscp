@@ -33,15 +33,16 @@ async function evaluateAll(db, rows) {
   return new Map(entries);
 }
 
-function summarize(pending, evaluations, total) {
-  const state = (row) => {
-    const { blocker } = evaluations.get(row.id) ?? {};
-    if (!blocker) return 'SIAP_ACC';
-    return REVIEW_BLOCKERS.has(blocker.code) && row.status_pemeriksaan_berkas === 'OK_LENGKAP' ? 'MENUNGGU_REVIEWER' : 'PERLU_DIPERIKSA';
-  };
-  const counts = { PERLU_DIPERIKSA: 0, MENUNGGU_REVIEWER: 0, SIAP_ACC: 0 };
-  for (const row of pending) counts[state(row)] += 1;
-  return { ...counts, total };
+function readinessOf(row, evaluations) {
+  const { blocker } = evaluations.get(row.id) ?? {};
+  if (!blocker) return 'SIAP_ACC';
+  return REVIEW_BLOCKERS.has(blocker.code) && row.status_pemeriksaan_berkas === 'OK_LENGKAP' ? 'MENUNGGU_REVIEWER' : 'PERLU_DIPERIKSA';
+}
+
+function groupByReadiness(pending, evaluations) {
+  const groups = { PERLU_DIPERIKSA: [], MENUNGGU_REVIEWER: [], SIAP_ACC: [] };
+  for (const row of pending) groups[readinessOf(row, evaluations)].push(row.id);
+  return groups;
 }
 
 const search = (text) => ({ OR: [
@@ -69,14 +70,14 @@ export async function listKaprodiExtensions(db, userId, query) {
   const pending = await db.pengajuan.findMany({ where: { ...scope, status_pengajuan: 'DIAJUKAN', status_pengerjaan: null },
     select: fullSelect, orderBy: { id: 'desc' }, take: MAX_EVALUATED });
   const evaluations = await evaluateAll(db, pending);
-  const readyIds = pending.filter((row) => !evaluations.get(row.id)?.blocker).map((row) => row.id);
+  const groups = groupByReadiness(pending, evaluations);
 
   const where = { ...scope,
     ...(query.status && { status_pengajuan: query.status }),
     ...(query.topic && { pilihan_topik: query.topic }),
     ...(query.fileStatus && { status_pemeriksaan_berkas: query.fileStatus }),
     ...(query.search && search(query.search)),
-    ...(query.ready && { id: { in: readyIds } }) };
+    ...(query.readiness && { id: { in: groups[query.readiness] } }) };
   const [rows, filteredTotal, total] = await db.$transaction([
     db.pengajuan.findMany({ where, select: { ...summarySelect, mahasiswa_id: true },
       orderBy: [{ diajukan_at: query.sort === 'lama' ? 'asc' : 'desc' }, { id: query.sort === 'lama' ? 'asc' : 'desc' }],
@@ -90,7 +91,9 @@ export async function listKaprodiExtensions(db, userId, query) {
       siap_acc: Boolean(evaluation) && !evaluation.blocker, alasan_belum_siap: evaluation?.blocker?.message ?? null,
       review: evaluation?.review ?? null };
   });
-  return { items, summary: summarize(pending, evaluations, total),
+  const summary = { total, PERLU_DIPERIKSA: groups.PERLU_DIPERIKSA.length,
+    MENUNGGU_REVIEWER: groups.MENUNGGU_REVIEWER.length, SIAP_ACC: groups.SIAP_ACC.length };
+  return { items, summary,
     pagination: { page: query.page, limit: query.limit, total: filteredTotal,
       total_pages: Math.ceil(filteredTotal / query.limit) } };
 }

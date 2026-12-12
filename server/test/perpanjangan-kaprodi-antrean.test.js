@@ -13,7 +13,7 @@ async function call(controller, request) {
 
 test('antrean Kaprodi menolak filter asing atau tidak valid', async () => {
   const invalid = [
-    { stage: 'SEMINAR' }, { status: 'DRAFT' }, { jalur: 'LAIN' }, { berkas: 'SELESAI' }, { siap_acc: 'false' },
+    { stage: 'SEMINAR' }, { status: 'DRAFT' }, { jalur: 'LAIN' }, { berkas: 'SELESAI' }, { kesiapan: 'SEMUA' },
     { sort: 'acak' }, { q: 'x'.repeat(101) }, { limit: '101' }, { page: '0' }, { periode: 'abc' }, { admin: '1' },
   ];
   for (const query of invalid) {

@@ -3,9 +3,18 @@ import { useToast } from '../context/ToastContext.jsx';
 
 const MAX_PUBLISH = 100;
 
+/** Teks bawaan untuk penetapan dari draf; modul lain (mis. ACC massal) dapat menimpanya lewat `messages`. */
+const defaultMessages = (label) => ({
+  published: (total) => `${label} ditetapkan untuk ${total} pengajuan.`,
+  failed: `Penetapan ${label.toLowerCase()} gagal.`,
+  nothingReady: 'Tidak ada draf siap dalam filter ini.',
+  tooManyReady: `Lebih dari ${MAX_PUBLISH} draf siap. Persempit filter atau pilih maksimal ${MAX_PUBLISH} pengajuan.`,
+});
+
 export default function useAssignmentDraftSelection(filters, items, reload, {
-  isReady, fetchRows, publishRows, errorMessage, needsReason, label,
+  isReady, fetchRows, publishRows, errorMessage, needsReason, label, messages,
 }) {
+  const text = { ...defaultMessages(label), ...messages };
   const toast = useToast();
   const [selected, setSelected] = useState([]);
   const [confirmRows, setConfirmRows] = useState([]);
@@ -52,12 +61,12 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
       );
       if (controller.signal.aborted) return;
       if (result.pagination.total > MAX_PUBLISH) {
-        toast.warning(`Lebih dari ${MAX_PUBLISH} draf siap. Persempit filter atau pilih maksimal ${MAX_PUBLISH} pengajuan.`);
+        toast.warning(text.tooManyReady);
         return;
       }
       const ready = result.items.filter(isReady);
       setSelected(ready);
-      if (!ready.length) toast.warning('Tidak ada draf siap dalam filter ini.');
+      if (!ready.length) toast.warning(text.nothingReady);
     } catch (err) {
       if (!controller.signal.aborted) toast.error(errorMessage(err));
     } finally {
@@ -82,14 +91,14 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
     setPublishing(true);
     try {
       const result = await publishRows(filters.tahap, confirmRows, requiresReason ? reason.trim() : null);
-      toast.success(`${label} ditetapkan untuk ${result.total} pengajuan.`);
+      toast.success(text.published(result.total));
       setSelected([]);
       setConfirmRows([]);
       void reload();
     } catch (err) {
       const failedId = err.response?.data?.error?.details?.[0]?.pengajuan_id;
       const failedRow = confirmRows.find((row) => row.id === failedId);
-      const message = errorMessage(err, `Penetapan ${label.toLowerCase()} gagal.`);
+      const message = errorMessage(err, text.failed);
       toast.error(failedRow ? `${failedRow.mahasiswa.nama_lengkap} · ${message}` : message);
       setConfirmRows([]);
       if (failedId) setSelected((previous) => previous.filter((row) => row.id !== failedId));

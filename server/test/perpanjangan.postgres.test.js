@@ -665,7 +665,7 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         assert.equal(queued.siap_acc, false);
         assert.equal(queued.nomor_perpanjangan, 1);
         assert.ok(queue.summary.MENUNGGU_REVIEWER >= 1);
-        const ready = (await api(`${KAPRODI}?stage=KP&siap_acc=true`, kaprodi.token)).body.data.items;
+        const ready = (await api(`${KAPRODI}?stage=KP&kesiapan=SIAP_ACC`, kaprodi.token)).body.data.items;
         assert.ok(ready.every((item) => item.siap_acc && item.id !== fresh.id));
         const bulkApproval = await api(`${KAPRODI}/decision/bulk`, kaprodi.token, 'POST', { ids: [fresh.id] });
         assert.equal(bulkApproval.status, 409);

@@ -19,6 +19,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import RoleUnavailablePage from './pages/RoleUnavailablePage.jsx';
 
 const DashboardMahasiswaPage = lazy(() => import('./pages/mahasiswa/DashboardMahasiswaPage.jsx'));
+const PerpanjanganKaprodiPage = lazy(() => import('./pages/kaprodi/PerpanjanganKaprodiPage.jsx'));
 const PenugasanReviewerPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerPage.jsx'));
 const ManajemenPembimbingPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingPage.jsx'));
 const KuotaBimbinganPage = lazy(() => import('./pages/kaprodi/KuotaBimbinganPage.jsx'));
@@ -172,6 +173,7 @@ export default function App() {
           <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />
         </Route>
         <Route path="manajemen-pembimbing" element={<AcademicWorkspace component={ManajemenPembimbingPage} />} />
+        <Route path="perpanjangan" element={<AcademicWorkspace component={PerpanjanganKaprodiPage} />} />
         <Route path="manajemen-pembimbing/kuota" element={<KuotaBimbinganPage />}>
           <Route path=":dosenId" element={<DetailBimbinganDosenPage />} />
         </Route>

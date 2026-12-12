@@ -265,6 +265,12 @@ export const KAPRODI_NAVIGATION = [
         to: '/kaprodi/manajemen-pembimbing',
         icon: IconUsers,
       },
+      {
+        type: 'link',
+        label: 'Perpanjangan',
+        to: '/kaprodi/perpanjangan',
+        icon: IconClipboardCheck,
+      },
     ],
   },
   {
@@ -490,6 +496,10 @@ export const ROUTE_BREADCRUMBS = {
   '/kaprodi/manajemen-pembimbing': [
     { label: 'Penugasan Dosen' },
     { label: 'Manajemen Pembimbing' },
+  ],
+  '/kaprodi/perpanjangan': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Perpanjangan' },
   ],
   '/kaprodi/kp/penugasan-reviewer': [
     { label: 'Penugasan Dosen' },

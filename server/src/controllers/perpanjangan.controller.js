@@ -116,21 +116,22 @@ const submitBody = (request) => {
   return input && [...input, body?.declarationAccepted];
 };
 export const submitExtensionController = (prisma) => endpoint(prisma, submitBody, submitExtension);
-const KAPRODI_FILTER_KEYS = ['q', 'jalur', 'berkas', 'siap_acc', 'sort'];
+const KAPRODI_FILTER_KEYS = ['q', 'jalur', 'berkas', 'kesiapan', 'sort'];
+const READINESS_VALUES = ['PERLU_DIPERIKSA', 'MENUNGGU_REVIEWER', 'SIAP_ACC'];
 const MAX_SEARCH_LENGTH = 100;
 const MAX_BULK_APPROVAL = 100;
 
 function kaprodiListQuery(request) {
   const { query } = request;
   const base = query.status === 'DRAFT' ? null : listQuery(request, KAPRODI_FILTER_KEYS);
-  const { q, jalur, berkas, siap_acc: ready, sort } = query;
+  const { q, jalur, berkas, kesiapan, sort } = query;
   if (!base || q !== undefined && (typeof q !== 'string' || q.length > MAX_SEARCH_LENGTH) ||
     jalur !== undefined && !EXTENSION_TOPIC_CHOICES.includes(jalur) ||
     berkas !== undefined && !['BELUM_DIPERIKSA', 'BELUM_OK', 'OK_LENGKAP'].includes(berkas) ||
-    ready !== undefined && ready !== 'true' || sort !== undefined && !['baru', 'lama'].includes(sort)) return null;
+    kesiapan !== undefined && !READINESS_VALUES.includes(kesiapan) || sort !== undefined && !['baru', 'lama'].includes(sort)) return null;
   const [{ stage, period, status, page, limit }] = base;
   return [{ stage, period, status, page, limit, search: q?.trim() || undefined, topic: jalur, fileStatus: berkas,
-    ready: ready === 'true', sort }];
+    readiness: kesiapan, sort }];
 }
 
 export const listKaprodiExtensionsController = (prisma) => endpoint(prisma, kaprodiListQuery, listKaprodiExtensions);
