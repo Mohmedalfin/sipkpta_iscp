@@ -44,6 +44,21 @@ export function documentProgress(detail) {
   return { total: required.length, done: required.length - missing.length, missing };
 }
 
+/**
+ * Butir kelayakan pengiriman: topik, lalu satu butir per berkas wajib.
+ * `topicComplete` hanya relevan untuk jalur BARU; jalur LANJUT memakai topik sebelumnya.
+ */
+export function extensionChecklist(detail, topicComplete) {
+  const uploaded = new Set((detail?.dokumen_pengajuan ?? []).filter((doc) => doc.is_terkini !== false)
+    .map((doc) => doc.persyaratan_pengajuan_id));
+  const documents = (detail?.requirements ?? []).filter((rule) => rule.is_wajib)
+    .map((rule) => ({ label: rule.jenis_dokumen.nama_jenis, completed: uploaded.has(rule.id) }));
+  const topic = detail?.pilihan_topik === 'BARU'
+    ? { label: 'Topik baru lengkap', completed: Boolean(topicComplete) }
+    : { label: 'Topik dari pengajuan sebelumnya', completed: true };
+  return [topic, ...documents];
+}
+
 export const canSubmitExtension = (detail) => isEditable(detail) && documentProgress(detail).missing.length === 0;
 
 export function researchForm(source) {

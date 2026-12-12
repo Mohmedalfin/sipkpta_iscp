@@ -11,6 +11,7 @@ export default function ApplicationEligibilityCard({
   canSubmit,
   canSave = true,
   submitLabel,
+  saveLabel = 'Simpan Draf',
   closedMessage,
   isSaving,
   isSubmitting,
@@ -89,7 +90,7 @@ export default function ApplicationEligibilityCard({
                   <span>Menyimpan Draf...</span>
                 </>
               ) : (
-                <span>Simpan Draf</span>
+                <span>{saveLabel}</span>
               )}
             </button>
 

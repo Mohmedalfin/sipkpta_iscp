@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  buildDraftPayload, buildResearchChanges, canSubmitExtension, documentProgress, extensionStatusKey,
+  buildDraftPayload, buildResearchChanges, canSubmitExtension, documentProgress, extensionChecklist, extensionStatusKey,
   isEditable, trackerSteps, validateResearch, withDocumentCodes,
 } from '../src/utils/perpanjangan.js';
 
@@ -84,4 +84,17 @@ test('status langkah mengikuti pemeriksaan berkas, review, dan keputusan', () =>
   assert.equal(state(reviewed, 'review'), 'current');
   assert.equal(state({ ...submitted, status_pengajuan: 'ACC' }, 'decision'), 'done');
   assert.equal(state({ ...submitted, status_pengajuan: 'TIDAK_ACC' }, 'decision'), 'blocked');
+});
+
+test('checklist kelayakan: topik BARU mengikuti validitas, LANJUT selalu terpenuhi, berkas wajib per butir', () => {
+  const withDoc = { ...base, dokumen_pengajuan: [{ persyaratan_pengajuan_id: 1, is_terkini: true }] };
+  assert.deepEqual(extensionChecklist(base, false), [
+    { label: 'Topik baru lengkap', completed: false },
+    { label: 'Proposal', completed: false },
+  ]);
+  assert.deepEqual(extensionChecklist(withDoc, true).map((item) => item.completed), [true, true]);
+  assert.equal(extensionChecklist({ ...withDoc, pilihan_topik: 'LANJUT' }, false)[0].completed, true);
+  // berkas opsional tidak menjadi butir; dokumen yang bukan versi terkini tidak dihitung
+  assert.equal(extensionChecklist(base, true).length, 2);
+  assert.equal(extensionChecklist({ ...base, dokumen_pengajuan: [{ persyaratan_pengajuan_id: 1, is_terkini: false }] }, true)[1].completed, false);
 });
