@@ -56,6 +56,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/mahasiswa/perpanjangan', '/:id/review-sheets/:documentId/file', 'get'],
     ['/api/mahasiswa/perpanjangan', '/:id/proposal/revision', 'post'],
     ['/api/kaprodi/perpanjangan', '/', 'get'],
+    ['/api/kaprodi/perpanjangan', '/decision/bulk', 'post'],
     ['/api/kaprodi/perpanjangan', '/:id', 'get'],
     ['/api/kaprodi/perpanjangan', '/:id/documents/:documentId/file', 'get'],
     ['/api/kaprodi/perpanjangan', '/:id/review-sheets/:documentId/file', 'get'],

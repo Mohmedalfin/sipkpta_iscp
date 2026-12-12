@@ -660,6 +660,18 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         assert.equal((await examiner(fresh.id, initialId, 'OK_LENGKAP')).body.data.status_pemeriksaan_berkas, 'BELUM_DIPERIKSA');
         assert.equal((await examiner(fresh.id, extraDoc.body.data.id, 'OK_LENGKAP')).body.data.status_pemeriksaan_berkas, 'OK_LENGKAP');
         assert.equal((await decide(fresh.id)).body.error.code, 'REVIEW_NOT_COMPLETE');
+        const queue = (await api(`${KAPRODI}?stage=KP&status=DIAJUKAN`, kaprodi.token)).body.data;
+        const queued = queue.items.find((item) => item.id === fresh.id);
+        assert.equal(queued.siap_acc, false);
+        assert.equal(queued.nomor_perpanjangan, 1);
+        assert.ok(queue.summary.MENUNGGU_REVIEWER >= 1);
+        const ready = (await api(`${KAPRODI}?stage=KP&siap_acc=true`, kaprodi.token)).body.data.items;
+        assert.ok(ready.every((item) => item.siap_acc && item.id !== fresh.id));
+        const bulkApproval = await api(`${KAPRODI}/decision/bulk`, kaprodi.token, 'POST', { ids: [fresh.id] });
+        assert.equal(bulkApproval.status, 409);
+        assert.equal(bulkApproval.body.error.code, 'REVIEW_NOT_COMPLETE');
+        assert.equal(bulkApproval.body.error.details[0].pengajuan_id, fresh.id);
+        assert.equal((await api(`${KAPRODI}/decision/bulk`, kaprodi.token, 'POST', { ids: [] })).status, 400);
         assert.equal((await assign(fresh.id, [reviewerA, reviewerB])).body.data.created, 2);
         assert.equal((await assign(fresh.id, [reviewerA, reviewerB])).body.data.already_assigned, 2);
         const tasks = await api(`${REVIEWER}?tahap=KP`, reviewerA.token);

@@ -15,20 +15,20 @@ const fail = (status, code, message) => { throw new ExtensionApplicationError(st
 const activeSupervisor = { jenis_penugasan: 'PEMBIMBING', status_penugasan: 'AKTIF' };
 const periodSelect = { id: true, tahun_ajaran: true, semester: true, status_periode: true };
 const fileSelect = { nama_file_asli: true, mime_type: true, storage_key: true };
-const summarySelect = { id: true, jenis_pengajuan: true, pilihan_topik: true, status_pengajuan: true,
+export const summarySelect = { id: true, jenis_pengajuan: true, pilihan_topik: true, status_pengajuan: true,
   status_pemeriksaan_berkas: true, status_pengerjaan: true, diajukan_at: true, updated_at: true,
   periode_akademik_id: true, tahap_akademik_id: true, pengajuan_sebelumnya_id: true, pengajuan_prasyarat_id: true,
   tahap_akademik: { select: { kode_tahap: true, is_aktif: true } }, periode_akademik: { select: periodSelect },
   mahasiswa: { select: { nim: true, nama_lengkap: true } }, versi_topik: { select: { id: true, judul_penelitian: true } } };
 const currentDocumentSelect = { id: true, persyaratan_pengajuan_id: true, nomor_versi: true, status_pemeriksaan: true,
   catatan_pemeriksaan: true, diperiksa_at: true, dokumen: { select: { nama_file_asli: true, mime_type: true } } };
-const fullSelect = { ...summarySelect, mahasiswa_id: true, topik_penelitian_id: true, versi_topik_id: true,
+export const fullSelect = { ...summarySelect, mahasiswa_id: true, topik_penelitian_id: true, versi_topik_id: true,
   mahasiswa: { select: { ...summarySelect.mahasiswa.select, user_id: true } },
   dokumen_pengajuan: { where: { is_terkini: true }, select: currentDocumentSelect, orderBy: { id: 'asc' } },
   diperiksa_berkas_at: true, catatan_pemeriksaan_berkas: true,
   diputuskan_at: true, catatan_keputusan: true };
 
-function kaprodiScope(prodiId) {
+export function kaprodiScope(prodiId) {
   return { jenis_pengajuan: EXTENSION_APPLICATION, mahasiswa: { program_studi_id: prodiId },
     tahap_akademik: { kode_tahap: { in: EXTENSION_STAGES } },
     status_pengajuan: { in: ['DIAJUKAN', 'ACC', 'TIDAK_ACC'] }, diajukan_at: { not: null } };
@@ -40,21 +40,7 @@ async function scopedExtension(db, id, prodiId, select = fullSelect) {
   return row;
 }
 
-const present = (row) => ({ ...row, reviewRequired: row.pilihan_topik === 'BARU' });
-
-export async function listKaprodiExtensions(db, userId, query) {
-  const prodiId = await resolveFinalisasiKpProdi(db, userId);
-  const where = { ...kaprodiScope(prodiId),
-    ...(query.stage && { tahap_akademik: { kode_tahap: query.stage } }),
-    ...(query.period && { periode_akademik_id: query.period }),
-    ...(query.status && { status_pengajuan: query.status }) };
-  const [rows, total] = await db.$transaction([
-    db.pengajuan.findMany({ where, select: summarySelect, orderBy: [{ diajukan_at: 'desc' }, { id: 'desc' }],
-      skip: (query.page - 1) * query.limit, take: query.limit }), db.pengajuan.count({ where }),
-  ]);
-  return { items: rows.map(present), pagination: { page: query.page, limit: query.limit, total,
-    total_pages: Math.ceil(total / query.limit) } };
-}
+export const present = (row) => ({ ...row, reviewRequired: row.pilihan_topik === 'BARU' });
 
 export async function getKaprodiExtension(db, userId, id) {
   const prodiId = await resolveFinalisasiKpProdi(db, userId);
@@ -171,6 +157,17 @@ async function assertDecisionFiles(tx, row, now) {
   }
 }
 
+/** Alasan keputusan ACC belum dapat diberikan, atau null bila seluruh syarat server terpenuhi. */
+export async function decisionBlocker(db, row, now) {
+  try {
+    await assertDecisionFiles(db, row, now);
+    return null;
+  } catch (error) {
+    if (error instanceof ExtensionApplicationError) return { code: error.code, message: error.message };
+    throw error;
+  }
+}
+
 async function activateExtension(tx, row, userId, prodiId, now) {
   const source = await tx.pengajuan.findFirst({ where: { id: row.pengajuan_sebelumnya_id ?? 0,
     mahasiswa_id: row.mahasiswa_id, tahap_akademik_id: row.tahap_akademik_id, status_pengajuan: 'ACC',
@@ -199,42 +196,60 @@ async function activateExtension(tx, row, userId, prodiId, now) {
   return inherited;
 }
 
+async function decideInTransaction(tx, userId, id, input) {
+  const prodiId = await resolveFinalisasiKpProdi(tx, userId);
+  const initial = await scopedExtension(tx, id, prodiId, { mahasiswa_id: true, pengajuan_sebelumnya_id: true });
+  await lockStudentApplications(tx, initial.mahasiswa_id);
+  const ids = new Set([id, ...(initial.pengajuan_sebelumnya_id && input.decision === 'ACC' ? [initial.pengajuan_sebelumnya_id] : [])]);
+  for (const lockId of [...ids].sort((a, b) => a - b)) await lockApplication(tx, lockId);
+  const row = await scopedExtension(tx, id, prodiId);
+  if (row.status_pengajuan === input.decision && row.diputuskan_at) {
+    const pembimbing = input.decision === 'ACC' ? await tx.penugasanDosen.findFirst({ where: { pengajuan_id: id, ...activeSupervisor },
+      select: { id: true, dosen_id: true, asal_penugasan_id: true } }) : null;
+    return { id, status_pengajuan: row.status_pengajuan, status_pengerjaan: row.status_pengerjaan,
+      diputuskan_at: row.diputuskan_at, pembimbing, idempotent: true };
+  }
+  assertPending(row);
+  if (row.pengajuan_sebelumnya_id !== initial.pengajuan_sebelumnya_id) {
+    fail(409, 'APPLICATION_CONTEXT_CHANGED', 'Pengajuan asal sudah berubah.');
+  }
+  const now = new Date();
+  let pembimbing = null;
+  if (input.decision === 'ACC') {
+    await assertDecisionFiles(tx, row, now);
+    pembimbing = await activateExtension(tx, row, userId, prodiId, now);
+  }
+  await tx.pengajuan.update({ where: { id }, data: { status_pengajuan: input.decision,
+    diputuskan_at: now, diputuskan_oleh_user_id: userId, catatan_keputusan: input.note } });
+  await recordStatus(tx, id, 'PENGAJUAN', 'DIAJUKAN', input.decision, userId, input.note, now);
+  await tx.auditLog.create({ data: { aktor_user_id: userId, aksi: 'PERPANJANGAN_KEPUTUSAN',
+    entitas: 'Pengajuan', entitas_id: BigInt(id), keterangan: input.note,
+    data_sebelum: { status_pengajuan: row.status_pengajuan },
+    data_sesudah: { status_pengajuan: input.decision, pengajuan_sebelumnya_id: row.pengajuan_sebelumnya_id,
+      penugasan_pembimbing_id: pembimbing?.id ?? null } } });
+  await createNotifikasi(tx, { kategori: 'PERPANJANGAN_KEPUTUSAN', judul: 'Keputusan perpanjangan',
+    pesan: input.decision === 'ACC' ? 'Pengajuan perpanjangan Anda disetujui.' : 'Pengajuan perpanjangan Anda tidak disetujui.',
+    route: '/mahasiswa/dashboard', actorUserId: userId, recipientIds: [row.mahasiswa.user_id] });
+  return { id, status_pengajuan: input.decision, status_pengerjaan: row.status_pengerjaan,
+    diputuskan_at: now, pembimbing, ...(pembimbing && { bimbingan_tervalidasi: 0 }), idempotent: false };
+}
+
 export function decideExtension(db, userId, id, input) {
+  return serializable(db, (tx) => decideInTransaction(tx, userId, id, input));
+}
+
+/** ACC beberapa perpanjangan dalam satu transaksi: satu gagal, seluruh batch dibatalkan. */
+export function approveExtensionsBulk(db, userId, ids) {
   return serializable(db, async (tx) => {
-    const prodiId = await resolveFinalisasiKpProdi(tx, userId);
-    const initial = await scopedExtension(tx, id, prodiId, { mahasiswa_id: true, pengajuan_sebelumnya_id: true });
-    await lockStudentApplications(tx, initial.mahasiswa_id);
-    const ids = new Set([id, ...(initial.pengajuan_sebelumnya_id && input.decision === 'ACC' ? [initial.pengajuan_sebelumnya_id] : [])]);
-    for (const lockId of [...ids].sort((a, b) => a - b)) await lockApplication(tx, lockId);
-    const row = await scopedExtension(tx, id, prodiId);
-    if (row.status_pengajuan === input.decision && row.diputuskan_at) {
-      const pembimbing = input.decision === 'ACC' ? await tx.penugasanDosen.findFirst({ where: { pengajuan_id: id, ...activeSupervisor },
-        select: { id: true, dosen_id: true, asal_penugasan_id: true } }) : null;
-      return { id, status_pengajuan: row.status_pengajuan, status_pengerjaan: row.status_pengerjaan,
-        diputuskan_at: row.diputuskan_at, pembimbing, idempotent: true };
+    const items = [];
+    for (const id of [...new Set(ids)].sort((a, b) => a - b)) {
+      try {
+        items.push(await decideInTransaction(tx, userId, id, { decision: 'ACC', note: null }));
+      } catch (error) {
+        if (error instanceof ExtensionApplicationError) error.details = [{ pengajuan_id: id }];
+        throw error;
+      }
     }
-    assertPending(row);
-    if (row.pengajuan_sebelumnya_id !== initial.pengajuan_sebelumnya_id) {
-      fail(409, 'APPLICATION_CONTEXT_CHANGED', 'Pengajuan asal sudah berubah.');
-    }
-    const now = new Date();
-    let pembimbing = null;
-    if (input.decision === 'ACC') {
-      await assertDecisionFiles(tx, row, now);
-      pembimbing = await activateExtension(tx, row, userId, prodiId, now);
-    }
-    await tx.pengajuan.update({ where: { id }, data: { status_pengajuan: input.decision,
-      diputuskan_at: now, diputuskan_oleh_user_id: userId, catatan_keputusan: input.note } });
-    await recordStatus(tx, id, 'PENGAJUAN', 'DIAJUKAN', input.decision, userId, input.note, now);
-    await tx.auditLog.create({ data: { aktor_user_id: userId, aksi: 'PERPANJANGAN_KEPUTUSAN',
-      entitas: 'Pengajuan', entitas_id: BigInt(id), keterangan: input.note,
-      data_sebelum: { status_pengajuan: row.status_pengajuan },
-      data_sesudah: { status_pengajuan: input.decision, pengajuan_sebelumnya_id: row.pengajuan_sebelumnya_id,
-        penugasan_pembimbing_id: pembimbing?.id ?? null } } });
-    await createNotifikasi(tx, { kategori: 'PERPANJANGAN_KEPUTUSAN', judul: 'Keputusan perpanjangan',
-      pesan: input.decision === 'ACC' ? 'Pengajuan perpanjangan Anda disetujui.' : 'Pengajuan perpanjangan Anda tidak disetujui.',
-      route: '/mahasiswa/dashboard', actorUserId: userId, recipientIds: [row.mahasiswa.user_id] });
-    return { id, status_pengajuan: input.decision, status_pengerjaan: row.status_pengerjaan,
-      diputuskan_at: now, pembimbing, ...(pembimbing && { bimbingan_tervalidasi: 0 }), idempotent: false };
+    return { total: items.length, items };
   });
 }

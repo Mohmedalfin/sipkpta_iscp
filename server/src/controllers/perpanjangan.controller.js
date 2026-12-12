@@ -9,9 +9,10 @@ import {
   uploadExtensionDocument,
 } from '../services/perpanjangan-dokumen.service.js';
 import {
-  decideExtension, downloadKaprodiExtensionDocument, downloadKaprodiExtensionSheet,
-  examineExtensionDocument, getKaprodiExtension, listKaprodiExtensions,
+  approveExtensionsBulk, decideExtension, downloadKaprodiExtensionDocument, downloadKaprodiExtensionSheet,
+  examineExtensionDocument, getKaprodiExtension,
 } from '../services/perpanjangan-kaprodi.service.js';
+import { listKaprodiExtensions } from '../services/perpanjangan-kaprodi-antrean.service.js';
 import { assignExtensionReviewers } from '../services/penugasan-reviewer.service.js';
 import { EXTENSION_STAGES, EXTENSION_TOPIC_CHOICES } from '../services/shared/perpanjangan-rules.service.js';
 import { REGULAR_UPLOAD_LIMIT } from '../services/shared/pengajuan-reguler-rules.service.js';
@@ -56,8 +57,10 @@ function eligibilityQuery({ query }, withRequirements) {
   return withRequirements ? [stage, topicChoice] : [stage];
 }
 
-function listQuery({ query }) {
-  if (!hasOnly(query, ['stage', 'periode', 'status', 'page', 'limit'])) return null;
+const LIST_KEYS = ['stage', 'periode', 'status', 'page', 'limit'];
+
+function listQuery({ query }, extraKeys = []) {
+  if (!hasOnly(query, [...LIST_KEYS, ...extraKeys])) return null;
   const { stage, status } = query;
   const period = query.periode === undefined ? undefined : parseId(query.periode);
   const page = query.page === undefined ? 1 : parseId(query.page);
@@ -113,8 +116,24 @@ const submitBody = (request) => {
   return input && [...input, body?.declarationAccepted];
 };
 export const submitExtensionController = (prisma) => endpoint(prisma, submitBody, submitExtension);
-export const listKaprodiExtensionsController = (prisma) => endpoint(prisma,
-  (request) => request.query.status === 'DRAFT' ? null : listQuery(request), listKaprodiExtensions);
+const KAPRODI_FILTER_KEYS = ['q', 'jalur', 'berkas', 'siap_acc', 'sort'];
+const MAX_SEARCH_LENGTH = 100;
+const MAX_BULK_APPROVAL = 100;
+
+function kaprodiListQuery(request) {
+  const { query } = request;
+  const base = query.status === 'DRAFT' ? null : listQuery(request, KAPRODI_FILTER_KEYS);
+  const { q, jalur, berkas, siap_acc: ready, sort } = query;
+  if (!base || q !== undefined && (typeof q !== 'string' || q.length > MAX_SEARCH_LENGTH) ||
+    jalur !== undefined && !EXTENSION_TOPIC_CHOICES.includes(jalur) ||
+    berkas !== undefined && !['BELUM_DIPERIKSA', 'BELUM_OK', 'OK_LENGKAP'].includes(berkas) ||
+    ready !== undefined && ready !== 'true' || sort !== undefined && !['baru', 'lama'].includes(sort)) return null;
+  const [{ stage, period, status, page, limit }] = base;
+  return [{ stage, period, status, page, limit, search: q?.trim() || undefined, topic: jalur, fileStatus: berkas,
+    ready: ready === 'true', sort }];
+}
+
+export const listKaprodiExtensionsController = (prisma) => endpoint(prisma, kaprodiListQuery, listKaprodiExtensions);
 export const getKaprodiExtensionController = (prisma) => endpoint(prisma, withId, getKaprodiExtension);
 
 function parseNote(value, required) {
@@ -147,6 +166,12 @@ export const decideExtensionController = (prisma) => endpoint(prisma, (request) 
   const note = parseNote(request.body.note, decision === 'TIDAK_ACC');
   return ['ACC', 'TIDAK_ACC'].includes(decision) && note !== undefined ? [...id, { decision, note }] : null;
 }, decideExtension);
+
+export const approveExtensionsBulkController = (prisma) => endpoint(prisma, ({ body }) => {
+  const ids = body?.ids;
+  return hasOnly(body, ['ids']) && Array.isArray(ids) && ids.length > 0 && ids.length <= MAX_BULK_APPROVAL &&
+    ids.every(isId) ? [ids] : null;
+}, approveExtensionsBulk);
 
 const parseUpload = multer({ storage: multer.memoryStorage(), limits: {
   fileSize: REGULAR_UPLOAD_LIMIT, files: 1, fields: 1, parts: 3, fieldSize: 32,
