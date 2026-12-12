@@ -11,6 +11,7 @@ import { formatDateTime } from '../../../../utils/bimbinganFormat.js';
  * @param {string} props.ariaLabel
  * @param {string} props.eyebrow Label kecil di atas judul kartu.
  * @param {{label: string, badgeClass?: string, desc?: string}} props.statusConfig
+ * @param {string} [props.tag] Penanda tambahan, mis. "Perpanjangan".
  * @param {string} [props.route] Jalur topik (LANJUT/BARU).
  * @param {string} props.heading Nama pembimbing, atau label status bila belum ada.
  * @param {number|string} props.number
@@ -20,7 +21,7 @@ import { formatDateTime } from '../../../../utils/bimbinganFormat.js';
  * @param {import('react').ReactNode} [props.actions] Tombol/tautan tambahan di baris aksi.
  */
 export default function ProgressHeader({
-  ariaLabel, eyebrow, statusConfig, route, heading, number, submittedAt, topic, onRevisionClick, actions,
+  ariaLabel, eyebrow, statusConfig, route, heading, number, submittedAt, topic, onRevisionClick, actions, tag,
 }) {
   return (
     <section
@@ -39,6 +40,11 @@ export default function ProgressHeader({
               >
                 {statusConfig.label}
               </span>
+              {tag && (
+                <span className="inline-flex items-center rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2 py-0.2 text-[10px] font-semibold text-indigo-800">
+                  {tag}
+                </span>
+              )}
               {route && (
                 <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.2 text-[10px] font-medium text-secondary">
                   Jalur {route}

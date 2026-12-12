@@ -2,7 +2,7 @@ import {
   IconAcademicCap, IconBriefcase, IconMapPin, IconUser,
 } from '../../common/Icons.jsx';
 import {
-  buildProgressSteps, effectiveSchedule, needsAdminRevision, resolveStatusConfig,
+  buildProgressSteps, checksComplete, isExtensionApplication, isReviewRequired, effectiveSchedule, needsAdminRevision, resolveStatusConfig,
   resolveStepStatuses, summarizeReviews,
 } from '../../../utils/applicationProgress.js';
 
@@ -19,8 +19,9 @@ function heading(isOfficial, proposedSupervisor) {
  */
 export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = null, reviewError = '', onRevisionClick } = {}) {
   const status = pengajuan.status_pengajuan;
+  const extension = isExtensionApplication(pengajuan);
   const adminRevision = needsAdminRevision(pengajuan);
-  const statusConfig = resolveStatusConfig(status, adminRevision);
+  const statusConfig = resolveStatusConfig(status, adminRevision, extension);
   const topic = pengajuan.versi_topik || {};
   const officialSupervisor = pengajuan.pembimbing?.dosen || null;
   const proposedSupervisor = pengajuan.usulan_pembimbing || null;
@@ -31,9 +32,10 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
   const statuses = resolveStepStatuses({
     status,
     adminRevision,
-    checksComplete: pengajuan.status_pemeriksaan_berkas === 'OK_LENGKAP' && pengajuan.status_pemeriksaan_akademik === 'OK_LENGKAP',
+    checksComplete: checksComplete(pengajuan),
     review,
     supervisorAssigned: Boolean(officialSupervisor),
+    reviewRequired: isReviewRequired(pengajuan),
   });
 
   return {
@@ -43,6 +45,7 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
         ariaLabel: 'Status Pengajuan Kerja Praktik',
         eyebrow: heading(Boolean(officialSupervisor), proposedSupervisor),
         statusConfig,
+        tag: extension ? 'Perpanjangan' : undefined,
         route: pengajuan.pilihan_topik,
         heading: supervisorName || statusConfig.label,
         number: pengajuan.nomor_pengajuan || pengajuan.id,
@@ -54,7 +57,7 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
         },
         onRevisionClick: canReviseProposal ? onRevisionClick : undefined,
       },
-      steps: buildProgressSteps(statuses, 'KP'),
+      steps: buildProgressSteps(statuses, 'KP', extension),
       schedule: effectiveSchedule(jadwal, pengajuan.periode_akademik),
       dataDiri,
       scheduleFallbackLabel: 'Periode KP',

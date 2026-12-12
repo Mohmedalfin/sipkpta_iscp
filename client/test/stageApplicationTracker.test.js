@@ -75,3 +75,49 @@ test('API tahap mahasiswa membaca review dari endpoint /review', async () => {
     assert.deepEqual(calls, ['/api/mahasiswa/pengajuan-ta/5/review']);
   } finally { original.get = originalGet; }
 });
+
+const extension = (overrides = {}) => detail({
+  jenis_pengajuan: 'PERPANJANGAN', pilihan_topik: 'LANJUT', reviewRequired: false,
+  status_pemeriksaan_akademik: null, status_pemeriksaan_berkas: 'OK_LENGKAP',
+  finalisasi: { pembimbing: { nama_lengkap: 'Dr. Budi' }, bimbingan_terbuka: true }, ...overrides,
+});
+
+test('perpanjangan LANJUT: tanpa review, tanpa verifikasi Admin Prodi, diputuskan Kaprodi', () => {
+  const html = render({ stage: 'ISCP', detail: extension({ status_pengajuan: 'ACC' }), reviews: null });
+  assert.match(html, /Perpanjangan/);
+  assert.match(html, /Tidak Diperlukan/);
+  assert.match(html, /Kaprodi memeriksa kelengkapan berkas perpanjangan/);
+  assert.match(html, /4\. Keputusan Kaprodi/);
+  assert.match(html, />Disetujui</);
+  assert.doesNotMatch(html, /Admin Prodi memeriksa|ACC Administrasi|Menunggu Verifikasi Admin/);
+  // Berkas OK dan keputusan selesai: dua tahap Selesai + pengajuan terkirim.
+  assert.equal(html.match(/>Selesai</g).length, 3);
+});
+
+test('perpanjangan yang masih diajukan menunggu keputusan Kaprodi, bukan verifikasi Admin', () => {
+  const html = render({ detail: extension({ status_pengajuan: 'DIAJUKAN', status_pemeriksaan_berkas: 'BELUM_DIPERIKSA', finalisasi: {} }) });
+  assert.match(html, /Menunggu Keputusan Kaprodi/);
+  assert.doesNotMatch(html, /Menunggu Verifikasi Admin/);
+});
+
+test('perpanjangan BARU tetap memakai review proposal', () => {
+  const html = render({ detail: extension({ pilihan_topik: 'BARU', reviewRequired: true }), reviews: reviews('TIDAK_LAYAK'), onOpenProposalRevision: () => {} });
+  assert.doesNotMatch(html, /Tidak Diperlukan/);
+  assert.match(html, /Siti Aminah/);
+  assert.match(html, /Unggah Revisi Proposal/);
+});
+
+test('perbaikan berkas perpanjangan memakai istilah Kaprodi', () => {
+  const html = render({ detail: extension({ status_pengajuan: 'DIAJUKAN', status_pemeriksaan_berkas: 'BELUM_OK', finalisasi: {} }) });
+  assert.match(html, /Perlu Perbaikan Berkas/);
+  assert.doesNotMatch(html, /Perbaikan Administrasi/);
+});
+
+test('tracker KP juga memperlakukan perpanjangan LANJUT tanpa review dan tanpa Admin Prodi', () => {
+  const { default: KpTracker } = loadBundled('client/src/components/mahasiswa/pengajuan-kp/KpApplicationTracker.jsx');
+  const pengajuan = extension({ status_pengajuan: 'DIAJUKAN', usulan_pembimbing: null, pembimbing: { dosen: { nama_lengkap: 'Dr. Budi' } }, versi_topik: topic });
+  const html = renderToStaticMarkup(createElement(KpTracker, { pengajuan }));
+  assert.match(html, /Menunggu Keputusan Kaprodi/);
+  assert.match(html, /Tidak Diperlukan/);
+  assert.match(html, />Perpanjangan</);
+});

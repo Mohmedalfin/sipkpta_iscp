@@ -14,6 +14,25 @@ const ADMIN_REVISION_CONFIG = Object.freeze({
   desc: 'Periksa catatan Admin Prodi dan kirim perbaikan pada kategori yang diminta.',
 });
 
+/** Perpanjangan tidak melalui Admin Prodi: Kaprodi memeriksa berkas dan memutuskan. */
+const EXTENSION_STATUS_CONFIG = Object.freeze({
+  ...APPLICATION_STATUS_CONFIG,
+  DIAJUKAN: { label: 'Menunggu Keputusan Kaprodi', badgeClass: 'bg-blue-50 text-brand border-blue-100' },
+  ACC: { label: 'Disetujui', badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-100' },
+  TIDAK_ACC: { label: 'Tidak Disetujui', badgeClass: 'bg-rose-50 text-danger border-rose-100' },
+});
+
+const EXTENSION_REVISION_CONFIG = Object.freeze({
+  label: 'Perlu Perbaikan Berkas',
+  badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+  desc: 'Periksa catatan Kaprodi dan perbaiki berkas yang diminta.',
+});
+
+export const isExtensionApplication = (application) => application?.jenis_pengajuan === 'PERPANJANGAN';
+
+/** Perpanjangan LANJUT memakai proposal sebelumnya tanpa review; server menandainya `reviewRequired: false`. */
+export const isReviewRequired = (application) => application?.reviewRequired !== false;
+
 export const STEP_STATUS = Object.freeze({
   COMPLETED: 'COMPLETED', IN_PROGRESS: 'IN_PROGRESS', WARNING: 'WARNING',
   REJECTED: 'REJECTED', PENDING: 'PENDING', SKIPPED: 'SKIPPED',
@@ -27,14 +46,25 @@ export const PROGRESS_STEP_COPY = Object.freeze([
   { title: '4. Keputusan & ACC', desc: 'ACC administrasi dan penetapan pembimbing oleh Kaprodi' },
 ]);
 
+const EXTENSION_STEP_COPY = Object.freeze([
+  PROGRESS_STEP_COPY[0],
+  { title: PROGRESS_STEP_COPY[1].title, desc: 'Kaprodi memeriksa kelengkapan berkas perpanjangan' },
+  PROGRESS_STEP_COPY[2],
+  { title: '4. Keputusan Kaprodi', desc: 'Kaprodi memutuskan perpanjangan dan melanjutkan pembimbing' },
+]);
+
 export const needsAdminRevision = (application) =>
   application.status_pemeriksaan_berkas === 'BELUM_OK' || application.status_pemeriksaan_akademik === 'BELUM_OK';
 
-export function resolveStatusConfig(status, adminRevision) {
-  if (adminRevision) return ADMIN_REVISION_CONFIG;
-  return APPLICATION_STATUS_CONFIG[status]
+export function resolveStatusConfig(status, adminRevision, extension = false) {
+  if (adminRevision) return extension ? EXTENSION_REVISION_CONFIG : ADMIN_REVISION_CONFIG;
+  return (extension ? EXTENSION_STATUS_CONFIG : APPLICATION_STATUS_CONFIG)[status]
     ?? { label: status, badgeClass: 'bg-subtle text-secondary', desc: 'Status pengajuan sedang diproses.' };
 }
+
+/** Berkas lengkap menurut pemeriksa; perpanjangan tidak mempunyai pemeriksaan akademik terpisah. */
+export const checksComplete = (application) => application.status_pemeriksaan_berkas === 'OK_LENGKAP' &&
+  (isExtensionApplication(application) || application.status_pemeriksaan_akademik === 'OK_LENGKAP');
 
 /** Ringkasan review proposal terkini dari respons `/review` (bentuk sama untuk semua tahap). */
 export function summarizeReviews(reviews, topicVersionId) {
@@ -66,7 +96,7 @@ export function resolveStepStatuses({ status, adminRevision, checksComplete, rev
   return [submitted, verification, proposal, decision];
 }
 
-export const buildProgressSteps = (statuses, stageLabel) => PROGRESS_STEP_COPY.map((step, index) => ({
+export const buildProgressSteps = (statuses, stageLabel, extension = false) => (extension ? EXTENSION_STEP_COPY : PROGRESS_STEP_COPY).map((step, index) => ({
   title: step.title, desc: step.desc.replace('{stage}', stageLabel), status: statuses[index],
 }));
 

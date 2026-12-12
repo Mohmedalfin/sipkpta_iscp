@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { IconAcademicCap, IconArrowRight, IconBriefcase, IconClock, IconMapPin } from '../../common/Icons.jsx';
 import {
-  buildProgressSteps, needsAdminRevision, resolveStatusConfig, resolveStepStatuses, summarizeReviews,
+  buildProgressSteps, checksComplete, isExtensionApplication, isReviewRequired, needsAdminRevision, resolveStatusConfig, resolveStepStatuses, summarizeReviews,
 } from '../../../utils/applicationProgress.js';
 
 const STAGE_COPY = Object.freeze({
@@ -27,8 +27,9 @@ export function buildStageProgress(detail, reviews, {
   const copy = STAGE_COPY[stage];
   const status = detail.status_pengajuan;
   const finalization = detail.finalisasi || {};
+  const extension = isExtensionApplication(detail);
   const adminRevision = needsAdminRevision(detail);
-  const statusConfig = resolveStatusConfig(status, adminRevision);
+  const statusConfig = resolveStatusConfig(status, adminRevision, extension);
   const topic = detail.versi_topik || {};
   const supervisor = finalization.pembimbing || null;
   const isContinuation = detail.pilihan_topik === 'LANJUT';
@@ -39,9 +40,10 @@ export function buildStageProgress(detail, reviews, {
   const statuses = resolveStepStatuses({
     status,
     adminRevision,
-    checksComplete: detail.status_pemeriksaan_berkas === 'OK_LENGKAP' && detail.status_pemeriksaan_akademik === 'OK_LENGKAP',
+    checksComplete: checksComplete(detail),
     review,
     supervisorAssigned: Boolean(supervisor),
+    reviewRequired: isReviewRequired(detail),
   });
 
   const actions = (onHistoryClick || (guidanceOpen && guidanceEnabled)) && (
@@ -75,6 +77,7 @@ export function buildStageProgress(detail, reviews, {
         ariaLabel: `Status Pengajuan ${stage}`,
         eyebrow: supervisor ? 'Dosen Pembimbing Resmi' : 'Status Pengajuan',
         statusConfig,
+        tag: extension ? 'Perpanjangan' : undefined,
         route: detail.pilihan_topik,
         heading: supervisor?.nama_lengkap || statusConfig.label,
         number: detail.nomor_pengajuan || detail.id,
@@ -83,7 +86,7 @@ export function buildStageProgress(detail, reviews, {
         onRevisionClick: canReviseProposal ? onRevisionClick : undefined,
         actions: actions || undefined,
       },
-      steps: buildProgressSteps(statuses, stage),
+      steps: buildProgressSteps(statuses, stage, extension),
       reviewer: {
         error: reviewError, activeReviews: review.activeReviews, notes: review.notes, currentReview: review.currentReview,
       },
