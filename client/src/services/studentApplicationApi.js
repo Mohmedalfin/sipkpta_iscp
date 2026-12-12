@@ -84,6 +84,11 @@ export function createStudentApplicationApi({ basePath, eligibilityPath }) {
     return response.data?.data || null;
   }
 
+  async function getReviews(id, { signal } = {}) {
+    const response = await api.get(`${basePath}/${id}/review`, { signal });
+    return response.data?.data || null;
+  }
+
   return {
     getEligibility,
     list,
@@ -96,5 +101,6 @@ export function createStudentApplicationApi({ basePath, eligibilityPath }) {
     reviseAdministration,
     reviseProposal,
     getHistory,
+    getReviews,
   };
 }

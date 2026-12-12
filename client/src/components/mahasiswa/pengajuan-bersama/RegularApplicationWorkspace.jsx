@@ -21,7 +21,8 @@ import {
   selectIscpPeriod,
   validateIscpDraftNumbers,
 } from "../../../utils/iscpForm.js";
-import { canEditApplicationDraft, hasCurrentProposalRejection, selectApplicationPath, shouldReadCurrentProposalReviews } from "../../../utils/iscpForm.js";
+import { canEditApplicationDraft, selectApplicationPath } from "../../../utils/iscpForm.js";
+import useStageReviews from "../../../hooks/useStageReviews.js";
 import { useToast } from "../../../context/ToastContext.jsx";
 
 const INITIAL_FORM_STATE = Object.freeze({
@@ -93,11 +94,7 @@ export default function RegularApplicationWorkspace({ config }) {
     enabled: isTa && Boolean(activePengajuan && activePengajuan.status_pengajuan !== 'DRAFT'),
   });
   const trackedApplication = (isTa ? taDetailQuery.data : null) ?? activePengajuan;
-  const reviewHistory = useQuery({
-    queryKey: [`${stage.toLowerCase()}-history`, activePengajuan?.id],
-    queryFn: ({ signal }) => api.getHistory(activePengajuan.id, { signal }),
-    enabled: shouldReadCurrentProposalReviews(trackedApplication),
-  });
+  const { reviews, reviewError } = useStageReviews(stage, trackedApplication, api.getReviews);
 
   /**
    * Memuat data kelayakan, daftar pengajuan, dan detail pengajuan aktif
@@ -395,7 +392,8 @@ export default function RegularApplicationWorkspace({ config }) {
               {...viewStage}
               guidanceEnabled={!isTa}
               detail={trackedApplication}
-              needsProposalRevision={hasCurrentProposalRejection(trackedApplication, reviewHistory.data)}
+              reviews={reviews}
+              reviewError={reviewError}
               onOpenProposalRevision={() => setProposalRevisionModalOpen(true)}
               onOpenHistory={() => setHistoryModalOpen(true)}
             />

@@ -15,14 +15,16 @@ import DetailSection from './DetailSection.jsx';
  * @param {string} [props.scheduleFallbackLabel]
  * @param {object} props.reviewer Props `ReviewerNotes`.
  * @param {object} props.detail Props `DetailSection`.
+ * @param {import('react').ReactNode} [props.afterHeader] Catatan tambahan tepat di bawah header.
  * @param {import('react').ReactNode} [props.children] Dirender di akhir (mis. modal revisi).
  */
 export default function ApplicationProgressView({
-  header, steps, schedule = null, dataDiri = null, scheduleFallbackLabel, reviewer, detail, children,
+  header, steps, schedule = null, dataDiri = null, scheduleFallbackLabel, reviewer, detail, afterHeader = null, children,
 }) {
   return (
     <div className="space-y-6">
       <ProgressHeader {...header} />
+      {afterHeader}
       <ProgressStepper steps={steps} schedule={schedule} dataDiri={dataDiri} scheduleFallbackLabel={scheduleFallbackLabel} />
       <ReviewerNotes {...reviewer} />
       <DetailSection {...detail} />

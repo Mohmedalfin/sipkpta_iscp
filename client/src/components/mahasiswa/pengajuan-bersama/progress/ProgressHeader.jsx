@@ -17,9 +17,10 @@ import { formatDateTime } from '../../../../utils/bimbinganFormat.js';
  * @param {string} [props.submittedAt]
  * @param {{label: string, title: string, object?: string}} props.topic
  * @param {Function} [props.onRevisionClick] Tombol revisi proposal tampil bila diberikan.
+ * @param {import('react').ReactNode} [props.actions] Tombol/tautan tambahan di baris aksi.
  */
 export default function ProgressHeader({
-  ariaLabel, eyebrow, statusConfig, route, heading, number, submittedAt, topic, onRevisionClick,
+  ariaLabel, eyebrow, statusConfig, route, heading, number, submittedAt, topic, onRevisionClick, actions,
 }) {
   return (
     <section
@@ -66,16 +67,19 @@ export default function ProgressHeader({
               )}
             </div>
 
-            {onRevisionClick && (
-              <div className="mt-2.5">
-                <button
-                  type="button"
-                  onClick={onRevisionClick}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-600 focus:outline-hidden"
-                >
-                  <IconArrowUpTray className="size-3.5" />
-                  Unggah Revisi Proposal
-                </button>
+            {(onRevisionClick || actions) && (
+              <div className={actions ? 'mt-2.5 flex flex-wrap items-center gap-2' : 'mt-2.5'}>
+                {onRevisionClick && (
+                  <button
+                    type="button"
+                    onClick={onRevisionClick}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-600 focus:outline-hidden"
+                  >
+                    <IconArrowUpTray className="size-3.5" />
+                    Unggah Revisi Proposal
+                  </button>
+                )}
+                {actions}
               </div>
             )}
           </div>
