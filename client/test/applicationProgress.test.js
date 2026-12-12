@@ -99,6 +99,16 @@ test('tampilan progres bersama identik dengan tracker KP asli pada semua kasus',
   }
 });
 
+test('KpApplicationTracker memakai komponen bersama dan tetap identik dengan tampilan asli', () => {
+  const { default: Tracker } = loadBundled('client/src/components/mahasiswa/pengajuan-kp/KpApplicationTracker.jsx');
+  for (const [name, testCase] of Object.entries(KP_PROGRESS_CASES)) {
+    const golden = readFileSync(`client/test/fixtures/kp-progress-golden/${name}.html`, 'utf8').trimEnd();
+    const html = withFrozenNow('2026-12-12T00:00:00Z', () => normalizeMarkup(renderToStaticMarkup(createElement(Tracker, testCase))));
+    assert.equal(html, golden, `kasus ${name} berbeda dari tampilan asli`);
+  }
+  assert.equal(renderToStaticMarkup(createElement(Tracker, { pengajuan: null })), '');
+});
+
 test('tahap review yang dilewati tampil sebagai Tidak Diperlukan', () => {
   const { ProgressStepper } = loadBundled('client/test/entries/stepperEntry.jsx');
   const steps = buildProgressSteps(statuses({ reviewRequired: false }), 'KP');
