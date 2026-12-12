@@ -54,6 +54,7 @@ export default function RequirementsPanel() {
   if (kp?.id) {
     query.tahap = kp.id;
   }
+  query.jenis_pengajuan = 'REGULER';
 
   const list = useAcademicSettingsList('requirements', query);
   const periods = useAcademicSettingsList('periods', { page: 1, limit: 100 });

@@ -30,6 +30,11 @@ const TaSettingsPanel = lazy(
     import("../../components/admin-prodi/academic-settings/TaSettingsPanel.jsx"),
 );
 
+const ExtensionSettingsPanel = lazy(
+  () =>
+    import("../../components/admin-prodi/academic-settings/ExtensionSettingsPanel.jsx"),
+);
+
 const panels = {
   periode: PeriodPanel,
   jadwal: SchedulePanel,
@@ -39,6 +44,7 @@ const panels = {
   persyaratan: RequirementsPanel,
   iscp: IscpSettingsPanel,
   ta: TaSettingsPanel,
+  perpanjangan: ExtensionSettingsPanel,
 };
 
 const tabs = [
@@ -97,6 +103,13 @@ const tabs = [
     shortLabel: "TA",
     icon: IconAcademicCap,
     description: "Persyaratan dan penyelesaian Tugas Akhir",
+  },
+  {
+    key: "perpanjangan",
+    label: "Perpanjangan",
+    shortLabel: "Perpanjangan",
+    icon: IconClipboardCheck,
+    description: "Batas dan persyaratan perpanjangan KP, ISCP, TA",
   },
 ];
 

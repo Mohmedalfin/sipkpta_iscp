@@ -2,24 +2,32 @@ import { Field, FormDialog, inputClass } from './SettingsUi.jsx';
 import AcademicStatusBadge from './AcademicStatusBadge.jsx';
 import { IconDocumentText, IconInformationCircle } from '../../common/Icons.jsx';
 
-export default function ContinuationRequirementDialog({ form, stageCode, sourceStage, periods, eligibleDocs, proposalCode, handleSave }) {
+export default function ContinuationRequirementDialog({
+  form, stageCode, sourceStage, periods, eligibleDocs, proposalCode, handleSave, isExtension = false,
+}) {
   const values = form.editor?.values;
   const code = values?.documentCode ?? eligibleDocs.find((doc) => doc.id === Number(values?.jenis_dokumen_id))?.kode_jenis;
   const isProposal = Boolean(proposalCode && code === proposalCode);
+  const reuseLabel = isExtension ? 'Berkas Sebelumnya' : `Berkas ${sourceStage}`;
+  const reuseSource = isExtension ? 'pengajuan sebelumnya' : `pengajuan ${sourceStage}`;
+  // Proposal perpanjangan hanya berlaku untuk jalur Baru (aturan server).
+  const selectableDocs = isExtension && values?.pilihan_topik === 'LANJUT'
+    ? eligibleDocs.filter((doc) => doc.kode_jenis !== proposalCode)
+    : eligibleDocs;
   return (
     <FormDialog
-      title={form.editor?.id ? `Ubah Persyaratan Dokumen ${stageCode}` : `Tambah Persyaratan Dokumen ${stageCode}`}
+      title={`${form.editor?.id ? 'Ubah' : 'Tambah'} Persyaratan ${isExtension ? 'Perpanjangan' : 'Dokumen'} ${stageCode}`}
       subtitle={
         form.editor?.id
-          ? `Sesuaikan ketentuan keharusan, hak guna ulang berkas ${sourceStage}, nomor urut, dan petunjuk untuk ${form.editor.values.documentName || 'dokumen persyaratan'}.`
-          : `Petakan berkas persyaratan ke periode semester dan jalur topik ${stageCode}.`
+          ? `Sesuaikan ketentuan keharusan, hak guna ulang berkas ${isExtension ? 'sebelumnya' : sourceStage}, nomor urut, dan petunjuk untuk ${form.editor.values.documentName || 'dokumen persyaratan'}.`
+          : `Petakan berkas persyaratan ${isExtension ? 'perpanjangan ' : ''}ke periode semester dan jalur topik ${stageCode}.`
       }
       open={Boolean(form.editor)}
       onClose={form.close}
       onSubmit={handleSave}
       busy={form.busy}
       error={form.error}
-      submitLabel={form.editor?.id ? 'Simpan Perubahan' : `Daftarkan Persyaratan ${stageCode}`}
+      submitLabel={form.editor?.id ? 'Simpan Perubahan' : `Daftarkan Persyaratan ${isExtension ? 'Perpanjangan ' : ''}${stageCode}`}
     >
       {form.editor && (
         <div className="space-y-4">
@@ -31,7 +39,11 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                 {form.editor.id === null ? `Ketentuan Persyaratan ${stageCode}` : `Ubah Pengaturan Berkas Persyaratan ${stageCode}`}
               </p>
               <p className="text-slate-600 mt-0.5">
-                {form.editor.id === null
+                {isExtension
+                  ? form.editor.id === null
+                    ? 'Semua berkas perpanjangan wajib dapat diunggah sebagai PDF. Proposal hanya untuk Jalur Baru: wajib, aktif, dan harus diunggah baru. Jalur Lanjut memakai proposal historis tanpa review reviewer.'
+                    : 'Perbarui keharusan dokumen, izin guna ulang berkas, urutan tampil, atau petunjuk unggah. Persyaratan yang sudah dipakai pengajuan tidak dapat diubah.'
+                  : form.editor.id === null
                   ? `Proposal ${stageCode} wajib berformat PDF (maks. 10 MB) dan harus diunggah baru. Berkas pelengkap yang memenuhi ketentuan dapat digunakan kembali dari pengajuan ${sourceStage}.`
                   : `Perbarui keharusan dokumen, izin guna ulang berkas ${sourceStage}, urutan tampil, atau petunjuk unggah.`}
               </p>
@@ -71,12 +83,19 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                   label={`Jalur Pilihan Topik ${stageCode}`}
                   name="pilihan_topik"
                   value={form.editor.values.pilihan_topik}
-                  onChange={form.change}
+                  onChange={(e) => {
+                    form.change(e);
+                    if (isExtension && e.target.value === 'LANJUT' && code === proposalCode) {
+                      form.change({ target: { name: 'jenis_dokumen_id', value: '' } });
+                    }
+                  }}
                   required
                   helperText="Pilih jalur pengajuan mahasiswa."
                 >
                   <option value="BARU">Jalur Baru (Topik / Studi Kasus Baru)</option>
-                  <option value="LANJUT">Jalur Lanjut (Kelanjutan dari {sourceStage})</option>
+                  <option value="LANJUT">
+                    {isExtension ? 'Jalur Lanjut (Judul Lama, Tanpa Review)' : `Jalur Lanjut (Kelanjutan dari ${sourceStage})`}
+                  </option>
                 </Field>
               </div>
 
@@ -96,7 +115,7 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                 helperText={`Pilih jenis berkas dokumen ${stageCode} yang disyaratkan.`}
               >
                 <option value="">Pilih Jenis Dokumen</option>
-                {eligibleDocs.map((row) => (
+                {selectableDocs.map((row) => (
                   <option key={row.id} value={row.id}>
                     {row.nama_jenis} ({row.kode_jenis})
                   </option>
@@ -132,9 +151,9 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                     className="size-4 rounded text-brand focus:ring-brand mt-0.5"
                   />
                   <div>
-                    <span className="text-xs font-semibold text-ink block">Boleh Guna Ulang Berkas {sourceStage}</span>
+                    <span className="text-xs font-semibold text-ink block">Boleh Guna Ulang {reuseLabel}</span>
                     <span className="text-[11px] text-muted block mt-0.5">
-                      Mahasiswa dapat menggunakan dokumen yang memenuhi syarat dari pengajuan {sourceStage}.
+                      Mahasiswa dapat menggunakan dokumen yang memenuhi syarat dari {reuseSource}.
                     </span>
                   </div>
                 </label>
@@ -158,7 +177,7 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                       {form.editor.values.documentName || `Dokumen Persyaratan ${stageCode}`}
                     </span>
                     <span className="text-[11px] text-muted block mt-0.5">
-                      Tahap {stageCode} • {form.editor.values.pilihan_topik === 'BARU' ? 'Jalur Baru' : 'Jalur Lanjut'} • Pengajuan Reguler
+                      Tahap {stageCode} • {form.editor.values.pilihan_topik === 'BARU' ? 'Jalur Baru' : 'Jalur Lanjut'} • {isExtension ? 'Perpanjangan' : 'Pengajuan Reguler'}
                     </span>
                   </div>
                 </div>
@@ -194,9 +213,9 @@ export default function ContinuationRequirementDialog({ form, stageCode, sourceS
                     className="size-4 rounded text-brand focus:ring-brand mt-0.5"
                   />
                   <div>
-                    <span className="text-xs font-semibold text-ink block">Guna Ulang Dari {sourceStage}</span>
+                    <span className="text-xs font-semibold text-ink block">Guna Ulang Dari {isExtension ? 'Sebelumnya' : sourceStage}</span>
                     <span className="text-[11px] text-muted block mt-0.5">
-                      Gunakan berkas dari pengajuan {sourceStage} yang memenuhi syarat.
+                      Gunakan berkas dari {reuseSource} yang memenuhi syarat.
                     </span>
                   </div>
                 </label>

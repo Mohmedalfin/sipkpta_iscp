@@ -171,7 +171,7 @@ export default function StagePanel() {
                       </span>
                     ) : (
                       <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
-                        Belum Dibatasi
+                        {row.maks_perpanjangan === 0 ? 'Perpanjangan Nonaktif' : 'Belum Ditetapkan'}
                       </span>
                     )}
                   </td>

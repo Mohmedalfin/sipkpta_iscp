@@ -16,16 +16,26 @@ import {
 } from '../../common/Icons.jsx';
 
 import ContinuationRequirementDialog from './ContinuationRequirementDialog.jsx';
-import { isConfiguredProposal, prepareContinuationRequirement } from './continuationRequirement.js';
+import {
+  EXTENSION_APPLICATION,
+  isConfiguredProposal,
+  isExtensionDocument,
+  isOtherStageProposal,
+  prepareContinuationRequirement,
+  proposalCodeFor,
+} from './continuationRequirement.js';
 
 const initialFilters = { page: 1, limit: 20, periode: '', pilihan_topik: '', is_wajib: '' };
 
-export default function ContinuationRequirementsPanel({ stageCode, sourceStage, stages, periods }) {
+export default function ContinuationRequirementsPanel({
+  stageCode, sourceStage, stages, periods, jenisPengajuan = 'REGULER', onChanged,
+}) {
   const toast = useToast();
   const [filters, setFilters] = useState(initialFilters);
   const stage = stages.data.find((row) => row.kode_tahap === stageCode);
   const isTa = stageCode === 'TA';
-  const proposalCode = isTa ? stage?.kode_proposal : 'PROPOSAL_ISCP';
+  const isExtension = jenisPengajuan === EXTENSION_APPLICATION;
+  const proposalCode = proposalCodeFor(stageCode, stage);
   const documents = useAcademicSettingsList('documents', { page: 1, limit: 100 });
   const listedProposal = documents.data.find((doc) => doc.kode_jenis === proposalCode);
   const needsProposalSearch = Boolean(isTa && proposalCode && !documents.loading && !documents.error && !listedProposal);
@@ -34,15 +44,22 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
   const proposal = listedProposal ?? proposalSearch.data.find((doc) => doc.kode_jenis === proposalCode);
   const proposalConfigured = isConfiguredProposal(proposal, proposalCode);
   const eligibleDocs = documents.data.filter((doc) => doc.is_aktif &&
-    doc.kategori_dokumen === 'PENGAJUAN' && doc.kode_jenis !== 'PROPOSAL_KP');
+    doc.kategori_dokumen === 'PENGAJUAN' &&
+    (isExtension ? isExtensionDocument(doc) && !isOtherStageProposal(doc, stages.data, proposalCode)
+      : doc.kode_jenis !== 'PROPOSAL_KP'));
   if (proposalConfigured && !eligibleDocs.some((doc) => doc.id === proposal.id)) {
     eligibleDocs.push(proposal);
   }
   const query = Object.fromEntries(Object.entries(filters).filter(([key, value]) => value !== '' && key !== 'is_wajib'));
+  query.jenis_pengajuan = jenisPengajuan;
   if (filters.is_wajib) query.is_wajib = filters.is_wajib === 'WAJIB';
   if (stage) query.tahap = stage.id;
   const list = useAcademicSettingsList('requirements', query, { enabled: Boolean(stage) });
-  const form = useAcademicSettingsEditor('requirements', list.refresh, toast);
+  const refreshAll = () => {
+    list.refresh();
+    onChanged?.();
+  };
+  const form = useAcademicSettingsEditor('requirements', refreshAll, toast);
 
   const displayItems = list.data;
 
@@ -61,7 +78,7 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
     form.openCreate({
       periode_akademik_id: defaultPeriod ? String(defaultPeriod.id) : '',
       tahap_akademik_id: stage?.id ? String(stage.id) : '',
-      jenis_pengajuan: 'REGULER',
+      jenis_pengajuan: jenisPengajuan,
       pilihan_topik: 'BARU',
       jenis_dokumen_id: defaultDoc ? String(defaultDoc.id) : '',
       is_wajib: true,
@@ -92,6 +109,7 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
     proposalCode,
     documentCode: values.documentCode ?? eligibleDocs.find((doc) => doc.id === Number(values.jenis_dokumen_id))?.kode_jenis,
     isEditing: form.editor.id !== null,
+    jenisPengajuan,
   });
 
   const periodName = (id) => {
@@ -120,10 +138,12 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
   };
   const referenceError = periods.error || stages.error || documents.error || proposalSearch.error;
   const referenceLoading = periods.loading || stages.loading || documents.loading || proposalSearch.loading;
-  const ready = isTa
+  const ready = isExtension
+    ? Boolean(stage?.is_aktif && eligibleDocs.length && periods.data.length && !referenceError)
+    : isTa
     ? Boolean(stage?.is_aktif && proposalConfigured && periods.data.length && !referenceError && !referenceLoading)
     : Boolean(stage && eligibleDocs.length);
-  const pendingNotice = isTa && !referenceError && !referenceLoading && (
+  const pendingNotice = isTa && !isExtension && !referenceError && !referenceLoading && (
     !stage ? 'Master Tahap Akademik TA belum tersedia.'
       : !stage.is_aktif ? 'Tahap Akademik TA belum aktif.'
         : !proposalCode ? 'Kode proposal TA belum valid pada konfigurasi server.'
@@ -135,14 +155,17 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
     <div className="space-y-5">
       {/* ================= 1. SECTION HEADER ================= */}
       <SectionHeader
-        title={isTa ? 'Persyaratan Dokumen Tugas Akhir (TA)' : 'Persyaratan Dokumen Capstone Project (ISCP)'}
-        description={`Kelola berkas wajib dan opsional pengajuan ${stageCode} per periode dan jalur Baru atau Lanjut.`}
+        title={isExtension ? `Persyaratan Dokumen Perpanjangan ${stageCode}`
+          : isTa ? 'Persyaratan Dokumen Tugas Akhir (TA)' : 'Persyaratan Dokumen Capstone Project (ISCP)'}
+        description={isExtension
+          ? `Kelola berkas wajib dan opsional perpanjangan ${stageCode} per periode dan jalur Baru atau Lanjut.`
+          : `Kelola berkas wajib dan opsional pengajuan ${stageCode} per periode dan jalur Baru atau Lanjut.`}
         onAdd={ready ? openCreate : undefined}
         addLabel={`Tambah Persyaratan ${stageCode}`}
         onRefresh={refresh}
         refreshing={list.refreshing || referenceLoading}
         badgeCount={list.pagination?.total_items ?? displayItems.length}
-        kicker={`PERSYARATAN ${stageCode}`}
+        kicker={isExtension ? `PERPANJANGAN ${stageCode}` : `PERSYARATAN ${stageCode}`}
       />
 
       {pendingNotice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{pendingNotice}</p>}
@@ -267,12 +290,12 @@ export default function ContinuationRequirementsPanel({ stageCode, sourceStage, 
       />
 
       {!list.loading && !list.error && displayItems.length > 0 && (
-        <ContinuationRequirementsTable items={displayItems} stageCode={stageCode} sourceStage={sourceStage}
+        <ContinuationRequirementsTable isExtension={isExtension} items={displayItems} stageCode={stageCode} sourceStage={sourceStage}
           periodName={periodName} ready={ready} onEdit={edit} pagination={list.pagination}
           onPage={(page) => setFilters((current) => ({ ...current, page }))} />
       )}
 
-      <ContinuationRequirementDialog form={form} stageCode={stageCode} sourceStage={sourceStage}
+      <ContinuationRequirementDialog isExtension={isExtension} form={form} stageCode={stageCode} sourceStage={sourceStage}
         periods={periods} eligibleDocs={eligibleDocs} proposalCode={proposalCode} handleSave={handleSave} />
     </div>
   );
