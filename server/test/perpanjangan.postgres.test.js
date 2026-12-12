@@ -227,7 +227,7 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         return api(`${EXTENSIONS}/${id}/documents`, actor.token, 'POST', form);
       }
 
-      const submit = (actor, id) => api(`${EXTENSIONS}/${id}/submit`, actor.token, 'POST');
+      const submit = (actor, id, body = { declarationAccepted: true }) => api(`${EXTENSIONS}/${id}/submit`, actor.token, 'POST', body);
       const detail = (actor, id) => api(`${EXTENSIONS}/${id}`, actor.token);
       const research = (title) => ({ themeId: researchTheme.id, title, object: 'Objek uji' });
 
@@ -336,10 +336,16 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         assert.equal((await api(reusePath, studentActor.token, 'POST', reuseInput)).body.data.idempotent, true);
         const supplementary = await upload(studentActor, id, optional.body.data.id, pdf('unchanged attachment'));
         assert.equal(supplementary.status, 201, JSON.stringify(supplementary.body));
+        const withoutDeclaration = await submit(studentActor, id, {});
+        assert.equal(withoutDeclaration.status, 400);
+        assert.equal(withoutDeclaration.body.error.code, 'DECLARATION_REQUIRED');
         const sent = await Promise.all([submit(studentActor, id), submit(studentActor, id)]);
         assert.ok(sent.every((result) => result.status === 200), JSON.stringify(sent));
         assert.deepEqual(sent.map((result) => result.body.data.idempotent).sort(), [false, true]);
         const firstSentAt = sent[0].body.data.diajukan_at;
+        const sendLogs = await prisma.auditLog.findMany({ where: { aksi: 'PERPANJANGAN_KIRIM', entitas_id: BigInt(id) } });
+        assert.equal(sendLogs.length, 1);
+        assert.equal(sendLogs[0].data_sesudah.pernyataan_disetujui, true);
         const reviewTime = new Date();
         await prisma.pengajuan.update({ where: { id }, data: { status_pemeriksaan_berkas: 'BELUM_OK', diperiksa_berkas_at: reviewTime } });
         await prisma.dokumenPengajuan.update({ where: { id: reused.body.data.id }, data: { status_pemeriksaan: 'BELUM_OK' } });

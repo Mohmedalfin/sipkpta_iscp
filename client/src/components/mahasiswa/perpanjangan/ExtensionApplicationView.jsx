@@ -75,8 +75,8 @@ export default function ExtensionApplicationView({ stage, detail, actions }) {
         variant="primary" badge={`Konfirmasi Perpanjangan ${stage}`}
         title={correction ? 'Kirim Perbaikan Berkas Sekarang?' : 'Kirim Pengajuan Perpanjangan Sekarang?'}
         description={correction
-          ? 'Perbaikan berkas akan diperiksa ulang oleh Kaprodi.'
-          : 'Pengajuan akan diteruskan ke Kaprodi untuk diperiksa dan diputuskan. Setelah dikirim, data draf tidak dapat diubah.'}
+          ? 'Perbaikan berkas akan diperiksa ulang oleh Kaprodi. Dengan melanjutkan, Anda menyatakan data dan berkas yang diajukan adalah benar.'
+          : 'Pengajuan akan diteruskan ke Kaprodi untuk diperiksa dan diputuskan. Setelah dikirim, data draf tidak dapat diubah. Dengan melanjutkan, Anda menyatakan data dan berkas yang diajukan adalah benar, orisinal, serta memenuhi ketentuan akademik Program Studi.'}
         confirmLabel="Ya, Kirim" cancelLabel="Periksa Kembali" loading={actions.submit.isPending} />
     </div>
   );

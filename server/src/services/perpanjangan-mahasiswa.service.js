@@ -240,7 +240,10 @@ async function assertReadyToSubmit(tx, row, requirements) {
   }
 }
 
-export async function submitExtension(prisma, userId, id) {
+export async function submitExtension(prisma, userId, id, declarationAccepted) {
+  if (declarationAccepted !== true) {
+    fail(400, 'DECLARATION_REQUIRED', 'Pernyataan kebenaran data wajib disetujui sebelum pengajuan dikirim.');
+  }
   const student = await ownStudent(prisma, userId);
   return serializable(prisma, async (tx) => {
     await lockApplication(tx, id);
@@ -261,6 +264,9 @@ export async function submitExtension(prisma, userId, id) {
       jenis_status: correction ? 'BERKAS' : 'PENGAJUAN', status_sebelum: correction ? 'BELUM_OK' : 'DRAFT',
       status_sesudah: correction ? 'BELUM_DIPERIKSA' : 'DIAJUKAN',
       catatan: correction ? 'Perbaikan berkas perpanjangan dikirim oleh mahasiswa.' : null } });
+    await tx.auditLog.create({ data: { aktor_user_id: userId, aksi: correction ? 'PERPANJANGAN_KIRIM_PERBAIKAN' : 'PERPANJANGAN_KIRIM',
+      entitas: 'Pengajuan', entitas_id: BigInt(id), data_sebelum: { status_pengajuan: row.status_pengajuan },
+      data_sesudah: { status_pengajuan: 'DIAJUKAN', pernyataan_disetujui: true } } });
     return { id, status_pengajuan: 'DIAJUKAN', diajukan_at: row.diajukan_at ?? now, idempotent: false };
   });
 }

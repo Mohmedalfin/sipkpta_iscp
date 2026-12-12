@@ -105,8 +105,14 @@ export const listOwnExtensionsController = (prisma) => endpoint(prisma, listQuer
 export const getOwnExtensionController = (prisma) => endpoint(prisma, withId, getOwnExtension);
 export const createExtensionDraftController = (prisma) => endpoint(prisma, draftBody, createExtensionDraft, 201);
 export const updateExtensionDraftController = (prisma) => endpoint(prisma, editBody, updateExtensionDraft);
-export const submitExtensionController = (prisma) => endpoint(prisma,
-  (request) => (request.body === undefined || hasOnly(request.body, [])) ? withId(request) : null, submitExtension);
+// `declarationAccepted` wajib bernilai true; nilai yang hilang/salah ditolak service dengan DECLARATION_REQUIRED.
+const submitBody = (request) => {
+  const { body } = request;
+  if (body !== undefined && !hasOnly(body, ['declarationAccepted'])) return null;
+  const input = withId(request);
+  return input && [...input, body?.declarationAccepted];
+};
+export const submitExtensionController = (prisma) => endpoint(prisma, submitBody, submitExtension);
 export const listKaprodiExtensionsController = (prisma) => endpoint(prisma,
   (request) => request.query.status === 'DRAFT' ? null : listQuery(request), listKaprodiExtensions);
 export const getKaprodiExtensionController = (prisma) => endpoint(prisma, withId, getKaprodiExtension);
