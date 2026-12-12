@@ -9,7 +9,7 @@ import { publishReviewChanges } from './realtime.service.js';
 import { reconcileRegularSupervisor as reconcileIscpSupervisor } from './finalisasi-dispatch.service.js';
 import { lockApplication } from './pengajuan-lock.service.js';
 import { ensureReviewerPrivateStorage, reviewerApplicationScope, reviewerTaskScope, reviewProposalIds } from './reviewer-stage.service.js';
-import { EXTENSION_APPLICATION } from './shared/perpanjangan-rules.service.js';
+import { EXTENSION_APPLICATION, extensionProposalCode } from './shared/perpanjangan-rules.service.js';
 import { withNewPdf } from './shared/pengajuan-file-version.service.js';
 import { assertPrivateStorage } from './shared/proposal-storage.service.js';
 import { academicApplicationScope } from './shared/academic-execution.service.js';
@@ -86,10 +86,10 @@ async function reviewerAssignment(prisma, userId, applicationId, stage = 'KP') {
   return row;
 }
 
-async function studentApplication(prisma, userId, applicationId, includeApprovedExtensions = false) {
+async function studentApplication(prisma, userId, applicationId, includeApprovedExtensions = false, stage = 'KP') {
   const student = await ownedStudent(prisma, userId);
   const item = await prisma.pengajuan.findFirst({ where: { id: applicationId,
-    mahasiswa_id: student.id, ...(includeApprovedExtensions ? academicApplicationScope('KP') : context) },
+    mahasiswa_id: student.id, ...(includeApprovedExtensions ? academicApplicationScope(stage) : context) },
   select: { id: true, jenis_pengajuan: true, pilihan_topik: true, status_pengajuan: true, versi_topik_id: true,
     status_pemeriksaan_berkas: true, status_pemeriksaan_akademik: true } });
   if (!item) throw new ReviewKpError(404, 'APPLICATION_NOT_FOUND', 'Pengajuan tidak ditemukan.');
@@ -133,7 +133,7 @@ async function proposalRevisionNotes(prisma, proposalIds, stage = 'KP', applicat
   }
   if (stage !== 'KP') {
     const rows = await prisma.auditLog.findMany({ where: {
-      aksi: 'ISCP_REVISI_PROPOSAL', entitas: 'Pengajuan', entitas_id: BigInt(applicationId),
+      aksi: `${stage}_REVISI_PROPOSAL`, entitas: 'Pengajuan', entitas_id: BigInt(applicationId),
     }, orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     select: { data_sesudah: true, created_at: true } });
     return rows.filter((row) => proposalIds.includes(row.data_sesudah?.dokumen_pengajuan_id)).map((row) => ({
@@ -461,14 +461,15 @@ export async function markReviewerProposalsLayakBulk(prisma, userId, items, stag
   return summary;
 }
 
-export async function getOwnKpReviews(prisma, userId, id) {
-  const application = await studentApplication(prisma, userId, id, true);
+/** Catatan review proposal milik mahasiswa; bentuk respons sama untuk KP, ISCP, dan TA. */
+export async function getOwnStageReviews(prisma, userId, id, stage = 'KP') {
+  const application = await studentApplication(prisma, userId, id, true, stage);
   const extension = application.jenis_pengajuan === EXTENSION_APPLICATION;
   if (extension && application.pilihan_topik === 'LANJUT') {
     return { pengajuan_id: id, versi_proposal: null, dokumen_pengajuan_id: null, items: [], riwayat_revisi: [],
       reviewRequired: false, rekap: { jumlah_reviewer_aktif: 0, jumlah_layak_versi_terkini: 0, review_selesai: false } };
   }
-  const proposal = await currentProposal(prisma, id);
+  const proposal = await currentProposal(prisma, id, stage);
   const [assignments, proposalVersions] = await Promise.all([
     prisma.penugasanDosen.findMany({ where: {
     pengajuan_id: id, jenis_penugasan: PENUGASAN_REVIEWER_KP.JENIS,
@@ -480,10 +481,10 @@ export async function getOwnKpReviews(prisma, userId, id) {
         reviewed_at: true } } } },
   } }),
     prisma.dokumenPengajuan.findMany({ where: { pengajuan_id: id,
-      persyaratan_pengajuan: { jenis_dokumen: { kode_jenis: 'PROPOSAL_KP' } },
+      persyaratan_pengajuan: { jenis_dokumen: { kode_jenis: extensionProposalCode(stage) } },
     }, select: { id: true } }),
   ]);
-  const revisionNotes = await proposalRevisionNotes(prisma, proposalVersions.map((row) => row.id), 'KP', id, extension);
+  const revisionNotes = await proposalRevisionNotes(prisma, proposalVersions.map((row) => row.id), stage, id, extension);
   const items = assignments.map((row) => {
     const history = row.review_proposal?.riwayat_review ?? [];
     const current = history.find((event) => event.dokumen_pengajuan_id === proposal.id &&

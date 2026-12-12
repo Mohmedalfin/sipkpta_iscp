@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { studentContextController } from '../controllers/bimbingan-ta.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
+import { getOwnStageReviewsController } from '../controllers/review-proposal.controller.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
   getOwnTaApplicationController,
@@ -36,5 +37,6 @@ export function createPengajuanTaRoutes({
   router.post('/:id/kirim', submitTaApplicationController);
   router.post('/:id/revisi', taUploadLimit, reviseTaApplicationController);
   router.get('/:id/riwayat', getOwnTaApplicationHistoryController);
+  router.get('/:id/review', getOwnStageReviewsController(prisma, 'TA'));
   return router;
 }
