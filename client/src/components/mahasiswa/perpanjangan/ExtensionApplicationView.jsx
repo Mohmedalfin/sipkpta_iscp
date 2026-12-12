@@ -18,7 +18,7 @@ import ExtensionTopicSection from './ExtensionTopicSection.jsx';
 /** Pengajuan perpanjangan: dapat diubah (draf/perbaikan berkas) atau tampilan progres setelah dikirim. */
 export default function ExtensionApplicationView(props) {
   const { detail } = props;
-  if (!isEditable(detail)) return <ExtensionSubmittedView stage={props.stage} detail={detail} />;
+  if (!isEditable(detail)) return <ExtensionSubmittedView stage={props.stage} detail={detail} onRefresh={props.actions.refresh} />;
   // Isian topik dimulai ulang bila versi topik berganti.
   return <ExtensionEditor key={`${detail.id}:${detail.versi_topik?.id}`} {...props} />;
 }

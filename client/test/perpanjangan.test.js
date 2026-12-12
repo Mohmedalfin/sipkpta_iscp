@@ -105,3 +105,42 @@ test('progres perpanjangan terkirim memakai tampilan bersama dengan istilah Kapr
     catatan_keputusan: 'Disetujui.', penugasan_dosen: [{ jenis_penugasan: 'PEMBIMBING', dosen: { nama_lengkap: 'Dr. Budi' } }] } });
   assert.ok(approved.includes('Dr. Budi') && approved.includes('>Disetujui<') && approved.includes('Catatan keputusan Kaprodi'));
 });
+
+test('tombol revisi proposal perpanjangan hanya untuk BARU yang diajukan dengan hasil tidak layak', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { loadBundled } = await import('./helpers/bundleRender.js');
+  const { default: View } = loadBundled('client/test/entries/extensionProgressEntry.jsx');
+  const render = (props) => renderToStaticMarkup(createElement(View, props));
+  const sent = { ...base, status_pengajuan: 'DIAJUKAN', periode_akademik: { semester: 'GANJIL', tahun_ajaran: '2026/2027' },
+    versi_topik: { id: 3, judul_penelitian: 'Judul A' } };
+  const reviews = (result) => ({ dokumen_pengajuan_id: 7, riwayat_revisi: [], items: [{ penugasan_id: 1, status_penugasan: 'AKTIF',
+    hasil_versi_terkini: result, reviewer: { nama_lengkap: 'Siti' }, riwayat: [] }] });
+  const label = 'Unggah Revisi Proposal';
+  assert.ok(render({ detail: sent, reviews: reviews('TIDAK_LAYAK') }).includes(label));
+  assert.ok(!render({ detail: sent, reviews: reviews('LAYAK') }).includes(label));
+  assert.ok(!render({ detail: sent, reviews: null }).includes(label));
+  assert.ok(!render({ detail: { ...sent, pilihan_topik: 'LANJUT' }, reviews: reviews('TIDAK_LAYAK') }).includes(label));
+  assert.ok(!render({ detail: { ...sent, status_pengajuan: 'ACC' }, reviews: reviews('TIDAK_LAYAK') }).includes(label));
+});
+
+test('extensionApi.reviseProposal mengirim multipart sesuai kontrak server', async () => {
+  const api = (await import('../src/services/api.js')).default;
+  const { extensionApi } = await import('../src/services/perpanjangan.js');
+  const original = api.post;
+  let call;
+  api.post = async (url, body, config) => { call = { url, body, config }; return { data: { data: { id: 1 } } }; };
+  try {
+    const file = new Blob(['%PDF'], { type: 'application/pdf' });
+    await extensionApi.reviseProposal(9, { proposalId: 7, topicVersionId: 3, note: 'Sudah diperbaiki', research: { title: 'Judul B' }, file });
+    assert.equal(call.url, '/api/mahasiswa/perpanjangan/9/proposal/revision');
+    assert.equal(call.body.get('proposalId'), '7');
+    assert.equal(call.body.get('topicVersionId'), '3');
+    assert.equal(call.body.get('note'), 'Sudah diperbaiki');
+    assert.deepEqual(JSON.parse(call.body.get('research')), { title: 'Judul B' });
+    assert.ok(call.body.get('file'));
+    await extensionApi.reviseProposal(9, { proposalId: 7, topicVersionId: 3, file });
+    assert.equal(call.body.has('note'), false);
+    assert.equal(call.body.has('research'), false);
+  } finally { api.post = original; }
+});

@@ -28,7 +28,7 @@ export default function useExtensionStage(stage) {
 
   return {
     eligibility, list, detail, applicationId,
-    refresh: () => Promise.all([eligibility.refetch(), list.refetch(), detail.refetch()]),
+    refresh,
     createDraft: useAction(extensionApi.createDraft, 'Draf perpanjangan berhasil dibuat.'),
     updateDraft: useAction(({ id, research }) => extensionApi.updateDraft(id, research), 'Topik perpanjangan diperbarui.'),
     submit: useAction(extensionApi.submit, 'Pengajuan perpanjangan berhasil dikirim ke Kaprodi.'),

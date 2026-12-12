@@ -2,5 +2,5 @@ import { ApplicationProgressView } from '../../src/components/mahasiswa/pengajua
 import { buildExtensionProgress } from '../../src/components/mahasiswa/perpanjangan/extensionProgressModel.jsx';
 
 export default function ExtensionProgressFixture({ detail, reviews = null, stage = 'ISCP' }) {
-  return <ApplicationProgressView {...buildExtensionProgress(detail, reviews, { stage })} />;
+  return <ApplicationProgressView {...buildExtensionProgress(detail, reviews, { stage, onRevisionClick: () => {} }).view} />;
 }

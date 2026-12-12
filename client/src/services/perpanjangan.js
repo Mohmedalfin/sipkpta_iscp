@@ -42,6 +42,16 @@ export const extensionApi = Object.freeze({
   updateDraft: async (id, research) => unwrap(await api.patch(`${BASE_PATH}/${id}`, { research })),
   submit: async (id) => unwrap(await api.post(`${BASE_PATH}/${id}/submit`, { declarationAccepted: true })),
   getReviews: async (id, { signal } = {}) => unwrap(await api.get(`${BASE_PATH}/${id}/review`, { signal })),
+  /** Revisi proposal jalur BARU; `research` (opsional) hanya memuat field topik yang berubah. */
+  reviseProposal: async (id, { proposalId, topicVersionId, note, research, file }) => {
+    const form = new FormData();
+    form.append('proposalId', String(proposalId));
+    form.append('topicVersionId', String(topicVersionId));
+    if (note) form.append('note', note);
+    if (research) form.append('research', JSON.stringify(research));
+    form.append('file', file);
+    return unwrap(await api.post(`${BASE_PATH}/${id}/proposal/revision`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
+  },
   uploadDocument: async (id, requirementId, file) => {
     const form = new FormData();
     form.append('requirementId', String(requirementId));

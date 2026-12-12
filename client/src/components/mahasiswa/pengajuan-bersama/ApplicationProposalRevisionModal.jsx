@@ -17,6 +17,8 @@ import { useToast } from '../../../context/ToastContext.jsx';
  * @param {object} props.detail - Detail pengajuan ISCP aktif
  * @param {Function} props.onClose - Handler menutup modal
  * @param {Function} props.onSuccess - Callback setelah revisi berhasil diunggah
+ * @param {number|string} [props.proposalId] - ID dokumen proposal terkini bila tidak tersedia di `detail`
+ * @param {Function} [props.resolveError] - Pengubah galat menjadi pesan; default memakai `error.message`
  */
 export default function ApplicationProposalRevisionModal({
   stage = 'ISCP',
@@ -25,6 +27,8 @@ export default function ApplicationProposalRevisionModal({
   detail,
   onClose,
   onSuccess,
+  proposalId = null,
+  resolveError = (error) => error?.message,
 }) {
   const toast = useToast();
   const fileInputRef = useRef(null);
@@ -39,7 +43,7 @@ export default function ApplicationProposalRevisionModal({
 
   if (!open || !detail) return null;
 
-  const proposalDoc = detail.finalisasi?.proposal_terkini ||
+  const proposalDoc = proposalId ? { id: proposalId } : detail.finalisasi?.proposal_terkini ||
     detail.dokumen_pengajuan?.find(
       (d) =>
         d.persyaratan_pengajuan?.jenis_dokumen?.kode_jenis === 'PROPOSAL_ISCP' ||
@@ -91,7 +95,7 @@ export default function ApplicationProposalRevisionModal({
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
-      setErrorMessage(err?.message || 'Gagal mengunggah revisi proposal.');
+      setErrorMessage(resolveError(err) || 'Gagal mengunggah revisi proposal.');
     } finally {
       setIsSubmitting(false);
     }
