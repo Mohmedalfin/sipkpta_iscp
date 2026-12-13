@@ -6,6 +6,16 @@ export const EXTENSION_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 export const EXTENSION_TOPIC_CHOICES = Object.freeze(['LANJUT', 'BARU']);
 export const ACTIVE_EXTENSION_SCOPE = { jenis_pengajuan: EXTENSION_APPLICATION, status_pengajuan: { not: 'TIDAK_ACC' } };
 
+export const EXTENSION_PERIOD_NOT_STARTED = {
+  code: 'TARGET_PERIOD_NOT_STARTED',
+  message: 'Semester tujuan belum dimulai. Pengajuan perpanjangan dapat dilakukan setelah semester tujuan dimulai.',
+};
+
+export function extensionPeriodStart(period) {
+  // Prisma mengembalikan kolom DATE sebagai tengah malam UTC; kalender periode mengikuti WIB.
+  return new Date(period.tanggal_mulai.getTime() - 7 * 60 * 60 * 1000);
+}
+
 export function extensionProposalCode(stage) {
   return stage === 'KP' ? 'PROPOSAL_KP' : regularProposalCode(stage);
 }

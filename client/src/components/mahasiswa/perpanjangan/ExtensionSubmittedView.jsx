@@ -6,7 +6,7 @@ import useStageReviews from '../../../hooks/useStageReviews.js';
 import { EXTENSION_REVIEWS_FAMILY } from '../../../hooks/useExtensionStage.js';
 import useExtensionDownload from '../../../hooks/useExtensionDownload.js';
 import { extensionApi, extensionErrorMessage } from '../../../services/perpanjangan.js';
-import { withDocumentCodes } from '../../../utils/perpanjangan.js';
+import { showsExtensionDocuments, withDocumentCodes } from '../../../utils/perpanjangan.js';
 import { buildExtensionProgress } from './extensionProgressModel.jsx';
 import ExtensionSubmitPanel from './ExtensionSubmitPanel.jsx';
 
@@ -29,6 +29,8 @@ export default function ExtensionSubmittedView({ stage, detail, onRefresh }) {
     });
   };
 
+  const showDocuments = showsExtensionDocuments(detail);
+
   return (
     <div className="space-y-6">
       <ApplicationProgressView {...view} />
@@ -38,12 +40,14 @@ export default function ExtensionSubmittedView({ stage, detail, onRefresh }) {
           onClose={() => setRevisionOpen(false)} onSuccess={onRefresh} />
       )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} errorMessage={extensionErrorMessage}
-            downloadDocument={extensionApi.downloadDocument} pengajuanId={detail.id} requirements={detail.requirements ?? []}
-            dokumenList={withDocumentCodes(detail)} onUpload={async () => {}} onDownload={handleDownload} editable={false} />
-        </div>
-        <div className="lg:col-span-4">
+        {showDocuments && (
+          <div className="lg:col-span-8">
+            <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} errorMessage={extensionErrorMessage}
+              downloadDocument={extensionApi.downloadDocument} pengajuanId={detail.id} requirements={detail.requirements ?? []}
+              dokumenList={withDocumentCodes(detail)} onUpload={async () => {}} onDownload={handleDownload} editable={false} />
+          </div>
+        )}
+        <div className={showDocuments ? "lg:col-span-4" : "lg:col-span-4 lg:col-start-9"}>
           <ExtensionSubmitPanel detail={detail} />
         </div>
       </div>

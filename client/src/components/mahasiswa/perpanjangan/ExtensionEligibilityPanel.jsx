@@ -1,45 +1,54 @@
-import { IconCalendar, IconExclamationCircle, IconInformationCircle } from '../../common/Icons.jsx';
+import { IconCalendar, IconClock, IconExclamationCircle } from '../../common/Icons.jsx';
 import { formatDateTime } from '../../../utils/bimbinganFormat.js';
+import ApplicationRegistrationStatus from '../pengajuan-bersama/ApplicationRegistrationStatus.jsx';
 
+const scheduleLabels = {
+  BELUM_DIBUKA: 'Pendaftaran Belum Dibuka',
+  BELUM_DIKONFIGURASI: 'Jadwal Belum Diatur',
+  NONAKTIF: 'Jadwal Nonaktif',
+};
 const periodLabel = (period) => period ? `${period.semester === 'GANJIL' ? 'Ganjil' : 'Genap'} ${period.tahun_ajaran}` : '-';
 
-function Fact({ label, children }) {
+function ScheduleFact({ icon: Icon, label, children }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</dt>
-      <dd className="mt-1 text-sm font-semibold text-ink">{children}</dd>
+    <div className="flex min-w-0 items-start gap-1.5">
+      <dt className="flex shrink-0 items-center gap-1.5">
+        {Icon && <Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
+        {label}
+      </dt>
+      <dd className="font-semibold text-ink">{children}</dd>
     </div>
   );
 }
 
-/** Ringkasan kelayakan dari server: periode, urutan perpanjangan, jadwal, dan alasan bila belum bisa. */
 export default function ExtensionEligibilityPanel({ stage, eligibility, showReasons = true }) {
-  const { schedule } = eligibility;
+  const { schedule, targetPeriod, previousPeriod, nextExtensionNumber, extensionLimit } = eligibility;
   const reasons = showReasons ? eligibility.reasons ?? [] : [];
-  const hasPeriod = Boolean(eligibility.targetPeriod);
-  const limitText = eligibility.extensionLimit == null ? '' : ` dari ${eligibility.extensionLimit}`;
+  const limitText = extensionLimit == null ? '' : ` dari ${extensionLimit}`;
 
   return (
-    <section aria-labelledby="perpanjangan-kelayakan" className="rounded-xl border border-line bg-white p-5 shadow-2xs">
-      <div className="flex items-center gap-2 border-b border-line pb-3">
-        <IconCalendar className="size-5 shrink-0 text-brand" />
-        <h2 id="perpanjangan-kelayakan" className="text-sm font-bold text-ink sm:text-base">
-          Kelayakan Perpanjangan {stage}
+    <section aria-label={`Kelayakan Perpanjangan ${stage}`}
+      className="w-full rounded-xl border border-line bg-white p-5 shadow-xs motion-safe:transition-shadow motion-safe:duration-200 hover:shadow-sm sm:p-6">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2 className="text-base font-bold tracking-tight text-ink sm:text-lg">
+          {targetPeriod ? `Periode ${targetPeriod.tahun_ajaran} ${targetPeriod.semester}` : `Perpanjangan ${stage}`}
         </h2>
+        {schedule && (
+          <ApplicationRegistrationStatus isOpen={Boolean(schedule.is_open)}
+            label={scheduleLabels[schedule.status_jadwal]} />
+        )}
       </div>
 
-      {hasPeriod && (
-        <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Fact label="Semester Asal">{periodLabel(eligibility.previousPeriod)}</Fact>
-          <Fact label="Semester Tujuan">{periodLabel(eligibility.targetPeriod)}</Fact>
-          <Fact label="Perpanjangan Ke">{eligibility.nextExtensionNumber}{limitText}</Fact>
-          <Fact label="Jadwal Pengajuan">
-            {schedule?.tanggal_buka ? (
-              <span className="block text-xs font-medium leading-relaxed">
-                {formatDateTime(schedule.tanggal_buka)} – {formatDateTime(schedule.tanggal_tutup)}
-              </span>
-            ) : 'Belum dikonfigurasi'}
-          </Fact>
+      {targetPeriod && (
+        <dl className="mt-4 flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line pt-3.5 text-xs text-secondary">
+          <ScheduleFact icon={IconCalendar} label="Mulai:">
+            {schedule?.tanggal_buka ? formatDateTime(schedule.tanggal_buka) : 'Belum ditentukan'}
+          </ScheduleFact>
+          <ScheduleFact icon={IconClock} label="Batas Akhir:">
+            {schedule?.tanggal_tutup ? formatDateTime(schedule.tanggal_tutup) : 'Belum ditentukan'}
+          </ScheduleFact>
+          <ScheduleFact label="Semester Asal:">{periodLabel(previousPeriod)}</ScheduleFact>
+          <ScheduleFact label="Perpanjangan Ke:">{nextExtensionNumber ?? '-'}{limitText}</ScheduleFact>
         </dl>
       )}
 
@@ -53,13 +62,6 @@ export default function ExtensionEligibilityPanel({ stage, eligibility, showReas
             </li>
           ))}
         </ul>
-      )}
-
-      {eligibility.eligible && (
-        <p className="mt-4 flex items-start gap-2 rounded-lg border border-blue-200 bg-brand-soft p-3 text-xs text-blue-900">
-          <IconInformationCircle className="mt-0.5 size-4 shrink-0 text-brand" />
-          Perpanjangan diperiksa dan diputuskan langsung oleh Kaprodi, tanpa verifikasi Admin Program Studi.
-        </p>
       )}
     </section>
   );

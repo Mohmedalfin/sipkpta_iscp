@@ -144,3 +144,61 @@ test('extensionApi.reviseProposal mengirim multipart sesuai kontrak server', asy
     assert.equal(call.body.has('research'), false);
   } finally { api.post = original; }
 });
+
+test('Jalur BARU menampilkan berkas dan Simpan Draf sebelum unggah aktif pada KP, ISCP, dan TA', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { loadBundled } = await import('./helpers/bundleRender.js');
+  const { default: View } = loadBundled('client/test/entries/extensionDraftEntry.jsx');
+  const render = (props) => renderToStaticMarkup(createElement(View, props));
+  const themes = [{ id: 4, nama_tema: 'Sistem Informasi' }];
+  const eligibility = { eligible: true, allowedTopicChoices: ['BARU'], previousApplicationId: 3 };
+
+  for (const stage of ['KP', 'ISCP', 'TA']) {
+    const rules = [{ id: 1, is_wajib: true,
+      jenis_dokumen: { kode_jenis: 'PROPOSAL_' + stage, nama_jenis: 'Proposal ' + stage, maks_ukuran_mb: 10 } }];
+    const initial = render({ stage, eligibility, requirements: { eligible: true, requirements: rules, themes } });
+    assert.match(initial, /Simpan Draf/);
+    assert.match(initial, new RegExp('Proposal ' + stage));
+    assert.match(initial, /<input[^>]+type="file"[^>]+disabled=""/);
+    const submitButton = initial.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)
+      .find((button) => button.includes('Kirim Perpanjangan'));
+    assert.match(submitButton, /^<button[^>]* disabled=""/);
+
+    const detail = { ...base, themes, requirements: rules, periode_akademik: { semester: 'GENAP', tahun_ajaran: '2026/2027' },
+      dokumen_pengajuan: [{ id: 5, persyaratan_pengajuan_id: 1, is_terkini: false,
+        dokumen: { nama_file_asli: 'versi-lama.pdf' } }] };
+    const saved = render({ stage, detail, eligibility: { existingApplicationId: detail.id } });
+    assert.match(saved, /Sistem Informasi/);
+    assert.match(saved, /<input[^>]+type="file"(?![^>]*disabled="")[^>]*>/);
+    assert.doesNotMatch(saved, /versi-lama.pdf/);
+  }
+});
+
+test('Jalur LANJUT menampilkan periode dan proposal lama tanpa kartu unggah opsional', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { loadBundled } = await import('./helpers/bundleRender.js');
+  const { default: View } = loadBundled('client/test/entries/extensionDraftEntry.jsx');
+  const targetPeriod = { semester: 'GENAP', tahun_ajaran: '2026/2027' };
+  const eligibility = { eligible: true, allowedTopicChoices: ['LANJUT'], previousApplicationId: 3, targetPeriod,
+    previousProposal: { fileName: 'proposal-asal.pdf' },
+    schedule: { is_open: true, status_jadwal: 'DIBUKA', tanggal_buka: '2026-12-12T00:00:00+07:00' } };
+  const supportRule = { id: 2, is_wajib: false,
+    jenis_dokumen: { kode_jenis: 'PENDUKUNG_PERPANJANGAN', nama_jenis: 'Dokumen Pendukung Perpanjangan' } };
+  const initial = renderToStaticMarkup(createElement(View, {
+    stage: 'KP', eligibility, requirements: { eligible: true, requirements: [supportRule] },
+  }));
+  assert.match(initial, /Periode 2026\/2027 GENAP/);
+  assert.match(initial, /Pendaftaran Dibuka/);
+  assert.match(initial, /proposal-asal\.pdf/);
+  assert.doesNotMatch(initial, /Dokumen Pendukung Perpanjangan|type="file"/);
+
+  const detail = { ...base, pilihan_topik: 'LANJUT', requirements: [supportRule], periode_akademik: targetPeriod };
+  const renderDraft = (rules) => renderToStaticMarkup(createElement(View, {
+    stage: 'KP', eligibility: { ...eligibility, existingApplicationId: detail.id },
+    detail: { ...detail, requirements: rules },
+  }));
+  assert.doesNotMatch(renderDraft([supportRule]), /type="file"/);
+  assert.match(renderDraft([{ ...supportRule, is_wajib: true }]), /type="file"/);
+});

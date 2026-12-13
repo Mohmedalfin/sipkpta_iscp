@@ -47,7 +47,7 @@ export default function ExtensionLimitCard({ stage, stageCode, onSaved }) {
           <span className="text-xs text-muted">kali</span>
           <button type="submit" disabled={!changed || busy} className={primaryButton}>
             {busy ? <IconSpinner className="size-3.5 animate-spin" /> : null}
-            <span>Simpan Batas</span>
+            <span>Simpan</span>
           </button>
         </div>
       </div>
@@ -56,7 +56,7 @@ export default function ExtensionLimitCard({ stage, stageCode, onSaved }) {
           {error || 'Batas harus bilangan bulat 0 sampai 32767, atau dikosongkan.'}
         </p>
       )}
-      {saved == null && (
+      {stage && saved == null && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-start gap-2 text-[11px] text-amber-900">
           <IconInformationCircle className="size-4 shrink-0 text-amber-600" />
           <span>

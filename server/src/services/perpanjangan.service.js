@@ -1,9 +1,9 @@
 import { ownStudent } from './pengajuan-kp.service.js';
-import { scheduleStatus, wibTime } from './konfigurasi-akademik.service.js';
+import { effectiveScheduleOpening, scheduleStatus, wibTime } from './konfigurasi-akademik.service.js';
 import { COMPLETED } from './shared/completion-snapshot.service.js';
 import {
   EXTENSION_APPLICATION, EXTENSION_PROCESS, EXTENSION_STAGES, EXTENSION_TOPIC_CHOICES,
-  extensionProposalCode, loadExtensionRequirements,
+  EXTENSION_PERIOD_NOT_STARTED, extensionPeriodStart, extensionProposalCode, loadExtensionRequirements,
 } from './shared/perpanjangan-rules.service.js';
 
 const periodSelect = { id: true, tahun_ajaran: true, semester: true, status_periode: true,
@@ -13,6 +13,7 @@ const completionSelect = {
   aturan: { select: { tahap_akademik_id: true, periode_akademik_id: true } },
 };
 const reasons = {
+  [EXTENSION_PERIOD_NOT_STARTED.code]: EXTENSION_PERIOD_NOT_STARTED.message,
   STAGE_NOT_AVAILABLE: 'Tahap akademik belum aktif atau belum tersedia.',
   STAGE_COMPLETED: 'Tahap akademik ini sudah selesai.',
   SOURCE_NOT_AVAILABLE: 'Belum ada pengajuan yang disetujui dan dapat diperpanjang.',
@@ -172,17 +173,20 @@ export async function resolveExtensionEligibility(db, userId, stageCode, now = n
   const schedule = await db.jadwalProses.findUnique({ where: { periode_akademik_id_tahap_akademik_id_jenis_proses: {
       periode_akademik_id: target.id, tahap_akademik_id: stage.id, jenis_proses: EXTENSION_PROCESS,
   } } });
-  const status = scheduleStatus(schedule && { ...schedule, periode_akademik: target, tahap_akademik: stage }, now);
+  const scheduleContext = schedule && { ...schedule, periode_akademik: target, tahap_akademik: stage };
+  const status = scheduleStatus(scheduleContext, now);
   data.schedule = { status_jadwal: status, is_open: status === 'DIBUKA',
-    tanggal_buka: wibTime(schedule?.tanggal_buka), tanggal_tutup: wibTime(schedule?.tanggal_tutup), zona_waktu: 'Asia/Jakarta' };
+    tanggal_buka: wibTime(scheduleContext && effectiveScheduleOpening(scheduleContext)),
+    tanggal_tutup: wibTime(schedule?.tanggal_tutup), zona_waktu: 'Asia/Jakarta' };
   if (conflicts.length) {
     const [existing] = conflicts;
     if (conflicts.length > 1 || existing.jenis_pengajuan !== EXTENSION_APPLICATION ||
       existing.pengajuan_sebelumnya_id !== source.id) return stop('APPLICATION_CONFLICT');
     data.existingApplicationId = existing.id;
     data.existingApplicationStatus = existing.status_pengajuan;
-    return stop('APPLICATION_IN_PROGRESS');
   }
+  if (now < extensionPeriodStart(target)) return stop(EXTENSION_PERIOD_NOT_STARTED.code);
+  if (data.existingApplicationId) return stop('APPLICATION_IN_PROGRESS');
   if (!(await hasCompletedPrerequisite(db, student.id, stageCode, source))) return stop('PREREQUISITE_NOT_MET');
   if (!Number.isInteger(data.extensionLimit) || data.extensionLimit < 0) return stop('EXTENSION_LIMIT_NOT_CONFIGURED');
   if (data.extensionLimit === 0) return stop('EXTENSION_DISABLED');
@@ -215,13 +219,18 @@ export async function getExtensionEligibility(prisma, userId, stageCode) {
   return data;
 }
 
+export function listExtensionThemes(db) {
+  return db.temaPenelitian.findMany({
+    where: { is_aktif: true }, orderBy: [{ nama_tema: 'asc' }, { id: 'asc' }],
+    select: { id: true, kode_tema: true, nama_tema: true },
+  });
+}
+
 export async function getExtensionRequirements(prisma, userId, stageCode, topicChoice) {
   const { data, requirements } = await prisma.$transaction((tx) => resolveExtensionEligibility(tx, userId, stageCode),
     { isolationLevel: 'RepeatableRead' });
   const available = requirements[topicChoice];
-  const themes = available && topicChoice === 'BARU' ? await prisma.temaPenelitian.findMany({
-    where: { is_aktif: true }, orderBy: [{ nama_tema: 'asc' }, { id: 'asc' }],
-    select: { id: true, kode_tema: true, nama_tema: true } }) : [];
+  const themes = available && topicChoice === 'BARU' ? await listExtensionThemes(prisma) : [];
   const errors = available ? [] : data.reasons.length ? data.reasons :
     [data.topicChoiceReasons[topicChoice] ?? reason('TOPIC_CHOICE_NOT_ALLOWED')];
   return { stage: stageCode, topicChoice, targetPeriodId: data.targetPeriodId, eligible: Boolean(available),

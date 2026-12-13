@@ -21,7 +21,7 @@ Perpanjangan adalah mekanisme mahasiswa mengambil kembali tahapan akademik yang 
 | ID | Ketentuan |
 |---|---|
 | PER-01 | Berlaku untuk KP, ISCP, dan TA yang belum selesai; tahap akademik tetap sama pada perpanjangan. |
-| PER-02 | Perpanjangan dilakukan pada periode akademik berikutnya yang sah, bukan penambahan waktu dalam semester yang sama. |
+| PER-02 | Perpanjangan dilakukan pada periode akademik berikutnya yang sah. Pendaftaran efektif dimulai paling cepat pukul 00.00 WIB pada tanggal mulai semester tujuan, mengikuti jadwal Admin Prodi jika jadwal dibuka lebih lambat. |
 | PER-03 | Perpanjangan pertama boleh menggunakan judul lama (`LANJUT`) atau judul baru (`BARU`). |
 | PER-04 | Perpanjangan kedua dan seterusnya wajib menggunakan judul/topik baru. Berdasarkan aturan terdokumentasi sebelumnya, judul/topik tidak boleh mengulang penelitian dalam riwayat tahap yang sama; validasi substansi menjadi kewenangan akademik, bukan sekadar perbandingan teks. |
 | PER-05 | Judul lama menggunakan referensi topik, versi judul, dan proposal sebelumnya; tidak wajib mengunggah proposal baru dan tidak melalui review ulang. |

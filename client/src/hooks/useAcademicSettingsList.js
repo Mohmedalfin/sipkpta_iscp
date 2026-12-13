@@ -1,5 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { listSettings, settingsError } from '../services/academicSettings.js';
+
+const emptyList = { data: [], pagination: null };
+
+function normalizeSettingsList(value) {
+  return Array.isArray(value) ? { data: value, pagination: null }
+    : { data: value?.data || value?.items || [], pagination: value?.pagination || null };
+}
+
+export function useCachedAcademicSettingsList(resource, params = {}, { enabled = true } = {}) {
+  const query = useQuery({
+    queryKey: ['academic-settings', resource, params],
+    queryFn: async ({ signal }) => normalizeSettingsList(await listSettings(resource, params, { signal })),
+    enabled,
+    refetchOnWindowFocus: false,
+  });
+
+  return {
+    ...(query.data ?? emptyList),
+    hasData: query.data !== undefined,
+    loading: query.isLoading,
+    refreshing: query.isFetching,
+    error: query.error ? settingsError(query.error) : '',
+    refresh: query.refetch,
+  };
+}
 
 export function useAcademicSettingsList(resource, params = {}, { enabled = true } = {}) {
   const [result, setResult] = useState({ data: [], pagination: null });
@@ -21,11 +47,7 @@ export function useAcademicSettingsList(resource, params = {}, { enabled = true 
       .then((value) => {
         if (!active) return;
         setLoadedKey(requestKey);
-        setResult(
-          Array.isArray(value)
-            ? { data: value, pagination: null }
-            : { data: value.data || value.items || [], pagination: value.pagination || null }
-        );
+        setResult(normalizeSettingsList(value));
       })
       .catch((reason) => { if (active) setError(settingsError(reason)); })
       .finally(() => { if (active) setLoading(false); });
