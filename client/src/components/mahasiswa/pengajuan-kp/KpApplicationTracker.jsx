@@ -28,7 +28,7 @@ export default function KpApplicationTracker({
   const { view, revisionProposalId } = buildKpProgress(pengajuan, reviews, { jadwal, dataDiri, reviewError });
 
   return (
-    <ApplicationProgressView {...view} afterHeader={rejection}>
+    <ApplicationProgressView key={pengajuan.id} {...view} afterHeader={rejection}>
       {revisionProposalId && (
         <ProposalRevisionPanel key={revisionProposalId} stage="KP" detail={pengajuan} reviews={reviews}
           proposalId={revisionProposalId} reviseProposal={reviseProposal} resolveError={pengajuanKpErrorMessage}

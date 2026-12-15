@@ -6,7 +6,6 @@ import StudentPageSkeleton from "../StudentPageSkeleton.jsx";
 import ConfirmDialog from "../../common/ConfirmDialog.jsx";
 import {
   ApplicationAdministrativeRevision,
-  ApplicationHistory,
   ApplicationTracker,
   ApplicationChecklistSidebar,
   ApplicationDocumentUploader,
@@ -95,7 +94,6 @@ export default function RegularApplicationWorkspace({ config }) {
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [proposalRevisionModalOpen, setProposalRevisionModalOpen] =
     useState(false);
-  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const taDetailQuery = useQuery({
     queryKey: ['ta-student-detail', activePengajuan?.id],
     queryFn: ({ signal }) => api.getDetail(activePengajuan.id, { signal }),
@@ -423,7 +421,7 @@ export default function RegularApplicationWorkspace({ config }) {
               reviseProposal={api.reviseProposal}
               onProposalRevised={loadPageData}
               resolveError={errorMessage}
-              onOpenHistory={() => setHistoryModalOpen(true)}
+              getHistory={api.getHistory}
               rejection={rejected ? <ApplicationRejection application={trackedApplication}
                 reason={activePeriodInfo?.reason_code} nextOpening={nextOpening} onStart={canRetry ? startRetry : undefined} /> : undefined}
             />
@@ -539,15 +537,6 @@ export default function RegularApplicationWorkspace({ config }) {
         onSuccess={loadPageData}
       />}
 
-      {/* Modal Riwayat Status & Log Reviewer */}
-      {historyModalOpen && <ApplicationHistory
-        stage={stage}
-        getHistory={api.getHistory}
-        errorMessage={errorMessage}
-        open={historyModalOpen}
-        pengajuanId={activePengajuan?.id}
-        onClose={() => setHistoryModalOpen(false)}
-      />}
     </div>
   );
 }

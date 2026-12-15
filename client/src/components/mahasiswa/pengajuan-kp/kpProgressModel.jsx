@@ -57,6 +57,7 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
         },
       },
       steps: buildProgressSteps(statuses, 'KP', extension),
+      history: !extension && status !== 'DRAFT' ? { events: pengajuan.riwayat_status, assignments: reviews?.items } : undefined,
       schedule: effectiveSchedule(jadwal, pengajuan.periode_akademik),
       dataDiri,
       scheduleFallbackLabel: 'Periode KP',

@@ -54,10 +54,13 @@ test('panel revisi proposal hanya muncul untuk hasil tidak layak saat DIAJUKAN',
   assert.doesNotMatch(withRevision({ reviews: reviews('TIDAK_LAYAK'), detail: detail({ status_pengajuan: 'ACC' }) }), /Kirim revisi proposal/);
 });
 
-test('tombol Riwayat Status, catatan admin, dan tautan bimbingan dipertahankan', () => {
+test('riwayat status tertutup awalnya serta catatan admin dan tautan bimbingan tetap tersedia', () => {
   const open = detail({ finalisasi: { bimbingan_terbuka: true, pembimbing: { nama_lengkap: 'Dr. Budi' } }, catatan_keputusan: 'Lengkapi lampiran.' });
-  const html = render({ detail: open, onOpenHistory: () => {} });
+  const html = render({ detail: open, getHistory: () => {} });
   assert.match(html, /Riwayat Status/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-label="Linimasa riwayat status" hidden=""/);
+  assert.doesNotMatch(html, /role="dialog"/);
   assert.match(html, /Buka Bimbingan ISCP/);
   assert.match(html, /bimbingan\/iscp\?pengajuan_id=21/);
   assert.match(html, /Catatan Admin Prodi:<\/strong> Lengkapi lampiran\./);
