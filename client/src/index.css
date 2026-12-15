@@ -22,6 +22,11 @@
   --breakpoint-4xl: 2561px;
 }
 
+/* Tipografi portal mahasiswa: Plus Jakarta Sans menggantikan Inter (dipasang oleh useRoleTypography). */
+:root[data-typography="student"] {
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 @layer base {
   * {
     box-sizing: border-box;

@@ -8,6 +8,7 @@ import SupervisorDispositionNotice from '../components/layout/SupervisorDisposit
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
+import useRoleTypography from '../hooks/useRoleTypography.js';
 import { authErrorMessage } from '../services/auth.js';
 
 export default function AppShell({ children }) {
@@ -48,6 +49,7 @@ export default function AppShell({ children }) {
 
   const isMahasiswa = session?.user?.activeRole === 'MAHASISWA' || location.pathname.startsWith('/mahasiswa');
   const role = session?.user?.activeRole;
+  useRoleTypography(isMahasiswa ? 'student' : null);
   const showDisposition = location.pathname.endsWith('/dashboard') &&
     ['REVIEWER', 'PEMBIMBING'].includes(role);
 
