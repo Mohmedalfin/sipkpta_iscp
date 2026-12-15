@@ -1,37 +1,49 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listSettings, settingsError } from '../services/academicSettings.js';
+import { useQuery } from '@tanstack/react-query';
+import { useRealtimeChanges } from '../context/ServerDataProvider.jsx';
+import { academicSettingsChange, academicSettingsKey } from '../services/academicSettingsQueries.js';
+import { getAvailability, listSettings, settingsError } from '../services/academicSettings.js';
+
+const emptyList = { data: [], pagination: null };
+
+function normalizeSettingsList(value) {
+  return Array.isArray(value) ? { data: value, pagination: null }
+    : { data: value?.data || value?.items || [], pagination: value?.pagination || null };
+}
 
 export function useAcademicSettingsList(resource, params = {}, { enabled = true } = {}) {
-  const [result, setResult] = useState({ data: [], pagination: null });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [loadedKey, setLoadedKey] = useState(null);
-  const [revision, setRevision] = useState(0);
-  const query = JSON.stringify(params);
-  const requestKey = `${resource}:${query}`;
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const query = useQuery({
+    queryKey: academicSettingsKey(resource, params),
+    queryFn: async ({ queryKey: [, , filters], signal }) => normalizeSettingsList(await listSettings(resource, filters, { signal })),
+    enabled,
+    refetchOnWindowFocus: false,
+  });
 
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let active = true;
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
-    listSettings(resource, JSON.parse(query), { signal: controller.signal })
-      .then((value) => {
-        if (!active) return;
-        setLoadedKey(requestKey);
-        setResult(
-          Array.isArray(value)
-            ? { data: value, pagination: null }
-            : { data: value.data || value.items || [], pagination: value.pagination || null }
-        );
-      })
-      .catch((reason) => { if (active) setError(settingsError(reason)); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; controller.abort(); };
-  }, [resource, query, requestKey, revision, enabled]);
+  return {
+    ...(query.data ?? emptyList),
+    hasData: query.data !== undefined,
+    loading: query.isLoading,
+    refreshing: query.isFetching,
+    error: query.error ? settingsError(query.error) : '',
+    refresh: query.refetch,
+  };
+}
 
-  if (!enabled) return { data: [], pagination: null, loading: false, refreshing: false, error: '', refresh };
-  return { ...result, loading: loading && loadedKey !== requestKey, refreshing: loading, error, refresh };
+export function useAcademicScheduleAvailability(stage, process, enabled) {
+  const query = useQuery({
+    queryKey: academicSettingsKey('availability', { stage, process }),
+    queryFn: ({ signal }) => getAvailability(stage, process, { signal }),
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  return {
+    data: query.data,
+    loading: query.isLoading,
+    error: query.error ? settingsError(query.error) : '',
+  };
+}
+
+export function useAcademicSettingsChange() {
+  const enqueue = useRealtimeChanges();
+  return (resource, row) => enqueue?.(academicSettingsChange(resource, row));
 }

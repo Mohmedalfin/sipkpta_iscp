@@ -54,11 +54,12 @@ export default function RequirementsPanel() {
   if (kp?.id) {
     query.tahap = kp.id;
   }
+  query.jenis_pengajuan = 'REGULER';
 
   const list = useAcademicSettingsList('requirements', query);
   const periods = useAcademicSettingsList('periods', { page: 1, limit: 100 });
   const documents = useAcademicSettingsList('documents', { page: 1, limit: 100 });
-  const form = useAcademicSettingsEditor('requirements', list.refresh, toast);
+  const form = useAcademicSettingsEditor('requirements', toast);
 
   // Filter client-side untuk keharusan (wajib/opsional) jika dipilih
   const displayItems = filters.is_wajib !== ''
@@ -284,7 +285,7 @@ export default function RequirementsPanel() {
       />
 
       {/* ================= 5. TABEL DAFTAR PERSYARATAN ================= */}
-      {!list.loading && !list.error && displayItems.length > 0 && (
+      {!list.loading && displayItems.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <SettingsTable wide>
             <thead>

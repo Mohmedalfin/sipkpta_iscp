@@ -1,199 +1,76 @@
+﻿import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import ContentState from '../../common/ContentState.jsx';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
-import ModalHeader from '../../common/ModalHeader.jsx';
-import {
-  IconCheckCircle,
-  IconClock,
-  IconClose,
-  IconDocumentText,
-  IconExclamationCircle,
-  IconUser,
-} from '../../common/Icons.jsx';
-import { StackModalSkeleton } from '../../common/ModalSkeleton.jsx';
+import { IconCheckCircle, IconChevronDown, IconClock } from '../../common/Icons.jsx';
+import { buildApplicationHistory } from '../../../utils/applicationHistory.js';
+import { formatDateTime } from '../../../utils/bimbinganFormat.js';
 
-function formatTimestamp(isoString) {
-  if (!isoString) return '-';
-  try {
-    const d = new Date(isoString);
-    if (Number.isNaN(d.getTime())) return '-';
-    return new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta',
-    }).format(d) + ' WIB';
-  } catch {
-    return '-';
-  }
+const PAGE_SIZE = 3;
+
+export function ApplicationHistoryToggle({ open, panelId, onToggle }) {
+  return (
+    <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-subtle aria-expanded:border-brand/25 aria-expanded:bg-brand-soft aria-expanded:text-brand-pressed">
+      <IconClock className="size-3.5" />
+      Riwayat Status
+      <IconChevronDown className={open ? 'size-3.5 rotate-180' : 'size-3.5'} />
+    </button>
+  );
 }
 
-/**
- * Modal Riwayat Status & Log Audit Pengajuan ISCP
- * 
- * @param {object} props
- * @param {boolean} props.open - Status modal
- * @param {number|string} props.pengajuanId - ID pengajuan ISCP
- * @param {Function} props.onClose - Handler menutup modal
- */
-export default function ApplicationHistory({
-  open,
-  pengajuanId,
-  onClose,
-  stage = 'ISCP',
-  getHistory,
-  errorMessage,
-}) {
-  const query = useQuery({
-    queryKey: [`${stage.toLowerCase()}-history`, pengajuanId],
-    enabled: Boolean(open && pengajuanId),
-    queryFn: ({ signal }) => getHistory(pengajuanId, { signal }),
-  });
-  const { data: historyData, isPending: loading, isFetching } = query;
-  const error = query.error ? errorMessage(query.error, 'Gagal memuat riwayat status.') : '';
-  const retry = () => query.refetch({ cancelRefetch: false });
+export function ApplicationHistory({ events, assignments, examiner }) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const entries = buildApplicationHistory(events, assignments, examiner);
+  const hasMore = limit < entries.length;
 
-  if (!open) return null;
-
-  const events = historyData?.riwayat_status || [];
-  const assignments = historyData?.penugasan_dosen || [];
+  if (!entries.length) return <p className="text-sm text-secondary">Belum ada riwayat perubahan status.</p>;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="iscp-history-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-        aria-hidden="true"
-      />
+    <>
+      <ol>
+        {entries.slice(0, limit).map(({ key, title, at, note, actor }) => (
+          <li key={key}
+            className="relative pb-3.5 pl-6 before:absolute before:-bottom-1 before:left-2 before:top-4 before:w-px before:-translate-x-1/2 before:bg-line last:pb-0 last:before:hidden">
+            <IconCheckCircle className="absolute left-0 top-0.5 size-4 text-brand" />
+            <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+              <p className="text-sm font-semibold text-ink">{title}</p>
+              {at && <time dateTime={at} className="shrink-0 text-xs text-muted">{formatDateTime(at)}</time>}
+            </div>
+            {actor && <p className="mt-0.5 text-xs text-muted">{actor}</p>}
+            {note && <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-secondary [overflow-wrap:anywhere]">{note}</p>}
+          </li>
+        ))}
+      </ol>
+      {entries.length > PAGE_SIZE && (
+        <button type="button" onClick={() => setLimit(hasMore ? limit + PAGE_SIZE : PAGE_SIZE)}
+          className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-brand-pressed hover:bg-brand-soft">
+          {hasMore ? 'Tampilkan lebih banyak' : 'Tampilkan lebih sedikit'}
+          <IconChevronDown className={hasMore ? 'size-3.5' : 'size-3.5 rotate-180'} />
+        </button>
+      )}
+    </>
+  );
+}
 
-      {/* Modal Card */}
-      <div className="relative w-full max-w-lg max-h-[85vh] rounded-[22px] bg-white shadow-2xl overflow-hidden flex flex-col transition-all">
-        <ModalHeader
-          title="Riwayat Status & Catatan Reviewer"
-          titleId="iscp-history-title"
-          subtitle={`Audit Trail Pengajuan ${stage} #${pengajuanId}`}
-          onClose={onClose}
-        />
+export function FetchedApplicationHistory({ stage, pengajuanId, getHistory, errorMessage, examiner }) {
+  const query = useQuery({
+    queryKey: [stage.toLowerCase() + '-history', pengajuanId],
+    queryFn: ({ signal }) => getHistory(pengajuanId, { signal }),
+    staleTime: 30_000,
+  });
+  const error = query.error
+    ? errorMessage?.(query.error, 'Gagal memuat riwayat status.') ?? 'Gagal memuat riwayat status.'
+    : '';
+  const data = query.data;
 
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-          {query.isRefetchError && <ErrorBanner title="Gagal Menyegarkan Riwayat" message={error} onRetry={retry} retrying={isFetching} />}
-          {loading ? (
-            <StackModalSkeleton label="Memuat data riwayat" sections={[2, 4]} />
-          ) : query.isLoadingError ? (
-            <div className="py-6"><ContentState error title="Gagal Memuat Riwayat" description={error} onAction={retry} busy={isFetching} /></div>
-          ) : (
-            <>
-              {/* Seksi A: Hasil Penilaian Reviewer */}
-              {assignments.length > 0 && (
-                <div>
-                  <h4 className="text-xs font-bold text-ink uppercase tracking-wider mb-2.5">
-                    Hasil Penilaian Reviewer
-                  </h4>
-                  <div className="space-y-2.5">
-                    {assignments.map((item) => {
-                      const reviews = item.review_proposal?.riwayat_review || [];
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-xl border border-line bg-subtle/30 p-3 text-xs space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-ink">
-                              {item.dosen?.nama_lengkap || 'Dosen Reviewer'}
-                            </span>
-                            <span className="text-[11px] text-muted capitalize">
-                              {item.jenis_penugasan?.toLowerCase()}
-                            </span>
-                          </div>
+  if (query.isPending) return <p role="status" className="text-sm text-secondary">Memuat riwayat status…</p>;
 
-                          {reviews.length === 0 ? (
-                            <p className="text-[11px] text-muted italic">
-                              Belum memberikan lembar penilaian.
-                            </p>
-                          ) : (
-                            reviews.map((rev) => (
-                              <div
-                                key={rev.id}
-                                className="rounded-lg border border-line bg-white p-2.5 space-y-1"
-                              >
-                                <div className="flex items-center justify-between">
-                                  <span
-                                    className={`inline-flex items-center gap-1 font-bold ${
-                                      rev.hasil_review === 'LAYAK'
-                                        ? 'text-emerald-700'
-                                        : 'text-amber-700'
-                                    }`}
-                                  >
-                                    {rev.hasil_review === 'LAYAK' ? (
-                                      <IconCheckCircle className="size-3.5" />
-                                    ) : (
-                                      <IconExclamationCircle className="size-3.5" />
-                                    )}
-                                    {rev.hasil_review === 'LAYAK'
-                                      ? 'Proposal Layak'
-                                      : 'Perlu Revisi'}
-                                  </span>
-                                  <span className="text-[10px] text-muted">
-                                    {formatTimestamp(rev.reviewed_at)}
-                                  </span>
-                                </div>
-                                {rev.catatan_reviewer && (
-                                  <p className="text-[11px] text-secondary leading-relaxed">
-                                    {rev.catatan_reviewer}
-                                  </p>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Seksi B: Timeline Riwayat Status */}
-              <div>
-                <h4 className="text-xs font-bold text-ink uppercase tracking-wider mb-2.5">
-                  Linimasa Perubahan Status
-                </h4>
-                {events.length === 0 ? (
-                  <div className="py-6"><ContentState title="Belum Ada Perubahan Status" description="Riwayat perubahan pengajuan akan muncul di sini." /></div>
-                ) : (
-                  <ol className="relative border-l border-line ml-2 space-y-3.5">
-                    {events.map((event) => (
-                      <li key={event.id} className="ml-4">
-                        <div className="absolute -left-1.5 mt-1 size-3 rounded-full border border-white bg-brand" />
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-ink">
-                            {event.jenis_status}: {event.status_sesudah}
-                          </span>
-                          <span className="text-[10px] text-muted">
-                            {formatTimestamp(event.created_at)}
-                          </span>
-                        </div>
-                        {event.catatan && (
-                          <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                            {event.catatan}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+  return (
+    <>
+      {error && <ErrorBanner title="Riwayat gagal dimuat" message={error}
+        onRetry={() => query.refetch({ cancelRefetch: false })} retrying={query.isFetching} />}
+      {!query.isLoadingError && <ApplicationHistory events={data?.riwayat_status}
+        assignments={data?.penugasan_dosen} examiner={examiner} />}
+    </>
   );
 }

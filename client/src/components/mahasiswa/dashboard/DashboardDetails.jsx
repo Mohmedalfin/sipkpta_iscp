@@ -18,7 +18,7 @@ export function DashboardActivity({ events, pending, failed, onRetry }) {
                   <p className="wrap-break-word text-sm font-semibold text-ink">{title}</p>
                   {description && <p className="mt-0.5 wrap-break-word text-xs text-secondary">{description}</p>}
                 </div>
-                <time dateTime={at} className="text-xs text-muted">{formatDateTime(at)}</time>
+                <time dateTime={at} className="shrink-0 whitespace-nowrap text-xs text-muted">{formatDateTime(at)}</time>
               </div>
             </li>
           ))}
@@ -33,13 +33,35 @@ export function DashboardActivity({ events, pending, failed, onRetry }) {
   );
 }
 
-export function DashboardSchedule({ stage, schedule, state, onRetry, retrying }) {
-  const dates = [['Mulai', schedule.opens], ['Batas Akhir', schedule.closes]]
+function ScheduleEntry({ title, period, status, opens, closes }) {
+  const dates = [['Mulai', opens], ['Batas Akhir', closes]]
     .map(([label, value]) => [label, value, formatDateTime(value)]).filter(([, , formatted]) => formatted !== '-');
+  return (
+    <div tabIndex={0} className="scrollbar-thin max-h-36 overflow-y-auto focus-visible:outline-2 focus-visible:outline-brand">
+      <p className="text-sm font-semibold text-ink">{title}</p>
+      {period && <p className="mt-1 text-xs text-secondary">{formatGuidancePeriod(period)}</p>}
+      <p className="mt-1.5 text-xs font-medium text-brand-pressed">{status}</p>
+      {dates.length > 0 && <dl className="mt-3 space-y-2 text-xs">
+        {dates.map(([label, value, formatted]) => <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+          <dt className="text-secondary">{label}</dt>
+          <dd className="whitespace-nowrap font-semibold text-ink"><time dateTime={value}>{formatted}</time></dd>
+        </div>)}
+      </dl>}
+    </div>
+  );
+}
+
+export function DashboardSchedule({ stage, schedule, disposition, state, onRetry, retrying }) {
   return (
     <section className={dashboardPanelClass} aria-label="Jadwal dan tenggat">
       <DashboardHeading icon={IconCalendar}>Jadwal &amp; Tenggat</DashboardHeading>
-      {state === 'loading' ? (
+      {disposition ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <ScheduleEntry title={"Jadwal Penetapan Pembimbing " + stage} period={disposition.periode}
+            status={disposition.status_jadwal === 'DIBUKA' ? 'Sedang berlangsung' : 'Akan dibuka'}
+            opens={disposition.tanggal_buka} closes={disposition.tanggal_tutup} />
+        </div>
+      ) : state === 'loading' ? (
         <div aria-label="Memuat jadwal" aria-busy="true" className="mt-3 h-14 rounded-xl bg-subtle motion-safe:animate-pulse" />
       ) : state === 'error' ? (
         <div className="mt-3">
@@ -50,15 +72,7 @@ export function DashboardSchedule({ stage, schedule, state, onRetry, retrying })
         <p className="mt-3 text-sm text-secondary">Jadwal yang relevan belum dapat dipastikan.</p>
       ) : (
         <div className="mt-3 border-t border-line pt-3">
-          <p className="text-sm font-semibold text-ink">Pengajuan Reguler {stage}</p>
-          {schedule.period && <p className="mt-1 text-xs text-secondary">{formatGuidancePeriod(schedule.period)}</p>}
-          <p className="mt-1.5 text-xs font-medium text-brand-pressed">{DASHBOARD_SCHEDULE_LABEL[schedule.status]}</p>
-          {dates.length > 0 && <dl className="mt-3 space-y-2 text-xs">
-            {dates.map(([label, value, formatted]) => <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-              <dt className="text-secondary">{label}</dt>
-              <dd className="font-semibold text-ink"><time dateTime={value}>{formatted}</time></dd>
-            </div>)}
-          </dl>}
+          <ScheduleEntry {...schedule} title={"Pengajuan Reguler " + stage} status={DASHBOARD_SCHEDULE_LABEL[schedule.status]} />
         </div>
       )}
     </section>

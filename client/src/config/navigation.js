@@ -16,6 +16,7 @@ import {
   IconUserCircle,
   IconUsers,
 } from '../components/common/Icons.jsx';
+import { ACADEMIC_SETTINGS_ITEMS, ACADEMIC_SETTINGS_PATH } from './academicSettingsNavigation.js';
 
 export const MAHASISWA_NAVIGATION = [
   {
@@ -200,10 +201,13 @@ export const ADMIN_PRODI_NAVIGATION = [
       to: '/admin-prodi/manajemen-akun',
       icon: IconUsers,
     }, {
-      type: 'link',
+      type: 'accordion',
+      key: 'academicSettings',
       label: 'Persyaratan dan Fitur',
-      to: '/admin-prodi/pengaturan-akademik',
       icon: IconCalendarClock,
+      activePrefixes: [ACADEMIC_SETTINGS_PATH],
+      expandWhenCollapsed: true,
+      children: ACADEMIC_SETTINGS_ITEMS,
     }],
   },
   {
@@ -264,6 +268,12 @@ export const KAPRODI_NAVIGATION = [
         label: 'Manajemen Pembimbing',
         to: '/kaprodi/manajemen-pembimbing',
         icon: IconUsers,
+      },
+      {
+        type: 'link',
+        label: 'Perpanjangan',
+        to: '/kaprodi/perpanjangan',
+        icon: IconClipboardCheck,
       },
     ],
   },
@@ -490,6 +500,10 @@ export const ROUTE_BREADCRUMBS = {
   '/kaprodi/manajemen-pembimbing': [
     { label: 'Penugasan Dosen' },
     { label: 'Manajemen Pembimbing' },
+  ],
+  '/kaprodi/perpanjangan': [
+    { label: 'Penugasan Dosen' },
+    { label: 'Perpanjangan' },
   ],
   '/kaprodi/kp/penugasan-reviewer': [
     { label: 'Penugasan Dosen' },

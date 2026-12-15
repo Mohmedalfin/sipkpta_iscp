@@ -1,7 +1,6 @@
 import ApplicationRegistrationStatus from '../pengajuan-bersama/ApplicationRegistrationStatus.jsx';
 import ApplicationPrerequisiteNotice from '../pengajuan-bersama/ApplicationPrerequisiteNotice.jsx';
 import {
-  IconArrowRight,
   IconBriefcase,
   IconCalendar,
   IconClock,
@@ -60,18 +59,15 @@ function calculateRemainingDays(tglSelesai) {
  * Mengadopsi visual style modern:
  * 1. Baris Atas: Judul periode, status pendaftaran, dan pemberitahuan jika diperlukan.
  * 2. Baris Tengah: Tanggal Mulai, Batas Akhir + Countdown, & Skema Instansi
- * 3. Baris Bawah: Prasyarat Data Diri Status Strip + Tombol Aksi Kontras Tinggi
  * 
  * @param {object} props
  * @param {object|null} props.jadwal - Data jadwal dari opsi-form { tahun_ajaran, semester, tgl_mulai, tgl_selesai, is_open }
  * @param {object|null} [props.dataDiri] - Data prasyarat data diri mahasiswa { lengkap, jumlah_terunggah, jumlah_wajib, dokumen_kurang }
- * @param {boolean} [props.isSubmittedState] - Pengajuan sudah diajukan
  * @param {boolean} [props.loading] - State loading
  */
 export default function KpScheduleBanner({
   jadwal,
   dataDiri = null,
-  isSubmittedState = false,
   loading = false,
 }) {
   if (loading) {
@@ -92,18 +88,12 @@ export default function KpScheduleBanner({
           <div className="h-4 w-48 rounded bg-subtle" />
           <div className="h-4 w-40 rounded bg-subtle" />
         </div>
-        <div className="border-t border-line/60 pt-4 flex items-center justify-between">
-          <div className="h-4 w-72 rounded bg-subtle" />
-          <div className="h-8 w-28 rounded-xl bg-subtle" />
-        </div>
       </div>
     );
   }
 
   const isOpen = Boolean(jadwal?.is_open);
   const remainingDays = isOpen ? calculateRemainingDays(jadwal?.tgl_selesai) : null;
-  const isDataDiriLengkap = Boolean(dataDiri?.lengkap);
-  const showIncompleteNotice = !isSubmittedState && dataDiri?.lengkap === false;
 
   const periodeTitle =
     jadwal?.tahun_ajaran && jadwal?.semester
@@ -125,12 +115,6 @@ export default function KpScheduleBanner({
           </h2>
           <ApplicationRegistrationStatus isOpen={isOpen} />
         </div>
-
-        {showIncompleteNotice && (
-          <div className="ml-auto">
-            <ApplicationPrerequisiteNotice missingDocuments />
-          </div>
-        )}
       </div>
 
       {/* ============================================================ */}
@@ -175,58 +159,9 @@ export default function KpScheduleBanner({
             </strong>
           </span>
         </div>
-      </div>
 
-      {/* ============================================================ */}
-      {/* 3. Baris Bawah: Status Prasyarat & Tombol Aksi Utama         */}
-      {/* ============================================================ */}
-      {(isSubmittedState || isDataDiriLengkap) && (
-        <div className="mt-3 pt-3 border-t border-slate-900/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {isSubmittedState ? (
-            <>
-              <div className="flex items-start gap-2.5">
-                <span className="size-2.5 rounded-full bg-brand mt-1 shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    Pengajuan Telah Dikirimkan
-                  </h3>
-                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                    Berkas pengajuan Kerja Praktik Anda telah terkirim dan sedang dalam proses verifikasi berkas oleh Admin Program Studi.
-                  </p>
-                </div>
-              </div>
-              <a
-                href="#pelacakan-kp"
-                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-              >
-                Lihat Status
-                <IconArrowRight className="size-3.5" />
-              </a>
-            </>
-          ) : (
-            <>
-              <div className="flex items-start gap-2.5">
-                <span className="size-2.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    Prasyarat Terpenuhi — Siap Mendaftar
-                  </h3>
-                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                    Berkas data diri Anda telah lengkap ({dataDiri?.jumlah_terunggah || 6}/6). Silakan lengkapi usulan instansi mitra, topik perancangan sistem, dan dokumen persyaratan KP sebelum batas waktu berakhir.
-                  </p>
-                </div>
-              </div>
-              <a
-                href="#formulir-kp"
-                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-              >
-                Daftar KP
-                <IconArrowRight className="size-3.5" />
-              </a>
-            </>
-          )}
-        </div>
-      )}
+        <ApplicationPrerequisiteNotice fulfilled={dataDiri?.lengkap} />
+      </div>
     </aside>
   );
 }

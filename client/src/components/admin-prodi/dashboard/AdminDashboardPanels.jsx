@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { IconAcademicCap, IconArrowRight, IconCalendar, IconClipboardCheck, IconClock, IconDatabase,
   IconDocumentText, IconUsers } from '../../common/Icons.jsx';
-import { DashboardHeading, dashboardPanelClass, primaryClass } from '../../common/WorkspaceUi.jsx';
+import { DashboardHeading, dashboardPanelClass } from '../../common/WorkspaceUi.jsx';
 import { formatDateTime, formatGuidancePeriod } from '../../../utils/bimbinganFormat.js';
 import { adminQueueTotal, formatQueueCount, priorityAdminQueue } from '../../../utils/adminDashboard.js';
 
@@ -10,56 +10,67 @@ const scheduleLabels = {
 };
 const settingsPath = '/admin-prodi/pengaturan-akademik';
 
-export function AdminDashboardHero({ period, allQueues, queues }) {
+const summaryGridClass = 'grid gap-3 @min-[520px]/admin-dashboard:grid-cols-2 @min-[900px]/admin-dashboard:grid-cols-[minmax(0,1.25fr)_repeat(3,minmax(0,1fr))]';
+const summaryCardClass = 'min-w-0 rounded-2xl border border-line p-4 shadow-2xs';
+
+function AdminDashboardWorkSummary({ period, allQueues, queues }) {
   const priority = priorityAdminQueue(allQueues);
   const total = adminQueueTotal(allQueues, 'perluDiperiksa');
   const decisions = adminQueueTotal(queues, 'siapPutusan');
   return (
-    <section aria-label="Ringkasan pekerjaan" className={dashboardPanelClass + ' flex items-center justify-between gap-6 border-brand/20 bg-linear-to-br from-brand-soft to-blue-100'}>
-      <div className="min-w-0">
-        <p className="inline-flex rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand-pressed">
-          {period ? formatGuidancePeriod(period) : 'Periode akademik belum dipilih'}
-        </p>
-        <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-ink">Ringkasan Pekerjaan</h2>
-        <p className="mt-2 max-w-prose text-sm leading-relaxed text-secondary">
-          {priority ? `${priority.code} memiliki ${priority.work} pekerjaan yang bisa ditangani.`
-            : total === 0 && decisions === 0 ? 'Tidak ada pemeriksaan atau keputusan administratif yang menunggu.'
-              : 'Lihat ringkasan untuk mengetahui pekerjaan yang tersedia.'}
-        </p>
-        {priority && <Link to={priority.to} className={primaryClass + ' mt-4 gap-2'}>
-          Buka antrean {priority.code} <IconArrowRight aria-hidden="true" />
-        </Link>}
-      </div>
-      <span aria-hidden="true" className="hidden size-20 shrink-0 place-items-center rounded-3xl bg-white/70 text-brand @min-[550px]/admin-dashboard:grid">
-        <IconClipboardCheck className="size-10" />
-      </span>
+    <article className={summaryCardClass + ' bg-brand-soft'}>
+      <h2 className="text-sm font-bold text-ink">Ringkasan Pekerjaan</h2>
+      <p className="mt-0.5 text-xs font-medium text-brand-pressed">
+        {period ? formatGuidancePeriod(period) : 'Periode akademik belum dipilih'}
+      </p>
+      <p className="mt-2 text-xs leading-relaxed text-secondary">
+        {priority ? `${priority.code} memiliki ${priority.work} pekerjaan yang bisa ditangani.`
+          : total === 0 && decisions === 0 ? 'Tidak ada pemeriksaan atau keputusan administratif yang menunggu.'
+            : 'Lihat ringkasan untuk mengetahui pekerjaan yang tersedia.'}
+      </p>
+      {priority && <Link to={priority.to}
+        className="mt-2 inline-flex min-h-6 items-center gap-1.5 rounded text-xs font-semibold text-brand-pressed hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        Buka antrean {priority.code} <IconArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+      </Link>}
+    </article>
+  );
+}
+
+export function AdminDashboardSummary({ period, personalQueue, allQueues, queues }) {
+  const metrics = [
+    { title: 'Data Diri Perlu Verifikasi', value: personalQueue.perluDiperiksa, Icon: IconUsers, iconClass: 'text-brand', description: 'Menunggu pemeriksaan data diri' },
+    { title: 'Pengajuan Perlu Diperiksa', value: adminQueueTotal(queues, 'perluDiperiksa'), Icon: IconDocumentText, iconClass: 'text-muted', description: 'Pemeriksaan berkas atau nilai' },
+    { title: 'Pengajuan Siap Diputuskan', value: adminQueueTotal(queues, 'siapPutusan'), Icon: IconClipboardCheck, iconClass: 'text-brand', description: 'Berkas dan nilai lengkap' },
+  ];
+  return (
+    <section aria-label="Ringkasan pekerjaan dan antrean" className={summaryGridClass}>
+      <AdminDashboardWorkSummary period={period} allQueues={allQueues} queues={queues} />
+      {metrics.map(({ title, value, Icon, iconClass, description }) => (
+        <article key={title} className={summaryCardClass + ' flex flex-col gap-4 bg-white'}>
+          <div className="flex items-center justify-between gap-3">
+            <span className={iconClass} aria-hidden="true">
+              <Icon className="size-6" />
+            </span>
+            <p className="min-w-0 wrap-anywhere text-right text-2xl font-bold leading-8 tracking-tight text-ink tabular-nums">
+              {formatQueueCount(value)}
+            </p>
+          </div>
+          <div className="mt-auto">
+            <h2 className="text-sm font-semibold leading-5 text-ink">{title}</h2>
+            <p className="mt-1 text-xs leading-5 text-muted">{value == null ? 'Data belum tersedia' : description}</p>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }
 
-export function AdminDashboardMetrics({ personalQueue, queues }) {
-  const metrics = [
-    { title: 'Data Diri Menunggu Verifikasi', value: personalQueue.perluDiperiksa, Icon: IconUsers, description: 'Cakupan program studi' },
-    { title: 'Pengajuan Perlu Diperiksa', value: adminQueueTotal(queues, 'perluDiperiksa'), Icon: IconDocumentText, description: 'Berkas atau nilai pada pengajuan KP, ISCP, dan TA' },
-    { title: 'Pengajuan Siap Diputuskan', value: adminQueueTotal(queues, 'siapPutusan'), Icon: IconClipboardCheck, description: 'Berkas dan nilai telah dinyatakan lengkap' },
-  ];
-  return <section aria-label="Ringkasan antrean" className="grid gap-3 @min-[640px]/admin-dashboard:grid-cols-3">
-    {metrics.map(({ title, value, Icon, description }) => (
-      <article key={title} className={dashboardPanelClass + ' flex min-h-32 flex-col justify-between gap-4 @min-[640px]/admin-dashboard:min-h-40'}>
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
-            <Icon className="size-5" />
-          </span>
-          <div>
-            <h2 className="text-xs font-medium leading-snug text-secondary">{title}</h2>
-            <p className="mt-1.5 break-all text-3xl font-extrabold leading-none tracking-tight text-ink tabular-nums
-              @min-[640px]/admin-dashboard:text-4xl">{formatQueueCount(value)}</p>
-          </div>
-        </div>
-        <p className="text-xs text-secondary">{value == null ? 'Data belum tersedia' : description}</p>
-      </article>
-    ))}
-  </section>;
+export function AdminDashboardSummarySkeleton() {
+  return (
+    <div className={summaryGridClass} aria-hidden="true">
+      {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 rounded-2xl bg-subtle" />)}
+    </div>
+  );
 }
 
 const queueColumns = [

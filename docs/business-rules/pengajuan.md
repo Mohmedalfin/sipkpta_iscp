@@ -22,6 +22,8 @@ Dokumen ini menjelaskan **satu mekanisme pengajuan** yang dipakai bersama oleh K
 - Rincian putaran review, lembar hasil review, dan pemenuhan hasil seluruh Reviewer aktif: `review-proposal.md` (dokumen terpisah).
 - Mekanisme bimbingan dan ACC **penyelesaian** tahap: `bimbingan.md`, `penyelesaian-tahap.md` (dokumen terpisah).
 - Perpanjangan semester berikutnya, termasuk kondisi mengulang tahap: `perpanjangan-pengajuan-ulang.md` (nama path historis). Kaitan riwayatnya tetap disebut di sini; tidak ada proses pengajuan ulang terpisah.
+
+Penolakan Admin Prodi (`TIDAK_ACC`) menutup pengajuan reguler tersebut. Pada periode yang sama, mahasiswa boleh membuat satu draf reguler baru jika jadwal masih terbuka, prasyarat tahap terpenuhi, dan belum ada pengajuan aktif. Pengajuan yang ditolak, catatan keputusan, dan riwayatnya tetap tersimpan. Draf baru mengikuti persyaratan pengajuan reguler, termasuk unggah berkas dan pemeriksaan untuk pengajuan baru.
 - Perubahan judul setelah pengajuan berlaku: `perubahan-judul.md` (dokumen terpisah).
 
 ### Kewenangan aktor

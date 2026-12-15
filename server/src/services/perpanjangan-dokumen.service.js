@@ -9,7 +9,7 @@ import { REGULAR_UPLOAD_LIMIT } from './shared/pengajuan-reguler-rules.service.j
 import { EXTENSION_APPLICATION, extensionProposalCode, findHistoricalProposal } from './shared/perpanjangan-rules.service.js';
 import { withNewPdf, writeDocumentVersion } from './shared/pengajuan-file-version.service.js';
 import {
-  ExtensionApplicationError, assertExtensionEditable, extensionIsCorrection,
+  ExtensionApplicationError, assertExtensionEditable, assertExtensionPeriodStarted, extensionIsCorrection,
   extensionRequirementsForApplication, ownedExtension, recordExtensionTopicChange,
 } from './perpanjangan-mahasiswa.service.js';
 
@@ -137,6 +137,7 @@ export async function downloadOwnExtensionSheet(db, userId, id, sheetId) {
 
 async function getProposalRevisionContext(db, studentId, id, input) {
   const row = await ownedExtension(db, studentId, id);
+  assertExtensionPeriodStarted(row);
   if (row.pilihan_topik !== 'BARU' || row.status_pengajuan !== 'DIAJUKAN' || row.status_pengerjaan) {
     fail(409, 'REVISION_NOT_ALLOWED', 'Revisi proposal perpanjangan belum tersedia.');
   }

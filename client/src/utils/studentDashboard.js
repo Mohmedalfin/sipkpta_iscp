@@ -1,3 +1,4 @@
+import { checksComplete, summarizeReviews } from './applicationProgress.js';
 import { formatDateTime } from './bimbinganFormat.js';
 
 export const STUDENT_STAGES = ['KP', 'ISCP', 'TA'];
@@ -10,7 +11,7 @@ export const dashboardGuidancePath = (stage, id) => '/mahasiswa/bimbingan/' + st
 export const GUIDANCE_COMPLETION_LABELS = {
   SIAP_ACC: 'Menunggu ACC Pembimbing',
   SUDAH_ACC: 'Selesai',
-  BELUM_MEMENUHI: 'Syarat penyelesaian belum terpenuhi',
+  BELUM_MEMENUHI: 'Belum terpenuhi',
   KONFIGURASI_BELUM_LENGKAP: 'Belum tersedia',
 };
 
@@ -77,6 +78,21 @@ export const DASHBOARD_SCHEDULE_LABEL = {
   unavailable: 'Jadwal belum tersedia',
 };
 
+export function awaitingSupervisorAssignment(stage, application, kpReviews, kpDocuments) {
+  if (application?.jenis_pengajuan !== 'REGULER' || application.status_pengajuan !== 'ACC' ||
+      ['SELESAI', 'DITUTUP'].includes(application.status_pengerjaan)) return false;
+  if (stage !== 'KP') {
+    return ['SIAP_DIWARISKAN', 'PERLU_PENETAPAN_MANUAL'].includes(application.finalisasi?.status_finalisasi);
+  }
+  const review = summarizeReviews(kpReviews);
+  return Boolean(!application.pembimbing && application.diajukan_at && checksComplete(application) &&
+    kpDocuments?.status_verifikasi === 'TERVERIFIKASI' && review.currentProposalId && review.reviewComplete);
+}
+
+export function selectDashboardDisposition(rows, stage, periodId) {
+  return rows?.find((row) => row.tahap === stage && row.periode.id === periodId) ?? null;
+}
+
 function guidanceAction(stage, guidance, progress, completionStatus) {
   const revise = progress?.jumlah?.perlu_perbaikan > 0;
   const waiting = !revise && completionStatus === 'SIAP_ACC';
@@ -109,7 +125,7 @@ function identityAction(identity, kpDocuments) {
   const complete = identity?.kelengkapan?.lengkap ?? kpDocuments?.lengkap;
   if (complete === false) return {
     kind: 'identity', title: 'Lengkapi dokumen data diri', label: 'Lengkapi dokumen', to: documentsPath,
-    description: 'Dokumen data diri perlu dilengkapi sebelum pengajuan KP',
+    description: 'Lengkapi sebelum pengajuan KP',
   };
   if (identity?.dokumen?.some((doc) => doc.status_dokumen === 'PERLU_PERBAIKAN') ||
       kpDocuments?.status_verifikasi === 'PERLU_PERBAIKAN' && !identity) return {
@@ -120,7 +136,7 @@ function identityAction(identity, kpDocuments) {
 }
 
 export function nextDashboardAction({ stage, application, schedule, taCompleted, proposalRevision = false,
-  guidance, progress, completionStatus, identity, kpDocuments, canCreate, canResume = canCreate }) {
+  guidance, progress, completionStatus, identity, kpDocuments, awaitingSupervisor, canCreate, canResume = canCreate }) {
   const to = applicationPath(stage);
   const status = application?.status_pengajuan;
   if (taCompleted) return {
@@ -129,6 +145,10 @@ export function nextDashboardAction({ stage, application, schedule, taCompleted,
   const revision = applicationRevision(stage, application, proposalRevision);
   if (revision) return { ...revision, to };
   if (guidance) return guidanceAction(stage, guidance, progress, completionStatus);
+  if (awaitingSupervisor) return {
+    kind: 'tracking', title: 'Menunggu penetapan pembimbing', statusLabel: 'Menunggu penetapan pembimbing',
+    description: 'Pengajuan Anda siap untuk penetapan Dosen Pembimbing.', label: 'Lihat pengajuan', to, secondary: true,
+  };
   if (status && status !== 'DRAFT') {
     const title = status === 'ACC' ? `Pengajuan ${stage} disetujui`
       : status === 'TIDAK_ACC' ? `Pengajuan ${stage} tidak disetujui` : `Pengajuan ${stage} sedang diproses`;

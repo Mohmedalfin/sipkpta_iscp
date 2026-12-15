@@ -5,12 +5,14 @@ export default function ApplicationEligibilityCard({
   checklistItems,
   integrityStatement,
   setujuPernyataan,
+  canDeclare = true,
   onTogglePernyataan,
   onSaveDraft,
   onSubmitPengajuan,
   canSubmit,
   canSave = true,
   submitLabel,
+  saveLabel = 'Simpan Draf',
   closedMessage,
   isSaving,
   isSubmitting,
@@ -65,7 +67,7 @@ export default function ApplicationEligibilityCard({
                 type="checkbox"
                 checked={setujuPernyataan}
                 onChange={(e) => onTogglePernyataan?.(e.target.checked)}
-                disabled={isSubmitting || isSaving}
+                disabled={!canDeclare || isSubmitting || isSaving}
                 className="mt-0.5 size-4 rounded border-line text-brand focus:ring-brand"
               />
               <span className="text-[11px] text-secondary leading-snug">
@@ -89,7 +91,7 @@ export default function ApplicationEligibilityCard({
                   <span>Menyimpan Draf...</span>
                 </>
               ) : (
-                <span>Simpan Draf</span>
+                <span>{saveLabel}</span>
               )}
             </button>
 

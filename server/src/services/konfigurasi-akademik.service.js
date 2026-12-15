@@ -2,7 +2,7 @@ import { regularProposalCode, regularRequirementAllowed as iscpRequirementAllowe
 import { authorizedProdiId } from './mahasiswa.service.js';
 import {
   EXTENSION_APPLICATION, EXTENSION_PROCESS, EXTENSION_STAGES,
-  extensionRequirementAllowed, lockExtensionRequirements,
+  extensionPeriodStart, extensionRequirementAllowed, lockExtensionRequirements,
 } from './shared/perpanjangan-rules.service.js';
 
 export const JENIS_PROSES = Object.freeze(['PENGAJUAN_REGULER', EXTENSION_PROCESS]);
@@ -185,10 +185,18 @@ export async function setPeriodActive(prisma, id, active) {
   return getPeriod(prisma, updated.id);
 }
 
+export function effectiveScheduleOpening(row) {
+  if (row.jenis_proses !== EXTENSION_PROCESS) return row.tanggal_buka;
+  const startsAt = extensionPeriodStart(row.periode_akademik);
+  return row.tanggal_buka < startsAt ? startsAt : row.tanggal_buka;
+}
+
 export function scheduleStatus(row, now = new Date()) {
   if (!row) return 'BELUM_DIKONFIGURASI';
   if (!row.is_aktif || row.periode_akademik.status_periode !== 'AKTIF' || !row.tahap_akademik.is_aktif) return 'NONAKTIF';
-  if (now < row.tanggal_buka) return 'BELUM_DIBUKA';
+  const opening = effectiveScheduleOpening(row);
+  if (opening > row.tanggal_tutup) return 'DITUTUP';
+  if (now < opening) return 'BELUM_DIBUKA';
   if (now > row.tanggal_tutup) return 'DITUTUP';
   return 'DIBUKA';
 }
@@ -202,7 +210,7 @@ export async function getAvailability(prisma, tahapCode, processCode, now = new 
   const open = rows.filter((row) => scheduleStatus(row, now) === 'DIBUKA');
   if (open.length > 1) fail(409, 'SCHEDULE_AMBIGUOUS', 'Lebih dari satu jadwal sedang dibuka.');
   const row = open[0] ?? rows.find((item) =>
-    item.periode_akademik.status_periode === 'AKTIF' && item.tanggal_buka >= now) ??
+    item.periode_akademik.status_periode === 'AKTIF' && effectiveScheduleOpening(item) >= now) ??
     rows.find((item) => item.tanggal_buka <= now && item.tanggal_tutup >= now) ?? rows.at(-1) ?? null;
   const status_jadwal = scheduleStatus(row, now);
   const messages = {
@@ -216,11 +224,11 @@ export async function getAvailability(prisma, tahapCode, processCode, now = new 
     is_open: status_jadwal === 'DIBUKA', reason_code: status_jadwal === 'DIBUKA' ? null :
       status_jadwal === 'BELUM_DIKONFIGURASI' ? 'JADWAL_BELUM_DIKONFIGURASI' : `JADWAL_${status_jadwal}`,
     message: messages[status_jadwal], periode: row?.periode_akademik ?? null,
-    tanggal_buka: wibTime(row?.tanggal_buka), tanggal_tutup: wibTime(row?.tanggal_tutup),
+    tanggal_buka: wibTime(row && effectiveScheduleOpening(row)), tanggal_tutup: wibTime(row?.tanggal_tutup),
     zona_waktu: 'Asia/Jakarta' };
 }
 
-const scheduleInclude = { periode_akademik: { select: { id: true, tahun_ajaran: true, semester: true, status_periode: true } },
+const scheduleInclude = { periode_akademik: { select: { id: true, tahun_ajaran: true, semester: true, status_periode: true, tanggal_mulai: true } },
   tahap_akademik: { select: { kode_tahap: true, nama_tahap: true, is_aktif: true } } };
 const presentSchedule = (row) => ({ ...row, tanggal_buka: wibTime(row.tanggal_buka),
   tanggal_tutup: wibTime(row.tanggal_tutup), zona_waktu: 'Asia/Jakarta',
@@ -259,6 +267,9 @@ async function normalizeSchedule(tx, input, allowed = JENIS_PROSES) {
     tx.tahapAkademik.findUnique({ where: { id: input.tahap_akademik_id } }),
   ]);
   if (!periode || !tahap) fail(404, 'CONFIGURATION_REFERENCE_NOT_FOUND', 'Periode atau tahap tidak ditemukan.');
+  if (input.jenis_proses === EXTENSION_PROCESS && buka < extensionPeriodStart(periode)) {
+    fail(400, 'EXTENSION_SCHEDULE_BEFORE_PERIOD', 'Jadwal perpanjangan tidak boleh dibuka sebelum semester tujuan dimulai (WIB).');
+  }
   return { periode_akademik_id: periode.id, tahap_akademik_id: tahap.id,
     jenis_proses: input.jenis_proses, tanggal_buka: buka, tanggal_tutup: tutup,
     is_aktif: input.is_aktif, keterangan: input.keterangan ?? null };

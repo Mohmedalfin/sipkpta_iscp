@@ -6,6 +6,32 @@ export const EXTENSION_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 export const EXTENSION_TOPIC_CHOICES = Object.freeze(['LANJUT', 'BARU']);
 export const ACTIVE_EXTENSION_SCOPE = { jenis_pengajuan: EXTENSION_APPLICATION, status_pengajuan: { not: 'TIDAK_ACC' } };
 
+export const EXTENSION_SOURCE_PERIOD_ONGOING = {
+  code: 'SOURCE_PERIOD_ONGOING',
+  message: 'Anda masih dalam masa bimbingan. Perpanjangan tersedia setelah semester berjalan berakhir jika tahap belum selesai.',
+};
+
+export const EXTENSION_PERIOD_NOT_STARTED = {
+  code: 'TARGET_PERIOD_NOT_STARTED',
+  message: 'Semester tujuan belum dimulai. Pengajuan perpanjangan dapat dilakukan setelah semester tujuan dimulai.',
+};
+
+const hourMs = 60 * 60 * 1000;
+
+function academicDateMidnightWib(date) {
+  // Kolom DATE Prisma berupa tanggal pada tengah malam UTC.
+  return date.getTime() - 7 * hourMs;
+}
+
+export function extensionPeriodStart(period) {
+  return new Date(academicDateMidnightWib(period.tanggal_mulai));
+}
+
+export function extensionSourcePeriodEnded(period, now) {
+  // Tanggal selesai masih termasuk hari terakhir semester berjalan.
+  return now.getTime() >= academicDateMidnightWib(period.tanggal_selesai) + 24 * hourMs;
+}
+
 export function extensionProposalCode(stage) {
   return stage === 'KP' ? 'PROPOSAL_KP' : regularProposalCode(stage);
 }

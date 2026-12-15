@@ -6,6 +6,7 @@ import {
   getAvailability, publicSupervisorDispositionSchedules,
   REQUIREMENT_APPLICATION_TYPES, updateStageExtensionLimit,
 } from '../services/konfigurasi-akademik.service.js';
+import { publishAcademicSettingsChange } from '../services/realtime.service.js';
 import { createKurikulum, getKurikulum, listKurikulum, updateKurikulum } from '../services/kurikulum.service.js';
 
 const invalid = (response) => response.status(400).json({ success: false,
@@ -22,6 +23,12 @@ const send = (action, status = 200) => async (request, response, next) => {
     } else next(error);
   }
 };
+
+const sendChange = (resource, action, status) => send(async (request) => {
+  const row = await action(request);
+  publishAcademicSettingsChange(resource, row);
+  return row;
+}, status);
 
 function listQuery(request, kind) {
   const query = request.query;
@@ -66,11 +73,11 @@ export const listPeriodsController = (prisma) => (request, response, next) => {
   return send(() => listPeriods(prisma, query))(request, response, next);
 };
 export const getPeriodController = (prisma) => send(withId((_, recordId) => getPeriod(prisma, recordId)));
-export const createPeriodController = (prisma) => send(checkedBody(periodFields, (request) =>
+export const createPeriodController = (prisma) => sendChange('periods', checkedBody(periodFields, (request) =>
   createPeriod(prisma, request.body)), 201);
-export const updatePeriodController = (prisma) => send(withId(checkedBody(periodFields, (request) =>
+export const updatePeriodController = (prisma) => sendChange('periods', withId(checkedBody(periodFields, (request) =>
   updatePeriod(prisma, id(request.params.id), request.body))));
-export const setPeriodActiveController = (prisma, active) => send(withId((_, recordId) =>
+export const setPeriodActiveController = (prisma, active) => sendChange('periods', withId((_, recordId) =>
   setPeriodActive(prisma, recordId, active)));
 
 export const listSchedulesController = (prisma) => (request, response, next) => {
@@ -79,16 +86,16 @@ export const listSchedulesController = (prisma) => (request, response, next) => 
   return send(() => listSchedules(prisma, query))(request, response, next);
 };
 export const getScheduleController = (prisma) => send(withId((_, recordId) => getSchedule(prisma, recordId)));
-export const createScheduleController = (prisma) => send(checkedBody(scheduleFields, (request) =>
+export const createScheduleController = (prisma) => sendChange('schedules', checkedBody(scheduleFields, (request) =>
   createSchedule(prisma, request.body, request.auth.user.id)), 201);
-export const updateScheduleController = (prisma) => send(withId(checkedBody(scheduleFields, (request) =>
+export const updateScheduleController = (prisma) => sendChange('schedules', withId(checkedBody(scheduleFields, (request) =>
   updateSchedule(prisma, id(request.params.id), request.body))));
-export const setScheduleActiveController = (prisma, active) => send(withId((_, recordId) =>
+export const setScheduleActiveController = (prisma, active) => sendChange('schedules', withId((_, recordId) =>
   setScheduleActive(prisma, recordId, active)));
 
 export const listStagesController = (prisma) => send(() => listStages(prisma));
 export const getStageController = (prisma) => send(withId((_, recordId) => getStage(prisma, recordId)));
-export const updateStageExtensionLimitController = (prisma) => send(withId(checkedBody(['maks_perpanjangan'],
+export const updateStageExtensionLimitController = (prisma) => sendChange('stages', withId(checkedBody(['maks_perpanjangan'],
   (request) => updateStageExtensionLimit(prisma, id(request.params.id), request.body.maks_perpanjangan))));
 function pageQuery(query, allowed) {
   if (Object.keys(query).some((key) => !allowed.includes(key))) return null;
@@ -111,9 +118,9 @@ export const listDocumentTypesController = (prisma) => (request, response, next)
   return send(() => listDocumentTypes(prisma, { ...pagination, search: search.trim(), is_aktif }))(request, response, next);
 };
 const documentFields = ['kode_jenis', 'nama_jenis', 'deskripsi', 'format_diizinkan', 'maks_ukuran_mb', 'is_aktif'];
-export const createDocumentTypeController = (prisma) => send(checkedBody(documentFields, (request) =>
+export const createDocumentTypeController = (prisma) => sendChange('documents', checkedBody(documentFields, (request) =>
   createDocumentType(prisma, request.body)), 201);
-export const updateDocumentTypeController = (prisma) => send(withId(checkedBody(documentFields, (request) =>
+export const updateDocumentTypeController = (prisma) => sendChange('documents', withId(checkedBody(documentFields, (request) =>
   updateDocumentType(prisma, id(request.params.id), request.body))));
 const requirementFields = ['periode_akademik_id', 'tahap_akademik_id', 'jenis_pengajuan',
   'pilihan_topik', 'jenis_dokumen_id', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya',
@@ -135,9 +142,9 @@ export const listRequirementsController = (prisma) => (request, response, next) 
     jenis_pengajuan: request.query.jenis_pengajuan, pilihan_topik: request.query.pilihan_topik };
   return send(() => listRequirements(prisma, query))(request, response, next);
 };
-export const createRequirementController = (prisma) => send(checkedBody(requirementFields, (request) =>
+export const createRequirementController = (prisma) => sendChange('requirements', checkedBody(requirementFields, (request) =>
   createRequirement(prisma, request.body)), 201);
-export const updateRequirementController = (prisma) => send(withId(checkedBody([
+export const updateRequirementController = (prisma) => sendChange('requirements', withId(checkedBody([
   'petunjuk', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya', 'urutan_tampil', 'is_aktif',
 ], (request) =>
   updateRequirement(prisma, id(request.params.id), request.body))));
@@ -160,7 +167,7 @@ export const listKurikulumController = (prisma) => (request, response, next) => 
   return send(() => listKurikulum(prisma, { ...pagination, search: search.trim(), is_aktif }))(request, response, next);
 };
 export const getKurikulumController = (prisma) => send(withId((_, recordId) => getKurikulum(prisma, recordId)));
-export const createKurikulumController = (prisma) => send(checkedBody(kurikulumFields, (request) =>
+export const createKurikulumController = (prisma) => sendChange('curriculum', checkedBody(kurikulumFields, (request) =>
   createKurikulum(prisma, request.body)), 201);
-export const updateKurikulumController = (prisma) => send(withId(checkedBody(kurikulumFields, (request) =>
+export const updateKurikulumController = (prisma) => sendChange('curriculum', withId(checkedBody(kurikulumFields, (request) =>
   updateKurikulum(prisma, id(request.params.id), request.body))));

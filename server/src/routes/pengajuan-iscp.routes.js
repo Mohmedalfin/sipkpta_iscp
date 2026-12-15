@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
+import { getOwnStageReviewsController } from '../controllers/review-proposal.controller.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import {
   getOwnIscpApplicationController,
@@ -31,5 +32,6 @@ export function createPengajuanIscpRoutes({
   router.post('/:id/kirim', submitIscpApplicationController);
   router.post('/:id/revisi', iscpUploadLimit, reviseIscpApplicationController);
   router.get('/:id/riwayat', getOwnIscpApplicationHistoryController);
+  router.get('/:id/review', getOwnStageReviewsController(prisma, 'ISCP'));
   return router;
 }

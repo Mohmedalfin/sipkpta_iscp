@@ -49,7 +49,7 @@ export default function AppShell({ children }) {
   const isMahasiswa = session?.user?.activeRole === 'MAHASISWA' || location.pathname.startsWith('/mahasiswa');
   const role = session?.user?.activeRole;
   const showDisposition = location.pathname.endsWith('/dashboard') &&
-    ['MAHASISWA', 'REVIEWER', 'PEMBIMBING'].includes(role);
+    ['REVIEWER', 'PEMBIMBING'].includes(role);
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-canvas">

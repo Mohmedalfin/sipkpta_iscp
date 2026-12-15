@@ -56,7 +56,7 @@ export default function DocumentTypesPanel() {
   );
 
   const list = useAcademicSettingsList('documents', query);
-  const form = useAcademicSettingsEditor('documents', list.refresh, toast);
+  const form = useAcademicSettingsEditor('documents', toast);
 
   const filter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1 }));
@@ -225,7 +225,7 @@ export default function DocumentTypesPanel() {
       />
 
       {/* ================= 5. TABEL DAFTAR JENIS DOKUMEN ================= */}
-      {!list.loading && !list.error && list.data.length > 0 && (
+      {!list.loading && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <SettingsTable wide>
             <thead>
@@ -311,7 +311,6 @@ export default function DocumentTypesPanel() {
                         <StatusAction
                           resource="documents"
                           row={row}
-                          refresh={list.refresh}
                           toast={toast}
                           label="Jenis dokumen"
                         />

@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useAcademicSettingsChange } from '../../../hooks/useAcademicSettingsList.js';
 import ConfirmDialog from '../../common/ConfirmDialog.jsx';
 import { settingsError, toggleSetting, updateSetting } from '../../../services/academicSettings.js';
 import { IconCheckCircle, IconLockClosed } from '../../common/Icons.jsx';
 
-export default function StatusAction({ resource, row, refresh, toast, label }) {
+export default function StatusAction({ resource, row, toast, label }) {
+  const publishChange = useAcademicSettingsChange();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isActive = resource === 'periods' ? row.status_periode === 'AKTIF' : row.is_aktif;
@@ -13,14 +15,12 @@ export default function StatusAction({ resource, row, refresh, toast, label }) {
   const apply = async () => {
     setBusy(true);
     try {
-      if (resource === 'periods' || resource === 'schedules') {
-        await toggleSetting(resource, row.id, next);
-      } else {
-        await updateSetting(resource, row.id, { is_aktif: next });
-      }
+      const updated = resource === 'periods' || resource === 'schedules'
+        ? await toggleSetting(resource, row.id, next)
+        : await updateSetting(resource, row.id, { is_aktif: next });
       toast.success(`${label} berhasil ${isActive ? 'dinonaktifkan' : 'diaktifkan'}.`);
       setOpen(false);
-      refresh();
+      publishChange(resource, updated);
     } catch (error) {
       toast.error(settingsError(error));
     } finally {

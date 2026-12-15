@@ -25,6 +25,7 @@ test('Konfigurasi K1/K2 pada PostgreSQL TEST terisolasi',
   { skip: process.env.SIPKITA_CONFIG_REAL_DB !== '1' }, async () => {
     assert.ok(process.env.DATABASE_URL);
     const target = new URL(process.env.DATABASE_URL);
+    assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname), 'TEST harus lokal.');
     target.pathname = `/${TEST_DATABASE}`;
     target.searchParams.delete('schema');
     const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.toString() }) });
@@ -122,7 +123,33 @@ test('Konfigurasi K1/K2 pada PostgreSQL TEST terisolasi',
       assert.equal((await api(base, '/api/admin-prodi/konfigurasi/periode-akademik', adminToken,
         'POST', { tahun_ajaran: '2198/2199', semester: 'GANJIL', tanggal_mulai: '2198-11-01',
           tanggal_selesai: '2199-01-31' })).status, 409);
-      await setPeriodActive(prisma, period.id, true);
+      const events = new AbortController();
+      try {
+        const observerToken = await token(actorId, adminRole);
+        const response = await fetch(base + '/api/realtime/events', {
+          headers: { Authorization: 'Bearer ' + observerToken },
+          signal: AbortSignal.any([events.signal, AbortSignal.timeout(5000)]),
+        });
+        assert.equal(response.status, 200);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        assert.match(decoder.decode((await reader.read()).value), /event: ready/);
+        const periodPath = '/api/admin-prodi/konfigurasi/periode-akademik/' + period.id;
+        assert.equal((await api(base, periodPath + '/aktivasi', studentToken, 'POST')).status, 403);
+        const activation = await api(base, periodPath + '/aktivasi', adminToken, 'POST');
+        assert.equal(activation.status, 200);
+        let frame = '';
+        while (!frame.includes('\n\n')) {
+          const { value, done } = await reader.read();
+          assert.equal(done, false);
+          frame += decoder.decode(value, { stream: true });
+        }
+        const delivered = JSON.parse(frame.match(/^data: (.+)$/m)[1]);
+        assert.equal(delivered.type, 'konfigurasi.akademik.updated');
+        assert.equal(delivered.resource_type, 'periods');
+        assert.equal(delivered.resource_id, period.id);
+        assert.equal((await api(base, periodPath, observerToken)).body.data.status_periode, 'AKTIF');
+      } finally { events.abort(); }
       const overlapping = await createPeriod(prisma, {
         tahun_ajaran: '2199/2200', semester: 'GANJIL',
         tanggal_mulai: '2199-01-01', tanggal_selesai: '2199-03-01',

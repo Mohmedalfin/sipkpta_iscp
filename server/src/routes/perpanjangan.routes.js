@@ -7,6 +7,7 @@ import {
   listOwnExtensionsController, submitExtensionController, updateExtensionDraftController, writeExtensionDocumentController,
   downloadOwnExtensionSheetController, reviseExtensionProposalController,
 } from '../controllers/perpanjangan.controller.js';
+import { getOwnExtensionReviewsController } from '../controllers/review-proposal.controller.js';
 
 export function createPerpanjanganRoutes({ prisma }) {
   const router = Router();
@@ -21,6 +22,7 @@ export function createPerpanjanganRoutes({ prisma }) {
   router.get('/:id/documents/:documentId/file', downloadExtensionDocumentController(prisma));
   router.get('/:id/review-sheets/:documentId/file', downloadOwnExtensionSheetController(prisma));
   router.post('/:id/proposal/revision', extensionUploadLimit, reviseExtensionProposalController(prisma));
+  router.get('/:id/review', getOwnExtensionReviewsController(prisma));
   router.post('/:id/submit', submitExtensionController(prisma));
   return router;
 }

@@ -19,6 +19,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import RoleUnavailablePage from './pages/RoleUnavailablePage.jsx';
 
 const DashboardMahasiswaPage = lazy(() => import('./pages/mahasiswa/DashboardMahasiswaPage.jsx'));
+const PerpanjanganKaprodiPage = lazy(() => import('./pages/kaprodi/PerpanjanganKaprodiPage.jsx'));
 const PenugasanReviewerPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerPage.jsx'));
 const ManajemenPembimbingPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingPage.jsx'));
 const KuotaBimbinganPage = lazy(() => import('./pages/kaprodi/KuotaBimbinganPage.jsx'));
@@ -28,6 +29,7 @@ const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbin
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
 const FinalisasiPembimbingKpPage = ManajemenPembimbingPage;
 const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage.jsx'));
+const PerpanjanganPage = lazy(() => import('./pages/mahasiswa/PerpanjanganPage.jsx'));
 const PengajuanTaPage = lazy(() => import('./pages/mahasiswa/PengajuanTaPage.jsx'));
 const VerifikasiPengajuanIscpPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanIscpPage.jsx'));
 const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/VerifikasiPengajuanTaPage.jsx'));
@@ -121,7 +123,7 @@ export default function App() {
         <Route path="pengajuan/kp" element={<PengajuanKpPage />} />
         <Route path="pengajuan/iscp" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan ISCP" />}><PengajuanIscpPage /></LoadedPage>} />
         <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
-        <Route path="perpanjangan" element={<PlaceholderPage />} />
+        <Route path="perpanjangan" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat perpanjangan" />}><PerpanjanganPage /></LoadedPage>} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
         <Route path="status-pengajuan" element={<PlaceholderPage />} />
         <Route path="review-proposal" element={<PlaceholderPage />} />
@@ -171,6 +173,7 @@ export default function App() {
           <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />
         </Route>
         <Route path="manajemen-pembimbing" element={<AcademicWorkspace component={ManajemenPembimbingPage} />} />
+        <Route path="perpanjangan" element={<AcademicWorkspace component={PerpanjanganKaprodiPage} />} />
         <Route path="manajemen-pembimbing/kuota" element={<KuotaBimbinganPage />}>
           <Route path=":dosenId" element={<DetailBimbinganDosenPage />} />
         </Route>

@@ -44,7 +44,7 @@ export default function StagePanel() {
       />
 
       {/* ================= 2. VISUAL PIPELINE FLOWCHART ================= */}
-      {!list.loading && !list.error && sortedStages.length > 0 && (
+      {!list.loading && sortedStages.length > 0 && (
         <div className="rounded-[20px] border border-slate-900/[0.08] bg-white p-5 shadow-2xs space-y-3">
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-brand" />
@@ -114,7 +114,7 @@ export default function StagePanel() {
       />
 
       {/* ================= 5. TABEL RINCIAN TAHAP AKADEMIK ================= */}
-      {!list.loading && !list.error && sortedStages.length > 0 && (
+      {!list.loading && sortedStages.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <div className="px-5 py-3.5 border-b border-slate-900/[0.06] bg-slate-50/75 flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted">
@@ -171,7 +171,7 @@ export default function StagePanel() {
                       </span>
                     ) : (
                       <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
-                        Belum Dibatasi
+                        {row.maks_perpanjangan === 0 ? 'Perpanjangan Nonaktif' : 'Belum Ditetapkan'}
                       </span>
                     )}
                   </td>

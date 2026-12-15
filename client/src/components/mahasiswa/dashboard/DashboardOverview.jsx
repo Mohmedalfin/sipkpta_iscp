@@ -8,7 +8,7 @@ export { dashboardPanelClass, DashboardHeading } from '../../common/WorkspaceUi.
 
 function HeroIllustration() {
   return (
-    <div aria-hidden="true" className="relative hidden size-32 shrink-0 place-items-center @min-[1030px]/dashboard:grid">
+    <div aria-hidden="true" className="relative hidden size-32 shrink-0 place-items-center @min-[900px]/dashboard:grid">
       <div className="absolute bottom-2 size-24 rotate-45 -skew-12 rounded-2xl bg-brand/20 shadow-sm" />
       <div className="absolute bottom-7 size-20 rotate-45 -skew-12 rounded-2xl border border-white/80 bg-brand/30 shadow-sm" />
       <div className="absolute bottom-11 size-20 rotate-45 -skew-12 rounded-2xl border-2 border-white/85 bg-white/90 shadow-sm" />
@@ -31,7 +31,7 @@ export function DashboardHero({ dashboard }) {
   return (
     <section aria-label="Ringkasan tahap akademik"
       className={dashboardPanelClass + ' grid min-h-48 items-center gap-5 border-brand/20 bg-linear-to-br from-brand-soft to-blue-200' +
-        ' @min-[760px]/dashboard:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[1030px]/dashboard:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto]'}>
+        ' @min-[760px]/dashboard:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[900px]/dashboard:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto]'}>
       {actionState === 'loading' ? (
         <div aria-label="Memuat tahap akademik" aria-busy="true" className="space-y-3 motion-safe:animate-pulse">
           <div className="h-4 w-28 rounded-full bg-brand/10" />
@@ -43,7 +43,7 @@ export function DashboardHero({ dashboard }) {
           <p className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-xs font-bold text-brand-pressed">
             <span aria-hidden="true" className="size-2 rounded-full bg-brand" />{eyebrow}
           </p>
-          <h2 className="mt-2.5 wrap-anywhere text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          <h2 className="mt-2.5 wrap-anywhere text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
             {STUDENT_STAGE_NAMES[stage]}
           </h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-secondary">{action.description}</p>
@@ -81,7 +81,7 @@ export function DashboardHero({ dashboard }) {
                   {done && <IconCheck className="size-3" />}
                 </span>
                 {done && <span className="sr-only">Selesai. </span>}
-                <span className="wrap-anywhere">{label}</span>
+                <span className="min-w-0 wrap-break-word text-pretty">{label}</span>
               </li>
             ))}
           </ul>

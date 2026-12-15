@@ -1,9 +1,9 @@
 import { ownStudent, serializable, transactionWithRetry } from './pengajuan-kp.service.js';
 import { lockApplication, lockStudentApplications } from './pengajuan-lock.service.js';
-import { findNextExtensionPeriod, resolveExtensionEligibility } from './perpanjangan.service.js';
+import { findNextExtensionPeriod, listExtensionThemes, resolveExtensionEligibility } from './perpanjangan.service.js';
 import { createApplicationTopic, createRegularTopicVersion } from './shared/pengajuan-reguler-core.service.js';
 import {
-  EXTENSION_APPLICATION, EXTENSION_STAGES, extensionProposalCode, findHistoricalProposal,
+  EXTENSION_APPLICATION, EXTENSION_PERIOD_NOT_STARTED, EXTENSION_STAGES, extensionPeriodStart, extensionProposalCode, findHistoricalProposal,
   loadExtensionRequirements, lockExtensionRequirements,
 } from './shared/perpanjangan-rules.service.js';
 
@@ -24,6 +24,7 @@ const summarySelect = { id: true, jenis_pengajuan: true, pilihan_topik: true, st
   versi_topik: { select: { id: true, judul_penelitian: true, objek_penelitian: true } } };
 const mutationSelect = { ...summarySelect, mahasiswa_id: true, topik_penelitian_id: true, versi_topik_id: true,
   tahap_akademik_id: true, periode_akademik_id: true, status_pengerjaan: true, diperiksa_berkas_at: true,
+  periode_akademik: { select: { ...periodSelect, tanggal_mulai: true } },
   topik_penelitian: { select: { mahasiswa_id: true, tema_penelitian_id: true } } };
 const docSelect = { id: true, persyaratan_pengajuan_id: true, nomor_versi: true, is_terkini: true,
   sumber_dokumen: true, sumber_dokumen_pengajuan_id: true, status_pemeriksaan: true, catatan_pemeriksaan: true,
@@ -45,7 +46,14 @@ export function extensionIsCorrection(row) {
   return row.status_pengajuan === 'DIAJUKAN' && row.status_pemeriksaan_berkas === 'BELUM_OK';
 }
 
+export function assertExtensionPeriodStarted(row, now = new Date()) {
+  if (now < extensionPeriodStart(row.periode_akademik)) {
+    fail(409, EXTENSION_PERIOD_NOT_STARTED.code, EXTENSION_PERIOD_NOT_STARTED.message);
+  }
+}
+
 export function assertExtensionEditable(row) {
+  assertExtensionPeriodStarted(row);
   if (row.status_pengerjaan || row.status_pengajuan !== 'DRAFT' && !extensionIsCorrection(row)) {
     fail(409, 'APPLICATION_LOCKED', 'Pengajuan perpanjangan tidak dapat diubah.');
   }
@@ -167,13 +175,16 @@ export async function getOwnExtension(prisma, userId, id) {
           dokumen_pengajuan_id: true, versi_topik_id: true }, orderBy: { putaran_ke: 'desc' } },
       } } } },
   });
-  const [requirements, previousProposal] = await Promise.all([
+  const needsThemes = row.pilihan_topik === 'BARU' && !row.status_pengerjaan &&
+    (row.status_pengajuan === 'DRAFT' || extensionIsCorrection(row));
+  const [requirements, previousProposal, themes] = await Promise.all([
     extensionRequirementsForApplication(prisma, row), findHistoricalProposal(prisma, row),
+    needsThemes ? listExtensionThemes(prisma) : [],
   ]);
   const assignments = row.penugasan_dosen.map(({ review_proposal: review, ...assignment }) => ({ ...assignment,
     review_proposal: review ? { ...review, riwayat_review: review.riwayat_review.map((item) => ({
       ...item, id: item.id.toString() })) } : null }));
-  return presentApplication({ ...row, penugasan_dosen: assignments, requirements: requirements ?? [], previousProposal,
+  return presentApplication({ ...row, penugasan_dosen: assignments, requirements: requirements ?? [], previousProposal, themes,
     riwayat_status: row.riwayat_status.map((item) => ({ ...item, id: item.id.toString() })) });
 }
 
@@ -240,7 +251,10 @@ async function assertReadyToSubmit(tx, row, requirements) {
   }
 }
 
-export async function submitExtension(prisma, userId, id) {
+export async function submitExtension(prisma, userId, id, declarationAccepted) {
+  if (declarationAccepted !== true) {
+    fail(400, 'DECLARATION_REQUIRED', 'Pernyataan kebenaran data wajib disetujui sebelum pengajuan dikirim.');
+  }
   const student = await ownStudent(prisma, userId);
   return serializable(prisma, async (tx) => {
     await lockApplication(tx, id);
@@ -261,6 +275,9 @@ export async function submitExtension(prisma, userId, id) {
       jenis_status: correction ? 'BERKAS' : 'PENGAJUAN', status_sebelum: correction ? 'BELUM_OK' : 'DRAFT',
       status_sesudah: correction ? 'BELUM_DIPERIKSA' : 'DIAJUKAN',
       catatan: correction ? 'Perbaikan berkas perpanjangan dikirim oleh mahasiswa.' : null } });
+    await tx.auditLog.create({ data: { aktor_user_id: userId, aksi: correction ? 'PERPANJANGAN_KIRIM_PERBAIKAN' : 'PERPANJANGAN_KIRIM',
+      entitas: 'Pengajuan', entitas_id: BigInt(id), data_sebelum: { status_pengajuan: row.status_pengajuan },
+      data_sesudah: { status_pengajuan: 'DIAJUKAN', pernyataan_disetujui: true } } });
     return { id, status_pengajuan: 'DIAJUKAN', diajukan_at: row.diajukan_at ?? now, idempotent: false };
   });
 }

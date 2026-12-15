@@ -3,7 +3,7 @@ import { IconEdit } from '../../common/Icons.jsx';
 import { Pager, SettingsTable } from './SettingsUi.jsx';
 
 export default function ContinuationRequirementsTable({
-  items, stageCode, sourceStage, periodName, ready, onEdit, pagination, onPage,
+  items, stageCode, sourceStage, isExtension = false, periodName, ready, onEdit, pagination, onPage,
 }) {
   return (
     <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
@@ -33,7 +33,7 @@ export default function ContinuationRequirementsTable({
                   <AcademicStatusBadge regular status={row.is_wajib ? 'WAJIB' : 'OPSIONAL'} size="sm" />
                   {row.boleh_gunakan_dokumen_sebelumnya && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Guna Ulang Dari {sourceStage}
+                      {isExtension ? 'Guna Ulang Berkas Sebelumnya' : `Guna Ulang Dari ${sourceStage}`}
                     </span>
                   )}
                   {row.jenis_dokumen?.kode_jenis && (
