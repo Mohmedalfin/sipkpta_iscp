@@ -3,11 +3,12 @@ import { useToast } from '../context/ToastContext.jsx';
 import {
   extensionApi, extensionDetailQuery, extensionEligibilityQuery, extensionErrorMessage, extensionListQuery,
 } from '../services/perpanjangan.js';
+import { STUDENT_EXTENSION_QUERY } from '../services/realtimeQueries.js';
 import { refreshQueries } from '../utils/refreshQueries.js';
 import { currentApplicationId } from '../utils/perpanjangan.js';
 
 export const EXTENSION_REVIEWS_FAMILY = 'perpanjangan-reviews';
-const FAMILIES = ['perpanjangan-eligibility', 'perpanjangan-list', 'perpanjangan-detail', EXTENSION_REVIEWS_FAMILY];
+const FAMILIES = [...Object.values(STUDENT_EXTENSION_QUERY), 'perpanjangan-list', 'perpanjangan-detail', EXTENSION_REVIEWS_FAMILY];
 
 /** Data dan aksi satu tahap perpanjangan; komponen UI hanya menampilkan dan memanggil aksi. */
 export default function useExtensionStage(stage) {
@@ -16,7 +17,8 @@ export default function useExtensionStage(stage) {
   const eligibility = useQuery(extensionEligibilityQuery(stage));
   const list = useQuery(extensionListQuery(stage));
   const applicationId = currentApplicationId(eligibility.data);
-  const detail = useQuery(extensionDetailQuery(applicationId));
+  const waitingForSemester = eligibility.data?.reasons?.some(({ code }) => code === 'TARGET_PERIOD_NOT_STARTED');
+  const detail = useQuery(extensionDetailQuery(applicationId, !waitingForSemester));
 
   const refresh = () => refreshQueries(client, FAMILIES);
   // `showError` false: pemanggil menampilkan galat sendiri (pengunggah berkas memuat galat per baris).
@@ -27,7 +29,7 @@ export default function useExtensionStage(stage) {
   });
 
   return {
-    eligibility, list, detail, applicationId,
+    eligibility, list, detail, applicationId, waitingForSemester,
     refresh,
     createDraft: useAction(extensionApi.createDraft, 'Draf perpanjangan berhasil dibuat.'),
     updateDraft: useAction(({ id, research }) => extensionApi.updateDraft(id, research), 'Topik perpanjangan diperbarui.'),

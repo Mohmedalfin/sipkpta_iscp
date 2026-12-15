@@ -3,7 +3,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRoles } from '../middlewares/authorize-roles.js';
 import { verifyAccessToken } from '../security/jwt.js';
 import { findActiveUser } from '../services/auth.service.js';
-import { canReceiveApplicationEvent, subscribeToUser } from '../services/realtime.service.js';
+import { ACADEMIC_SETTINGS_UPDATED, canReceiveApplicationEvent, subscribeToUser } from '../services/realtime.service.js';
 
 export function createRealtimeRoutes({ prisma, heartbeatMs = 20000 }) {
   const router = Router();
@@ -39,7 +39,11 @@ export function createRealtimeRoutes({ prisma, heartbeatMs = 20000 }) {
     unsubscribe = subscribeToUser(user.id, async (event) => {
       if (closed) return;
       if (!await authorized()) return close();
-      if (event.type !== 'notifikasi.updated' && !await canReceiveApplicationEvent(prisma, user, event)) return;
+      if (event.type === ACADEMIC_SETTINGS_UPDATED) {
+        if (user.activeRole !== 'ADMIN_PRODI') return;
+      } else if (event.type !== 'notifikasi.updated' && !await canReceiveApplicationEvent(prisma, user, event)) {
+        return;
+      }
       write(`event: change\ndata: ${JSON.stringify(event)}\n\n`);
     }, user.activeRole, { onDisconnect: close });
     write('event: ready\ndata: {}\n\n');

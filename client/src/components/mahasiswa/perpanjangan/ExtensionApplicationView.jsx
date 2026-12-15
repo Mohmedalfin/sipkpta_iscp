@@ -8,8 +8,9 @@ import useExtensionDownload from '../../../hooks/useExtensionDownload.js';
 import { extensionApi, extensionErrorMessage } from '../../../services/perpanjangan.js';
 import { formatDateTime } from '../../../utils/bimbinganFormat.js';
 import {
-  EXTENSION_CHOICE_COPY, extensionChecklist, extensionStatusKey, isCorrection, isEditable, withDocumentCodes,
+  EXTENSION_CHOICE_COPY, EXTENSION_INTEGRITY_STATEMENT, extensionChecklist, extensionStatusKey, isCorrection, isEditable, showsExtensionDocuments, withDocumentCodes,
 } from '../../../utils/perpanjangan.js';
+import ExtensionFormLayout from './ExtensionFormLayout.jsx';
 import ExtensionNotes from './ExtensionNotes.jsx';
 import ExtensionStatusBadge from './ExtensionStatusBadge.jsx';
 import ExtensionSubmittedView from './ExtensionSubmittedView.jsx';
@@ -30,9 +31,13 @@ function ExtensionEditor({ stage, detail, actions }) {
   const [declared, setDeclared] = useState(false);
   const correction = isCorrection(detail);
   const requirements = detail.requirements ?? [];
-  const research = useExtensionResearchForm(stage, detail, true);
+  const research = useExtensionResearchForm(detail);
   const checklist = extensionChecklist(detail, research.isValid);
   const saving = actions.updateDraft.isPending;
+  const documents = withDocumentCodes(detail);
+  const visibleDocuments = research.isNew ? documents.filter((doc) => doc.is_terkini !== false) : documents;
+  const canSubmit = declared && checklist.every((item) => item.completed) && !research.hasChanges &&
+    (!research.isNew || !actions.upload.isPending);
 
   const handleUpload = async (code, file) => {
     const requirement = requirements.find((rule) => rule.jenis_dokumen.kode_jenis === code);
@@ -46,6 +51,7 @@ function ExtensionEditor({ stage, detail, actions }) {
   };
 
   const handleOpenSubmit = () => {
+    if (!canSubmit) return;
     if (research.isNew && !research.validate()) {
       toast.error('Harap periksa kembali isian topik.');
       return;
@@ -53,10 +59,9 @@ function ExtensionEditor({ stage, detail, actions }) {
     setConfirmOpen(true);
   };
 
-  // Perubahan topik yang belum tersimpan disimpan lebih dulu agar yang dikirim sama dengan yang tampil.
   const handleSubmit = async () => {
+    if (!canSubmit) return;
     try {
-      if (research.hasChanges) await actions.updateDraft.mutateAsync({ id: detail.id, research: research.changes });
       await actions.submit.mutateAsync(detail.id);
       setDeclared(false);
     } catch {
@@ -83,28 +88,30 @@ function ExtensionEditor({ stage, detail, actions }) {
 
       <ExtensionNotes detail={detail} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
-          <ExtensionTopicSection stage={stage} detail={detail} research={research} editable saving={saving} />
+      <ExtensionFormLayout sidebar={
+        <ApplicationEligibilityCard checklistItems={checklist}
+          integrityStatement={EXTENSION_INTEGRITY_STATEMENT}
+          setujuPernyataan={declared} onTogglePernyataan={setDeclared}
+          saveLabel={correction ? 'Simpan Perubahan Topik' : 'Simpan Draf'}
+          canSave={research.isNew && research.hasChanges && !actions.upload.isPending}
+          onSaveDraft={handleSaveDraft} isSaving={saving}
+          canSubmit={canSubmit}
+          onSubmitPengajuan={handleOpenSubmit} isSubmitting={actions.submit.isPending}
+          submitLabel={correction ? 'Kirim Perbaikan Berkas' : `Kirim Perpanjangan ${stage}`} />
+      }>
+        <ExtensionTopicSection stage={stage} detail={detail} research={research} editable saving={saving} />
+        {research.hasChanges && (
+          <p role="status" className="rounded-xl border border-line bg-brand-soft p-4 text-xs text-secondary">
+            Simpan topik sebelum mengunggah proposal. Perubahan topik memerlukan proposal versi terbaru.
+          </p>
+        )}
+        {showsExtensionDocuments(detail) && (
           <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} errorMessage={extensionErrorMessage}
             downloadDocument={extensionApi.downloadDocument} pengajuanId={detail.id} requirements={requirements}
-            dokumenList={withDocumentCodes(detail)} onUpload={handleUpload} onDownload={handleDownload}
-            editable disabled={actions.submit.isPending} />
-        </div>
-        <div className="lg:col-span-4">
-          <aside aria-label="Kelayakan Pengajuan Perpanjangan" className="sticky top-20">
-            <ApplicationEligibilityCard checklistItems={checklist}
-              integrityStatement="Saya menyatakan bahwa seluruh isian data dan berkas yang saya ajukan adalah benar, orisinal, serta memenuhi ketentuan akademik Program Studi."
-              setujuPernyataan={declared} onTogglePernyataan={setDeclared}
-              saveLabel="Simpan Perubahan Topik" canSave={research.isNew && research.hasChanges}
-              onSaveDraft={handleSaveDraft} isSaving={saving}
-              canSubmit={declared && checklist.every((item) => item.completed)}
-              onSubmitPengajuan={handleOpenSubmit} isSubmitting={actions.submit.isPending}
-              submitLabel={correction ? 'Kirim Perbaikan Berkas' : `Kirim Pengajuan Perpanjangan ${stage}`}
-              readOnly={false} />
-          </aside>
-        </div>
-      </div>
+            dokumenList={visibleDocuments} onUpload={handleUpload} onDownload={handleDownload}
+            editable disabled={saving || actions.submit.isPending || research.hasChanges} />
+        )}
+      </ExtensionFormLayout>
 
       <ConfirmDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={handleSubmit}
         variant="primary" badge={`Konfirmasi Perpanjangan ${stage}`}

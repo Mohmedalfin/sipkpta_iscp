@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import boxIcon from '../../../assets/NoBackground Box.svg';
 import { useToast } from '../../../context/ToastContext.jsx';
-import { useAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
+import { useAcademicScheduleAvailability, useAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
 import { useAcademicSettingsEditor } from '../../../hooks/useAcademicSettingsEditor.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
-import { getAvailability, settingsError } from '../../../services/academicSettings.js';
 import StatusAction from './StatusAction.jsx';
 import AcademicStatusBadge from './AcademicStatusBadge.jsx';
 import SettingsDropdownFilter from './SettingsDropdownFilter.jsx';
@@ -70,14 +69,13 @@ export default function SchedulePanel() {
   const list = useAcademicSettingsList('schedules', query);
   const periods = useAcademicSettingsList('periods', { page: 1, limit: 100 });
   const stages = useAcademicSettingsList('stages');
-  const form = useAcademicSettingsEditor('schedules', list.refresh, toast);
+  const form = useAcademicSettingsEditor('schedules', toast);
 
   // Availability Checker State
   const [showChecker, setShowChecker] = useState(false);
-  const [availability, setAvailability] = useState(null);
-  const [availabilityLoading, setAvailabilityLoading] = useState(false);
-  const [availabilityError, setAvailabilityError] = useState('');
   const [check, setCheck] = useState({ tahap: 'KP', jenis_proses: 'PENGAJUAN_REGULER' });
+  const { data: availability, loading: availabilityLoading, error: availabilityError } =
+    useAcademicScheduleAvailability(check.tahap, check.jenis_proses, showChecker);
 
   const filter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1 }));
@@ -96,27 +94,6 @@ export default function SchedulePanel() {
   const hasActiveFilters = Boolean(
     filters.periode || filters.tahap || filters.jenis_proses || filters.status
   );
-
-  // Poll or fetch availability on stage/process change
-  useEffect(() => {
-    let active = true;
-    setAvailabilityLoading(true);
-    setAvailabilityError('');
-    getAvailability(check.tahap, check.jenis_proses)
-      .then((val) => {
-        if (active) setAvailability(val);
-      })
-      .catch((err) => {
-        if (active) setAvailabilityError(settingsError(err));
-      })
-      .finally(() => {
-        if (active) setAvailabilityLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [check.tahap, check.jenis_proses, list.data]);
 
   const edit = (row) =>
     form.openEdit(row.id, {
@@ -317,7 +294,7 @@ export default function SchedulePanel() {
       />
 
       {/* ================= 5. TABEL DAFTAR JADWAL PROSES ================= */}
-      {!list.loading && !list.error && list.data.length > 0 && (
+      {!list.loading && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <SettingsTable wide>
             <thead>
@@ -404,7 +381,6 @@ export default function SchedulePanel() {
                         <StatusAction
                           resource="schedules"
                           row={row}
-                          refresh={list.refresh}
                           toast={toast}
                           label="Jadwal"
                         />

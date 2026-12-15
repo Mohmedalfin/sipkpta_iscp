@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './AuthContext.jsx';
+import { ACADEMIC_SETTINGS_UPDATED } from '../services/academicSettingsQueries.js';
 import { connectRealtime } from '../services/realtime.js';
 import { isRealtimeQuery, shouldSyncOnInitialRealtimeConnection } from '../services/realtimeQueries.js';
 
@@ -47,7 +48,7 @@ function ScopedDataProvider({ user, children }) {
     };
     const schedule = () => { if (!timer) timer = setTimeout(flush, 250); };
     function enqueueChange(event) {
-      changed.set(event.type + ':' + event.resource_id, event);
+      changed.set(event.type + ':' + event.resource_type + ':' + event.resource_id, event);
       schedule();
     }
     enqueueRef.current = enqueueChange;
@@ -61,7 +62,7 @@ function ScopedDataProvider({ user, children }) {
         schedule();
       }
       if (type === 'change' && data.schema_version === 1 &&
-        ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated', 'bimbingan.updated', 'bimbingan.draft.updated', 'notifikasi.updated'].includes(data.type) &&
+        [ACADEMIC_SETTINGS_UPDATED, 'pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated', 'bimbingan.updated', 'bimbingan.draft.updated', 'notifikasi.updated'].includes(data.type) &&
         Number.isSafeInteger(data.resource_id)) {
         enqueueChange(data);
       }

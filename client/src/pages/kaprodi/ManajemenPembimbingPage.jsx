@@ -35,7 +35,7 @@ const scheduleSettings = {
 /**
  * Halaman Manajemen Pembimbing KP, ISCP, dan TA.
  */
-export default function ManajemenPembimbingPage({ stage: propStage }) {
+export default function ManajemenPembimbingPage({ stage: propStage, stageNavigation }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
   const stage = propStage ?? readKaprodiWorkspaceStage(searchParams.get('tahap'));
@@ -123,6 +123,8 @@ export default function ManajemenPembimbingPage({ stage: propStage }) {
             : 'Pemeriksaan kelayakan terpadu (berkas, nilai akademik, verifikasi data diri, review proposal) dan penetapan Dosen Pembimbing Kerja Praktik.'}
         </p>
       </div>
+
+      {stageNavigation}
 
       <ProcessScheduleSettings key={stage} stage={stage} periodId={context.periode}
         query={schedule} queryKey={scheduleKey} settings={scheduleSettings}

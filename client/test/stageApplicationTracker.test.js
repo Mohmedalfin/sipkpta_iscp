@@ -23,33 +23,44 @@ const render = (props) => withFrozenNow('2026-12-12T00:00:00Z', () => normalizeM
 
 test('tracker ISCP/TA memakai tampilan progres yang sama dengan KP', () => {
   const html = render({ stage: 'ISCP', detail: detail(), reviews: reviews('LAYAK') });
-  for (const text of ['Tahapan Proses Akademik', 'Catatan Evaluasi Reviewer Proposal', 'Rincian Data Usulan ISCP', 'Judul Capstone Project', 'Jalur BARU']) {
+  for (const text of ['Tahapan Proses Akademik', 'Rincian Data Usulan ISCP', 'Judul Capstone Project', 'Jalur BARU']) {
     assert.match(html, new RegExp(text));
   }
-  assert.doesNotMatch(html, /Gerbang/);
+  assert.doesNotMatch(html, /Gerbang|Catatan Evaluasi Reviewer Proposal/);
   assert.match(render({ stage: 'TA', detail: detail(), reviews: null }), /Judul Tugas Akhir/);
 });
 
-test('catatan reviewer tampil di halaman, bukan hanya di modal riwayat', () => {
+test('pengajuan ISCP dan TA menampilkan revisi ringkas setelah rincian usulan', () => {
+  for (const stage of ['ISCP', 'TA']) {
+    const html = render({ stage, detail: detail(), reviews: reviews('TIDAK_LAYAK') });
+    assert.match(html, /Perlu Revisi Proposal/);
+    assert.match(html, /Tahapan Proses Akademik.*Rincian Data Usulan.*aria-label="Revisi proposal".*Ganti berkas.*Kirim revisi proposal/);
+    assert.doesNotMatch(html, /Menunggu Verifikasi Admin|Unggah Revisi Proposal|Catatan Evaluasi Reviewer Proposal|role="dialog"|Informasi tambahan/);
+    assert.match(render({ stage, detail: detail(), reviews: reviews('LAYAK') }), /Menunggu ACC Administrasi/);
+  }
+});
+
+test('arahan reviewer hanya tampil sekali di panel revisi sebelum pemilih berkas', () => {
   const html = render({ detail: detail(), reviews: reviews('TIDAK_LAYAK') });
-  assert.match(html, /Siti Aminah/);
-  assert.match(html, /Perjelas metodologi\./);
-  assert.match(html, /Tidak layak/);
+  assert.match(html, /Catatan Reviewer · Siti Aminah.*Perjelas metodologi\..*Ganti berkas/);
+  assert.equal(html.match(/Perjelas metodologi\./g).length, 1);
 });
 
-test('tombol revisi proposal hanya muncul untuk hasil tidak layak saat DIAJUKAN', () => {
-  const onOpenProposalRevision = () => {};
-  const withRevision = (props) => render({ detail: detail(), onOpenProposalRevision, ...props });
-  assert.match(withRevision({ reviews: reviews('TIDAK_LAYAK') }), /Unggah Revisi Proposal/);
-  assert.doesNotMatch(withRevision({ reviews: reviews('LAYAK') }), /Unggah Revisi Proposal/);
-  assert.doesNotMatch(withRevision({ reviews: null }), /Unggah Revisi Proposal/);
-  assert.doesNotMatch(withRevision({ reviews: reviews('TIDAK_LAYAK'), detail: detail({ status_pengajuan: 'ACC' }) }), /Unggah Revisi Proposal/);
+test('panel revisi proposal hanya muncul untuk hasil tidak layak saat DIAJUKAN', () => {
+  const withRevision = (props) => render({ detail: detail(), ...props });
+  assert.match(withRevision({ reviews: reviews('TIDAK_LAYAK') }), /Kirim revisi proposal/);
+  assert.doesNotMatch(withRevision({ reviews: reviews('LAYAK') }), /Kirim revisi proposal/);
+  assert.doesNotMatch(withRevision({ reviews: null }), /Kirim revisi proposal/);
+  assert.doesNotMatch(withRevision({ reviews: reviews('TIDAK_LAYAK'), detail: detail({ status_pengajuan: 'ACC' }) }), /Kirim revisi proposal/);
 });
 
-test('tombol Riwayat Status, catatan admin, dan tautan bimbingan dipertahankan', () => {
+test('riwayat status tertutup awalnya serta catatan admin dan tautan bimbingan tetap tersedia', () => {
   const open = detail({ finalisasi: { bimbingan_terbuka: true, pembimbing: { nama_lengkap: 'Dr. Budi' } }, catatan_keputusan: 'Lengkapi lampiran.' });
-  const html = render({ detail: open, onOpenHistory: () => {} });
+  const html = render({ detail: open, getHistory: () => {} });
   assert.match(html, /Riwayat Status/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-label="Linimasa riwayat status" hidden=""/);
+  assert.doesNotMatch(html, /role="dialog"/);
   assert.match(html, /Buka Bimbingan ISCP/);
   assert.match(html, /bimbingan\/iscp\?pengajuan_id=21/);
   assert.match(html, /Catatan Admin Prodi:<\/strong> Lengkapi lampiran\./);

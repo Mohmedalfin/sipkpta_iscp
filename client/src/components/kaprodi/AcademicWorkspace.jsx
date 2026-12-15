@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import AcademicStageTab from '../common/AcademicStageTab.jsx';
 import { KAPRODI_WORKSPACE_STAGES, readKaprodiWorkspaceStage } from '../../services/academicStage.js';
 
 export default function AcademicWorkspace({ component: Component }) {
@@ -12,33 +13,26 @@ export default function AcademicWorkspace({ component: Component }) {
     if (query.get('periode')) next.set('periode', query.get('periode'));
     const isActive = key === stage;
     return (
-      <Link
+      <AcademicStageTab
+        as={Link}
         key={key}
+        stage={key}
+        active={isActive}
         to={'?' + next.toString()}
         preventScrollReset
         aria-current={isActive ? 'page' : undefined}
-        className={
-          'inline-flex items-center justify-center w-20 sm:w-24 rounded-xl py-1.5 text-xs sm:text-sm font-semibold transition-colors duration-150 border ' +
-          (isActive
-            ? 'border-brand bg-brand text-white shadow-xs'
-            : 'border-line/80 bg-white text-secondary hover:bg-slate-50 hover:text-ink')
-        }
-      >
-        <span>{key}</span>
-      </Link>
+      />
     );
   });
+  const stageNavigation = (
+    <nav aria-label="Tahap akademik" className="flex gap-1 overflow-x-auto border-b border-line">
+      {links}
+    </nav>
+  );
+
   return (
-    <div className="space-y-4">
-      <nav aria-label="Tahap akademik" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-secondary">Pilih Tahap:</span>
-        <div className="inline-flex flex-wrap rounded-xl bg-slate-100/80 p-1 border border-line/60 gap-1">
-          {links}
-        </div>
-      </nav>
-      <Suspense fallback={<div role="status" className="p-8 text-sm text-secondary">Memuat halaman</div>}>
-        <Component key={stage} stage={stage} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<div role="status" className="p-8 text-sm text-secondary">Memuat halaman</div>}>
+      <Component key={stage} stage={stage} stageNavigation={stageNavigation} />
+    </Suspense>
   );
 }

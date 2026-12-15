@@ -1,7 +1,6 @@
 import ApplicationRegistrationStatus from './ApplicationRegistrationStatus.jsx';
 import ApplicationPrerequisiteNotice from "./ApplicationPrerequisiteNotice.jsx";
 import {
-  IconArrowRight,
   IconCalendar,
   IconClock,
   IconCube,
@@ -60,23 +59,19 @@ function calculateRemainingDays(tglSelesai) {
  * Mengadopsi visual style modern:
  * 1. Baris Atas: Judul periode dan status pendaftaran.
  * 2. Baris Tengah: Tanggal Mulai, Batas Akhir + Countdown, & Skema/Jalur Topik
- * 3. Baris Bawah: Prasyarat Status Strip (Lulus KP / Berkas Data Diri) + Tombol Aksi Kontras Tinggi
  *
  * @param {object} props
  * @param {object|null} props.jadwal - { tahun_ajaran, semester, tgl_mulai, tgl_selesai, is_open }
- * @param {boolean} [props.isPrasyaratKp] - Status kelulusan KP
+ * @param {boolean} [props.prerequisiteMet] - Status kelulusan tahap sebelumnya
  * @param {object|null} [props.prefillLanjut] - Data topik KP untuk jalur LANJUT
- * @param {boolean} [props.isSubmittedState] - Pengajuan sudah diajukan
  * @param {boolean} [props.loading] - State loading
  */
 export default function ApplicationScheduleBanner({
   stage = 'ISCP',
   prerequisiteStage = 'KP',
-  canApply = true,
   jadwal,
-  isPrasyaratKp = false,
+  prerequisiteMet,
   prefillLanjut = null,
-  isSubmittedState = false,
   loading = false,
 }) {
   if (loading) {
@@ -96,10 +91,6 @@ export default function ApplicationScheduleBanner({
           <div className="h-4 w-32 rounded bg-slate-200/80" />
           <div className="h-4 w-48 rounded bg-slate-200/80" />
           <div className="h-4 w-40 rounded bg-slate-200/80" />
-        </div>
-        <div className="border-t border-slate-200/60 pt-4 flex items-center justify-between">
-          <div className="h-4 w-72 rounded bg-slate-200/80" />
-          <div className="h-8 w-28 rounded-xl bg-slate-200/80" />
         </div>
       </div>
     );
@@ -177,67 +168,8 @@ export default function ApplicationScheduleBanner({
           </span>
         </div>
 
-        {!isSubmittedState && !isPrasyaratKp && (
-          <div className="ml-auto">
-            <ApplicationPrerequisiteNotice prerequisiteStage={prerequisiteStage} />
-          </div>
-        )}
+        <ApplicationPrerequisiteNotice fulfilled={prerequisiteMet} prerequisiteStage={prerequisiteStage} />
       </div>
-
-      {/* ============================================================ */}
-      {/* 3. Baris Bawah: Status Prasyarat & Tombol Aksi Utama         */}
-      {/* ============================================================ */}
-      {(isSubmittedState || isPrasyaratKp) && (
-        <div className="mt-3 pt-3 border-t border-slate-900/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {isSubmittedState ? (
-            <>
-              <div className="flex items-start gap-2.5">
-                <span className="size-2.5 rounded-full bg-brand mt-1 shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    Pengajuan Telah Dikirimkan
-                  </h3>
-                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                    Berkas pengajuan {stage} Anda telah tercatat dan sedang dalam
-                    tahapan verifikasi administrasi serta penelaahan proposal oleh
-                    Program Studi.
-                  </p>
-                </div>
-              </div>
-              <a
-                href="#pelacakan-pengajuan"
-                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-              >
-                Lihat Status
-                <IconArrowRight className="size-3.5" />
-              </a>
-            </>
-          ) : (
-            <>
-              <div className="flex items-start gap-2.5">
-                <span className="size-2.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    {canApply ? 'Prasyarat Terpenuhi — Siap Mendaftar' : 'Prasyarat Akademik Terpenuhi'}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-secondary leading-relaxed">
-                    {canApply
-                      ? `${prerequisiteStage} Anda telah selesai. Pilih jalur topik yang tersedia dan unggah proposal sebelum batas akhir.`
-                      : 'Pembuatan draf baru belum tersedia untuk periode ini.'}
-                  </p>
-                </div>
-              </div>
-              {canApply && <a
-                href="#formulir-pengajuan"
-                className="inline-flex items-center gap-2 rounded-xl bg-ink hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors shrink-0"
-              >
-                Daftar {stage}
-                <IconArrowRight className="size-3.5" />
-              </a>}
-            </>
-          )}
-        </div>
-      )}
     </aside>
   );
 }

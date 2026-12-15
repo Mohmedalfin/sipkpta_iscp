@@ -8,10 +8,11 @@ const require = createRequire(import.meta.url);
 export function loadBundled(entry) {
   const { outputFiles } = buildSync({
     entryPoints: [resolve(entry)], bundle: true, write: false, format: 'cjs', platform: 'node',
-    jsx: 'automatic', logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.webp': 'dataurl', '.jsx': 'jsx' }, external: ['react', 'react-dom', 'react/jsx-runtime'],
+    jsx: 'automatic', logLevel: 'error', define: { 'import.meta.env': '{}' }, loader: { '.webp': 'dataurl', '.png': 'dataurl', '.jsx': 'jsx' }, external: ['react', 'react-dom', 'react/jsx-runtime', '*?url'],
   });
   const module = { exports: {} };
-  new Function('module', 'exports', 'require', outputFiles[0].text)(module, module.exports, require);
+  const requireBundle = (id) => id.endsWith('?url') ? id.slice(0, -4) : require(id);
+  new Function('module', 'exports', 'require', outputFiles[0].text)(module, module.exports, requireBundle);
   return module.exports;
 }
 

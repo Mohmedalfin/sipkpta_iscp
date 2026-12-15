@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
+import { academicSettingsChange, academicSettingsKey } from '../src/services/academicSettingsQueries.js';
 import { createEventParser } from '../src/services/realtime.js';
 import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
 
@@ -94,4 +95,34 @@ test('kuota Reviewer disegarkan untuk penugasan pada cakupan dan periode yang sa
   assert.equal(isRealtimeQuery(key(8, 'KP'), [event]), false);
   assert.equal(isRealtimeQuery(key(7, 'ISCP'), [event]), false);
   assert.equal(isRealtimeQuery(key(8, 'ISCP'), [{ ...event, type: 'pengajuan.review.updated' }]), false);
+});
+
+test('academic settings reuse fresh lookup data and refresh only related queries', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30000 } } });
+  const requirement = academicSettingsKey('requirements', { periode: 5, tahap: 2, jenis_pengajuan: 'REGULER' });
+  const otherStage = academicSettingsKey('requirements', { periode: 5, tahap: 3, jenis_pengajuan: 'REGULER' });
+  const docs = academicSettingsKey('documents', { page: 1, limit: 100, search: '' });
+  assert.deepEqual(docs, academicSettingsKey('documents', { limit: 100 }));
+  assert.notDeepEqual(docs, academicSettingsKey('documents', { limit: 100, page: 2 }));
+  let calls = 0;
+  const queryFn = async () => { calls++; return ['cached']; };
+  try {
+    for (const queryKey of [requirement, otherStage, docs]) await client.fetchQuery({ queryKey, queryFn });
+    await client.fetchQuery({ queryKey: academicSettingsKey('documents', { limit: 100 }), queryFn });
+    assert.equal(calls, 3);
+    const change = academicSettingsChange('requirements', {
+      id: 1, periode_akademik_id: 5, tahap_akademik_id: 2, jenis_pengajuan: 'REGULER',
+    });
+    await client.invalidateQueries({ predicate: ({ queryKey }) => isRealtimeQuery(queryKey, [change]) });
+    assert.equal(calls, 3, 'Inactive lists are only marked stale.');
+    assert.deepEqual(client.getQueryData(requirement), ['cached']);
+    assert.equal(client.getQueryState(requirement).isInvalidated, true);
+    assert.equal(client.getQueryState(otherStage).isInvalidated, false);
+    assert.equal(client.getQueryState(docs).isInvalidated, false);
+    const scheduleChange = academicSettingsChange('schedules', { id: 1 });
+    assert.equal(isRealtimeQuery(academicSettingsKey('availability', { stage: 'KP' }), [scheduleChange]), true);
+    assert.equal(isRealtimeQuery(academicSettingsKey('periods'), [scheduleChange]), true);
+    assert.equal(isRealtimeQuery(academicSettingsKey('curriculum'), [scheduleChange]), false);
+    assert.equal(isRealtimeQuery(requirement, [academicSettingsChange('documents', { id: 1 })]), true);
+  } finally { client.clear(); }
 });

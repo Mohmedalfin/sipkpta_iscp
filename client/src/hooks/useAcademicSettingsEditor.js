@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useAcademicSettingsChange } from './useAcademicSettingsList.js';
 import { createSetting, settingsError, updateSetting } from '../services/academicSettings.js';
 
-export function useAcademicSettingsEditor(resource, refresh, toast) {
+export function useAcademicSettingsEditor(resource, toast) {
+  const publishChange = useAcademicSettingsChange();
   const [editor, setEditor] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,11 +23,12 @@ export function useAcademicSettingsEditor(resource, refresh, toast) {
     setError('');
     try {
       const payload = prepare(editor.values);
-      if (editor.id === null) await createSetting(resource, payload);
-      else await updateSetting(resource, editor.id, payload);
+      const row = editor.id === null
+        ? await createSetting(resource, payload)
+        : await updateSetting(resource, editor.id, payload);
       toast.success('Konfigurasi berhasil disimpan.');
       setEditor(null);
-      refresh();
+      publishChange(resource, row);
     } catch (reason) { setError(settingsError(reason)); }
     finally { setBusy(false); }
   };

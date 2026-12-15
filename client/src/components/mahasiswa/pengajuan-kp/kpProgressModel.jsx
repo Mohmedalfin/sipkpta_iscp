@@ -15,31 +15,31 @@ function heading(isOfficial, proposedSupervisor) {
 
 /**
  * Memetakan detail pengajuan KP dan hasil review ke props `ApplicationProgressView`.
- * `onRevisionClick` hanya dipakai untuk menampilkan tombol; keputusan tampil ada di sini.
  */
-export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = null, reviewError = '', onRevisionClick } = {}) {
+export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = null, reviewError = '' } = {}) {
   const status = pengajuan.status_pengajuan;
   const extension = isExtensionApplication(pengajuan);
   const adminRevision = needsAdminRevision(pengajuan);
-  const statusConfig = resolveStatusConfig(status, adminRevision, extension);
   const topic = pengajuan.versi_topik || {};
   const officialSupervisor = pengajuan.pembimbing?.dosen || null;
   const proposedSupervisor = pengajuan.usulan_pembimbing || null;
   const supervisorName = (officialSupervisor || proposedSupervisor)?.nama_lengkap || null;
   const review = summarizeReviews(reviews, topic.id);
-  const canReviseProposal = review.needsProposalRevision && review.currentProposalId && REVISION_STATUSES.includes(status);
+  const canReviseProposal = !extension && review.needsProposalRevision && REVISION_STATUSES.includes(status);
 
   const statuses = resolveStepStatuses({
     status,
+    extension,
     adminRevision,
     checksComplete: checksComplete(pengajuan),
     review,
     supervisorAssigned: Boolean(officialSupervisor),
     reviewRequired: isReviewRequired(pengajuan),
   });
+  const statusConfig = resolveStatusConfig(status, adminRevision, extension, statuses);
 
   return {
-    currentProposalId: review.currentProposalId,
+    revisionProposalId: canReviseProposal ? review.currentProposalId : null,
     view: {
       header: {
         ariaLabel: 'Status Pengajuan Kerja Praktik',
@@ -47,7 +47,7 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
         statusConfig,
         tag: extension ? 'Perpanjangan' : undefined,
         route: pengajuan.pilihan_topik,
-        heading: supervisorName || statusConfig.label,
+        heading: status === 'TIDAK_ACC' ? statusConfig.label : supervisorName || statusConfig.label,
         number: pengajuan.nomor_pengajuan || pengajuan.id,
         submittedAt: pengajuan.diajukan_at,
         topic: {
@@ -55,15 +55,13 @@ export function buildKpProgress(pengajuan, reviews, { jadwal = null, dataDiri = 
           title: topic.judul_penelitian || 'Pengajuan Kerja Praktik',
           object: topic.objek_penelitian,
         },
-        onRevisionClick: canReviseProposal ? onRevisionClick : undefined,
       },
       steps: buildProgressSteps(statuses, 'KP', extension),
+      history: !extension && status !== 'DRAFT' ? { events: pengajuan.riwayat_status, assignments: reviews?.items } : undefined,
       schedule: effectiveSchedule(jadwal, pengajuan.periode_akademik),
       dataDiri,
       scheduleFallbackLabel: 'Periode KP',
-      reviewer: {
-        error: reviewError, activeReviews: review.activeReviews, notes: review.notes, currentReview: review.currentReview,
-      },
+      reviewError,
       detail: {
         ariaLabel: 'Rincian Usulan KP',
         title: 'Rincian Data Usulan Kerja Praktik',

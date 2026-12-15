@@ -3,8 +3,8 @@ import test from 'node:test';
 import { hasCurrentProposalRejection } from '../src/utils/iscpForm.js';
 import { BIMBINGAN_QUERY, isRealtimeQuery, shouldSyncOnInitialRealtimeConnection,
   STUDENT_DASHBOARD_QUERY } from '../src/services/realtimeQueries.js';
-import { applicationRow, dashboardGuidanceSessions, dashboardNextSteps, dashboardSchedule, dashboardStep, nextDashboardAction, recentDashboardActivity,
-  resolveDashboardStage } from '../src/utils/studentDashboard.js';
+import { applicationRow, awaitingSupervisorAssignment, dashboardGuidanceSessions, dashboardNextSteps, dashboardSchedule, dashboardStep, nextDashboardAction, recentDashboardActivity,
+  resolveDashboardStage, selectDashboardDisposition } from '../src/utils/studentDashboard.js';
 
 test('progres KPI mempertahankan nol dan tidak menebak target ketika aturan belum tersedia', () => {
   assert.deepEqual(dashboardGuidanceSessions({ jumlah: { tervalidasi: 0 } }, null), { count: 0, target: null });
@@ -140,4 +140,31 @@ test('jadwal terbuka dari endpoint konfigurasi tidak sendiri mengizinkan pengaju
   assert.equal(nextDashboardAction({ stage: 'KP', schedule, canCreate: false }).kind, 'schedule');
   assert.equal(nextDashboardAction({ stage: 'KP', schedule, canResume: false,
     application: { status_pengajuan: 'DRAFT' } }).kind, 'schedule');
+});
+
+test('disposisi tampil setelah pemeriksaan dan review KP lengkap, lalu hilang setelah pembimbing ditetapkan', () => {
+  const app = { jenis_pengajuan: 'REGULER', status_pengajuan: 'ACC', diajukan_at: '2026-12-12',
+    status_pemeriksaan_berkas: 'OK_LENGKAP', status_pemeriksaan_akademik: 'OK_LENGKAP' };
+  const reviews = { dokumen_pengajuan_id: 7, items: [{ status_penugasan: 'AKTIF', hasil_versi_terkini: 'LAYAK' }] };
+  const identity = { status_verifikasi: 'TERVERIFIKASI' };
+  assert.equal(awaitingSupervisorAssignment('KP', app, reviews, identity), true);
+  assert.equal(awaitingSupervisorAssignment('KP', { ...app, pembimbing: { id: 8 } }, reviews, identity), false);
+  assert.equal(awaitingSupervisorAssignment('KP', app, { ...reviews, items: [] }, identity), false);
+  assert.equal(awaitingSupervisorAssignment('KP', null, reviews, identity), false);
+  assert.equal(awaitingSupervisorAssignment('KP', { ...app, status_pengajuan: 'DRAFT' }, reviews, identity), false);
+});
+
+test('disposisi lanjutan mengikuti status finalisasi dan hanya memakai jadwal tahap serta periode pengajuan', () => {
+  const app = { jenis_pengajuan: 'REGULER', status_pengajuan: 'ACC' };
+  for (const stage of ['ISCP', 'TA']) {
+    assert.equal(awaitingSupervisorAssignment(stage, { ...app, finalisasi: { status_finalisasi: 'PERLU_PENETAPAN_MANUAL' } }), true);
+    assert.equal(awaitingSupervisorAssignment(stage, { ...app, finalisasi: { status_finalisasi: 'SIAP_DIWARISKAN' } }), true);
+    assert.equal(awaitingSupervisorAssignment(stage, { ...app, finalisasi: { status_finalisasi: 'BELUM_SIAP' } }), false);
+    assert.equal(awaitingSupervisorAssignment(stage, { ...app, finalisasi: { status_finalisasi: 'SUDAH_DITETAPKAN' } }), false);
+    assert.equal(nextDashboardAction({ stage, application: app, awaitingSupervisor: true }).title, 'Menunggu penetapan pembimbing');
+  }
+  const schedule = { tahap: 'TA', periode: { id: 2 } };
+  const rows = [{ tahap: 'ISCP', periode: { id: 2 } }, { tahap: 'TA', periode: { id: 3 } }, schedule];
+  assert.equal(selectDashboardDisposition(rows, 'TA', 2), schedule);
+  assert.equal(selectDashboardDisposition(rows, 'KP', 2), null);
 });

@@ -21,7 +21,7 @@ import CustomSelect from '../../common/CustomSelect.jsx';
  * @param {Function} props.onSelectPilihanTopik - Handler ganti jalur topik
  * @param {object} [props.errors] - Pesan validasi error per field
  * @param {Array} [props.temaOptions] - Daftar tema penelitian master
- * @param {object|null} [props.prefillLanjut] - Data topik KP untuk prefill jalur LANJUT
+ * @param {object|null} [props.prefillLanjut] - Data topik tahap prasyarat untuk jalur LANJUT
  * @param {boolean} [props.canContinuation] - Apakah jalur LANJUT memenuhi syarat
  * @param {boolean} [props.disabled] - Nonaktif saat submit
  * @param {boolean} [props.readOnly] - Hanya-baca jika sudah dikirim
@@ -63,7 +63,7 @@ export default function ApplicationForm({
     }
   };
 
-  const handleApplyPrefillKp = () => {
+  const handleApplyPrerequisiteTopic = () => {
     if (!prefillLanjut) return;
     if (prefillLanjut.judul_penelitian) onChange('judul_penelitian', prefillLanjut.judul_penelitian);
     if (prefillLanjut.objek_penelitian) onChange('objek_penelitian', prefillLanjut.objek_penelitian);
@@ -91,7 +91,6 @@ export default function ApplicationForm({
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3.5 ps-6 sm:grid-cols-2 sm:ps-7">
-          {/* Opsi A: Jalur LANJUT (Melanjutkan KP) */}
           <button
             type="button"
             disabled={disabled || readOnly || !canContinuation}
@@ -142,16 +141,15 @@ export default function ApplicationForm({
           </button>
         </div>
 
-        {/* Tombol Isi Otomatis dari KP bila Jalur LANJUT */}
         {isLanjut && prefillLanjut && !readOnly && (
           <div className="mt-3.5 flex items-center justify-between rounded-lg border border-line bg-brand-soft/50 px-3.5 py-2.5 text-xs">
             <span className="text-secondary">
-              Ditemukan data topik dari Kerja Praktik Anda sebelumnya ({prefillLanjut.judul_penelitian}).
+              Data topik dari {prerequisiteStage} sebelumnya ({prefillLanjut.judul_penelitian}).
             </span>
             <button
               type="button"
               disabled={disabled}
-              onClick={handleApplyPrefillKp}
+              onClick={handleApplyPrerequisiteTopic}
               className="font-bold text-brand hover:underline shrink-0 ml-2"
             >
               Gunakan Data {prerequisiteStage}

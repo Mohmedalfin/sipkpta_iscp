@@ -5,4 +5,3 @@ export { default as ApplicationChecklistSidebar } from './ApplicationChecklistSi
 export { default as ApplicationTracker } from './ApplicationTracker.jsx';
 export { default as ApplicationAdministrativeRevision } from './ApplicationAdministrativeRevision.jsx';
 export { default as ApplicationProposalRevisionModal } from './ApplicationProposalRevisionModal.jsx';
-export { default as ApplicationHistory } from './ApplicationHistory.jsx';

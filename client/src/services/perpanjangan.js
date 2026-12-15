@@ -1,4 +1,5 @@
 import api from './api.js';
+import { STUDENT_EXTENSION_QUERY } from './realtimeQueries.js';
 import { apiBlobErrorMessage, apiErrorMessage } from './apiError.js';
 
 const BASE_PATH = '/api/mahasiswa/perpanjangan';
@@ -15,12 +16,12 @@ export const extensionBlobErrorMessage = (error, fallback = 'Berkas perpanjangan
   apiBlobErrorMessage(error, { fallback });
 
 export const extensionEligibilityQuery = (stage) => ({
-  queryKey: ['perpanjangan-eligibility', stage],
+  queryKey: [STUDENT_EXTENSION_QUERY.eligibility, stage],
   queryFn: async ({ signal }) => unwrap(await api.get(`${BASE_PATH}/eligibility`, { params: { stage }, signal })),
 });
 
 export const extensionRequirementsQuery = (stage, topicChoice, enabled = true) => ({
-  queryKey: ['perpanjangan-requirements', stage, topicChoice],
+  queryKey: [STUDENT_EXTENSION_QUERY.requirements, stage, topicChoice],
   queryFn: async ({ signal }) => unwrap(await api.get(`${BASE_PATH}/requirements`,
     { params: { stage, topicChoice }, signal })),
   enabled,

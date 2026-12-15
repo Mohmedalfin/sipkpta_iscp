@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRealtimeRoutes } from '../src/routes/realtime.routes.js';
-import { afterApplicationChange, canReceiveApplicationEvent, publishNotificationChanges, publishReviewChanges, publishApplicationChanges, subscribeToUser } from '../src/services/realtime.service.js';
+import { afterApplicationChange, canReceiveApplicationEvent, publishAcademicSettingsChange, publishNotificationChanges, publishReviewChanges, publishApplicationChanges, subscribeToUser } from '../src/services/realtime.service.js';
 import { signAccessToken } from '../src/security/jwt.js';
 
 test('event bus routes only to owner; unsubscribe and failed subscriber do not break publication', async () => {
@@ -274,4 +274,26 @@ test('event bimbingan TA membawa tahap dan periode setelah commit', async () => 
     assert.equal(changes[0].tahap, 'TA');
     assert.equal(changes[0].periode_akademik_id, 8);
   } finally { stop(); }
+});
+
+test('academic settings notify only admins and keep distinct resources with the same id', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const admin = [];
+  const student = [];
+  const stops = [
+    subscribeToUser(601, async (event) => { admin.push(event); await gate; }, 'ADMIN_PRODI'),
+    subscribeToUser(602, (event) => student.push(event), 'MAHASISWA'),
+  ];
+  try {
+    publishAcademicSettingsChange('periods', { id: 1, nama: 'unused value' });
+    publishAcademicSettingsChange('documents', { id: 2 });
+    publishAcademicSettingsChange('requirements', { id: 2, periode_akademik_id: 5 });
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(admin.map(({ resource_type }) => resource_type), ['periods', 'documents', 'requirements']);
+    assert.equal(admin[0].nama, undefined);
+    assert.equal(admin[2].periode_akademik_id, 5);
+    assert.deepEqual(student, []);
+  } finally { release(); stops.forEach((stop) => stop()); }
 });

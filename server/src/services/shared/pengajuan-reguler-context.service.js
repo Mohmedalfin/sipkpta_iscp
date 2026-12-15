@@ -1,4 +1,5 @@
 import { continuationPolicy, continuationScope } from '../continuation-policy.service.js';
+import { regularDraftAttempts, regularAttemptSelect } from './regular-draft-attempts.js';
 import { findCompletedApplication, readStageReadiness } from './penyelesaian-readiness-core.service.js';
 import { REGULAR_PATHS, RegularApplicationError, regularRequirements, regularProposal } from './pengajuan-reguler-rules.service.js';
 import { ACTIVE_EXTENSION_SCOPE, EXTENSION_APPLICATION } from './perpanjangan-rules.service.js';
@@ -185,27 +186,30 @@ export async function getRegularEligibilityDetails(db, actor, base, stage = 'ISC
       OR: [continuationScope(stage), ACTIVE_EXTENSION_SCOPE]
     },
     select: {
-      id: true,
-      periode_akademik_id: true,
-      jenis_pengajuan: true,
-      status_pengajuan: true,
+      ...regularAttemptSelect,
       diajukan_at: true,
-      diputuskan_at: true,
       diputuskan_oleh_user_id: true,
     }, orderBy: { id: 'asc' },
   }) : [];
   const byPeriod = (rows) => new Map(rows.map((row) => [row.periode_akademik_id, row]));
-  const regular = byPeriod(applications.filter((row) => row.jenis_pengajuan === 'REGULER'));
+  const regular = new Map();
+  for (const row of applications) {
+    if (row.jenis_pengajuan !== 'REGULER') continue;
+    const periodRows = regular.get(row.periode_akademik_id) ?? [];
+    periodRows.push(row);
+    regular.set(row.periode_akademik_id, periodRows);
+  }
   const extensions = byPeriod(applications.filter((row) => row.jenis_pengajuan === EXTENSION_APPLICATION));
   const now = new Date();
   const options = schedules.map(schedule => {
     const id = schedule.periode_akademik_id;
+    const { active, latestRejected, reason: attemptReason } = regularDraftAttempts(regular.get(id) ?? []);
     const extension = extensions.get(id);
     const approved = extension?.status_pengajuan === approvedExtensionScope.status_pengajuan &&
       extension.diajukan_at && extension.diputuskan_at && extension.diputuskan_oleh_user_id;
     const blockedSchedule = scheduleReason(schedule, now);
     const paths = Object.fromEntries(REGULAR_PATHS.map(path => [path, Boolean(regularProposal(rules.filter(row => row.periode_akademik_id === id && row.pilihan_topik === path), stage))]));
-    const reason = blockedSchedule ?? (regular.has(id) || extension ? 'PENGAJUAN_AKTIF_SUDAH_ADA' : null) ?? (student?.status_data !== 'AKTIF' || !base[continuationPolicy(stage).prerequisiteFlag] ? `${continuationPolicy(stage).prerequisiteStage}_BELUM_SELESAI` : null) ?? (!Object.values(paths).some(Boolean) ? `KONFIGURASI_${stage}_BELUM_SIAP` : null) ?? (!prefill && !paths.BARU ? 'KP_TOPIC_UNAVAILABLE' : null);
+    const reason = blockedSchedule ?? (extension ? 'PENGAJUAN_AKTIF_SUDAH_ADA' : attemptReason) ?? (student?.status_data !== 'AKTIF' || !base[continuationPolicy(stage).prerequisiteFlag] ? `${continuationPolicy(stage).prerequisiteStage}_BELUM_SELESAI` : null) ?? (!Object.values(paths).some(Boolean) ? `KONFIGURASI_${stage}_BELUM_SIAP` : null) ?? (!prefill && !paths.BARU ? 'KP_TOPIC_UNAVAILABLE' : null);
     return {
       periode: schedule.periode_akademik,
       tanggal_buka: schedule.tanggal_buka,
@@ -213,7 +217,8 @@ export async function getRegularEligibilityDetails(db, actor, base, stage = 'ISC
       reason_code: reason,
       konfigurasi_jalur: paths,
       is_open: blockedSchedule === null,
-      pengajuan_id: regular.get(id)?.id ?? (approved ? extension.id : null),
+      pengajuan_id: active?.id ?? (approved ? extension.id : latestRejected?.id ?? null),
+      penolakan_terakhir: latestRejected ?? null,
       ...(extension && { perpanjangan: { id: extension.id, status_pengajuan: extension.status_pengajuan } }),
       can_create: reason === null,
       can_create_jalur: {

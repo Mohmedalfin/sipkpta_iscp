@@ -10,6 +10,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
 import { signAccessToken } from '../src/security/jwt.js';
 import { resolveExtensionEligibility } from '../src/services/perpanjangan.service.js';
+import { scheduleStatus } from '../src/services/konfigurasi-akademik.service.js';
 import { decideExtension } from '../src/services/perpanjangan-kaprodi.service.js';
 import { writePrivateDocument } from '../src/services/data-diri.service.js';
 import { isSupabaseStorageConfigured } from '../src/services/supabase-storage.service.js';
@@ -121,10 +122,11 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         return create('periodeAkademik', { tahun_ajaran: schoolYear, semester: term,
           tanggal_mulai: new Date(start), tanggal_selesai: new Date(end), status_periode: status });
       }
-      const previous = await period('2180/2181', 'GANJIL', '2180-08-01', '2181-01-31', 'NONAKTIF');
-      const target = await period('2180/2181', 'GENAP', '2181-02-01', '2181-07-31');
-      const following = await period('2181/2182', 'GANJIL', '2181-08-01', '2182-01-31');
       const now = new Date();
+      const dateFromToday = (days) => new Date(now.getTime() + days * 86400000).toISOString().slice(0, 10);
+      const previous = await period('2180/2181', 'GANJIL', dateFromToday(-90), dateFromToday(-61), 'NONAKTIF');
+      const target = await period('2180/2181', 'GENAP', dateFromToday(-60), dateFromToday(-32));
+      const following = await period('2181/2182', 'GANJIL', dateFromToday(-30), dateFromToday(29));
       const start = new Date(now.getTime() - 60000);
       const end = new Date(now.getTime() + 3600000);
       async function schedule(periodId, stageId, type) {
@@ -249,11 +251,12 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         assert.equal((await setLimit(2)).body.data.maks_perpanjangan, 2);
         const evaluation = await eligibility();
         assert.equal(evaluation.targetPeriodId, target.id);
-        assert.equal(evaluation.reasons[0].code, 'JADWAL_BELUM_DIKONFIGURASI');
+        assert.equal(evaluation.reasons[0].code, 'REQUIREMENTS_NOT_CONFIGURED');
+        assert.equal(evaluation.canViewSchedule, false);
+        assert.equal(evaluation.schedule, null);
       });
 
       await t.test('paket LANJUT dan BARU, proteksi proposal, serta jadwal WIB', async () => {
-        const extensionSchedule = await schedule(target.id, kp.id, 'PENGAJUAN_PERPANJANGAN');
         assert.equal(await firstReason(), 'REQUIREMENTS_NOT_CONFIGURED');
         const newPackage = requirement(target.id, proposal);
         assert.equal((await addRequirement({ ...newPackage, pilihan_topik: 'LANJUT' })).status, 409);
@@ -264,6 +267,10 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         assert.equal((await addRequirement(newPackage)).body.error.code, 'DUPLICATE_CONFIGURATION');
         assert.equal((await api(`${requirementsPath}/${createdNew.body.data.id}`, admin.token, 'PATCH',
           { is_aktif: false })).body.error.code, 'EXTENSION_DOCUMENT_POLICY');
+        const withoutSchedule = await eligibility();
+        assert.equal(withoutSchedule.reasons[0].code, 'JADWAL_BELUM_DIKONFIGURASI');
+        assert.equal(withoutSchedule.canViewSchedule, true);
+        const extensionSchedule = await schedule(target.id, kp.id, 'PENGAJUAN_PERPANJANGAN');
         assert.deepEqual((await eligibility()).allowedTopicChoices, ['BARU']);
         assert.equal((await addRequirement(requirement(target.id, supporting, 'LANJUT'))).status, 201);
         const filters = `periode=${target.id}&jenis_pengajuan=PERPANJANGAN&pilihan_topik=LANJUT&page=1&limit=1`;
@@ -290,6 +297,120 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         await prisma.jadwalProses.update({ where: { id: extensionSchedule.id }, data: { is_aktif: false } });
         assert.equal(await firstReason(), 'JADWAL_NONAKTIF');
         await prisma.jadwalProses.update({ where: { id: extensionSchedule.id }, data: { is_aktif: true } });
+      });
+
+      await t.test('Semester tujuan belum mulai: konfigurasi, kelayakan, draf, unggah, dan kirim terkunci', async () => {
+        const scheduleWhere = { periode_akademik_id: target.id, tahap_akademik_id: kp.id,
+          jenis_proses: 'PENGAJUAN_PERPANJANGAN' };
+        const registration = await prisma.jadwalProses.findFirstOrThrow({ where: scheduleWhere });
+        const futurePeriod = { tanggal_mulai: new Date(dateFromToday(3)), tanggal_selesai: new Date(dateFromToday(30)) };
+        const semesterOpening = new Date(dateFromToday(3) + 'T00:00:00+07:00');
+        const futureClosing = new Date(dateFromToday(5) + 'T00:00:00+07:00');
+        await prisma.periodeAkademik.update({ where: { id: target.id }, data: futurePeriod });
+        await prisma.jadwalProses.update({ where: { id: registration.id }, data: { tanggal_tutup: futureClosing } });
+        try {
+          // Beri jeda antara akhir semester asal dan awal semester tujuan.
+          const sourceLastDay = dateFromToday(1);
+          const sourceClosing = new Date(dateFromToday(2) + 'T00:00:00+07:00');
+          await prisma.periodeAkademik.update({ where: { id: previous.id },
+            data: { tanggal_selesai: new Date(sourceLastDay) } });
+          try {
+            const beforeClosing = await resolveExtensionEligibility(prisma, studentActor.user.id, 'KP',
+              new Date(sourceClosing.getTime() - 1));
+            assert.equal(beforeClosing.data.reasons[0].code, 'SOURCE_PERIOD_ONGOING');
+            assert.equal(beforeClosing.data.canViewSchedule, false);
+            assert.equal(beforeClosing.data.targetPeriod, null);
+            assert.equal(beforeClosing.data.schedule, null);
+
+            const refused = await postDraft(studentActor, source.id, research('Masih bimbingan'));
+            assert.equal(refused.status, 409);
+            assert.equal(refused.body.error.code, 'SOURCE_PERIOD_ONGOING');
+
+            const afterClosing = await resolveExtensionEligibility(prisma, studentActor.user.id, 'KP', sourceClosing);
+            assert.equal(afterClosing.data.canViewSchedule, true);
+            assert.equal(afterClosing.data.eligible, false);
+            assert.equal(afterClosing.data.reasons[0].code, 'TARGET_PERIOD_NOT_STARTED');
+          } finally {
+            await prisma.periodeAkademik.update({ where: { id: previous.id },
+              data: { tanggal_selesai: previous.tanggal_selesai } });
+          }
+          const locked = await eligibility();
+          assert.equal(locked.eligible, false);
+          assert.equal(locked.canViewSchedule, true);
+          await setLimit(0);
+          try {
+            const disabled = await eligibility();
+            assert.equal(disabled.reasons[0].code, 'EXTENSION_DISABLED');
+            assert.equal(disabled.canViewSchedule, false);
+            assert.equal(disabled.targetPeriod, null);
+            assert.equal(disabled.schedule, null);
+            const refused = await postDraft(studentActor, source.id, research('Batas nol'));
+            assert.equal(refused.body.error.code, 'EXTENSION_DISABLED');
+          } finally {
+            await setLimit(2);
+          }
+
+          const rollback = new Error('Rollback snapshot penyelesaian TEST');
+          await assert.rejects(prisma.$transaction(async (tx) => {
+            const rule = await tx.aturanPenyelesaianTahap.create({ data: { tahap_akademik_id: kp.id,
+              periode_akademik_id: previous.id, minimal_bimbingan: 1, ditetapkan_oleh_user_id: admin.user.id } });
+            await tx.pengajuan.update({ where: { id: source.id }, data: { status_pengerjaan: 'SELESAI' } });
+            await tx.penyelesaianTahap.create({ data: { pengajuan_id: source.id, aturan_penyelesaian_tahap_id: rule.id,
+              jumlah_bimbingan_saat_acc: 1, minimal_bimbingan_saat_acc: 1,
+              disetujui_oleh_user_id: admin.user.id, disetujui_at: now } });
+            for (const instant of [now, semesterOpening]) {
+              const { data } = await resolveExtensionEligibility(tx, studentActor.user.id, 'KP', instant);
+              assert.equal(data.reasons[0].code, 'STAGE_COMPLETED');
+              assert.equal(data.canViewSchedule, false);
+              assert.equal(data.schedule, null);
+              assert.equal(data.eligible, false);
+            }
+            throw rollback;
+          }), (error) => error === rollback);
+          assert.equal(locked.reasons[0].code, 'TARGET_PERIOD_NOT_STARTED');
+          assert.deepEqual(locked.allowedTopicChoices, []);
+          assert.equal(locked.schedule.is_open, false);
+          assert.equal(new Date(locked.schedule.tanggal_buka).getTime(), semesterOpening.getTime());
+          const result = await api(CONFIG + '/jadwal-proses/' + registration.id, admin.token, 'PATCH',
+            { tanggal_buka: start.toISOString() });
+          assert.equal(result.status, 400);
+          assert.equal(result.body.error.code, 'EXTENSION_SCHEDULE_BEFORE_PERIOD');
+          const refused = await postDraft(studentActor, source.id, research('Terlalu awal'));
+          assert.equal(refused.status, 409);
+          assert.equal(refused.body.error.code, 'TARGET_PERIOD_NOT_STARTED');
+
+          const firstInstant = await resolveExtensionEligibility(prisma, studentActor.user.id, 'KP', semesterOpening);
+          assert.equal(firstInstant.data.eligible, true);
+          const justBefore = await resolveExtensionEligibility(prisma, studentActor.user.id, 'KP',
+            new Date(semesterOpening.getTime() - 1));
+          assert.equal(justBefore.data.reasons[0].code, 'TARGET_PERIOD_NOT_STARTED');
+          const laterOpening = new Date(semesterOpening.getTime() + 3600000);
+          const row = { ...registration, tanggal_buka: laterOpening, tanggal_tutup: futureClosing,
+            periode_akademik: { ...futurePeriod, status_periode: 'AKTIF' }, tahap_akademik: { is_aktif: true } };
+          assert.equal(scheduleStatus(row, semesterOpening), 'BELUM_DIBUKA');
+          assert.equal(scheduleStatus(row, laterOpening), 'DIBUKA');
+
+          const early = await createAttempt('DRAFT');
+          const rule = await prisma.persyaratanPengajuan.findFirstOrThrow({ where: { ...requirement(target.id, proposal) } });
+          for (const response of [
+            await api(EXTENSIONS + '/' + early.id, studentActor.token, 'PATCH', { research: { title: 'Draf lama' } }),
+            await upload(studentActor, early.id, rule.id, pdf('early proposal')),
+            await submit(studentActor, early.id),
+          ]) {
+            assert.equal(response.status, 409);
+            assert.equal(response.body.error.code, 'TARGET_PERIOD_NOT_STARTED');
+          }
+          const existing = await eligibility();
+          assert.equal(existing.reasons[0].code, 'TARGET_PERIOD_NOT_STARTED');
+          assert.equal(existing.existingApplicationId, early.id);
+          assert.equal(existing.canViewSchedule, true);
+          await prisma.pengajuan.update({ where: { id: early.id }, data: { status_pengajuan: 'TIDAK_ACC' } });
+        } finally {
+          await prisma.periodeAkademik.update({ where: { id: target.id }, data: {
+            tanggal_mulai: target.tanggal_mulai, tanggal_selesai: target.tanggal_selesai,
+          } });
+          await prisma.jadwalProses.update({ where: { id: registration.id }, data: { tanggal_tutup: registration.tanggal_tutup } });
+        }
       });
 
       await t.test('LANJUT: dokumen privat, reuse, perbaikan setelah jadwal tutup, dan percobaan baru', async () => {
@@ -387,6 +508,7 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         const id = created.id;
         assert.equal((await submit(studentActor, id)).body.error.code, 'DOCUMENTS_INCOMPLETE');
         const draft = (await detail(studentActor, id)).body.data;
+        assert.ok(draft.themes.some(({ id }) => id === researchTheme.id));
         const [proposalRule] = draft.requirements;
         assert.equal((await api(`${EXTENSIONS}/${id}/documents`, studentActor.token, 'POST',
           { requirementId: proposalRule.id, sourceDocumentId: historicalProposal.id })).body.error.code, 'DOCUMENT_REUSE_NOT_ALLOWED');
@@ -453,6 +575,11 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
           pengajuan_prasyarat_id: approved.id });
         const iscpEligibility = () => api(`${EXTENSIONS}/eligibility?stage=ISCP`, studentActor.token);
         assert.equal((await iscpEligibility()).body.data.reasons[0].code, 'PREREQUISITE_NOT_MET');
+        const waitingTime = new Date(following.tanggal_mulai.getTime() - 8 * 3600000);
+        const unmet = await resolveExtensionEligibility(prisma, studentActor.user.id, 'ISCP', waitingTime);
+        assert.equal(unmet.data.reasons[0].code, 'PREREQUISITE_NOT_MET');
+        assert.equal(unmet.data.canViewSchedule, false);
+        assert.equal(unmet.data.schedule, null);
         const rule = await create('aturanPenyelesaianTahap', { tahap_akademik_id: kp.id, periode_akademik_id: target.id,
           minimal_bimbingan: 1, ditetapkan_oleh_user_id: admin.user.id });
         await prisma.pengajuan.update({ where: { id: approved.id }, data: { status_pengerjaan: 'SELESAI' } });
@@ -614,6 +741,11 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
             jenis_penugasan: 'PEMBIMBING', sumber_penugasan: 'KAPRODI' });
           const oldFile = await create('dokumenPengajuan', { pengajuan_id: original.id,
             persyaratan_pengajuan_id: historicalRule.id, dokumen_id: storedFile.id });
+          const lastDay = new Date(sourcePeriod.tanggal_selesai.toISOString().slice(0, 10) + 'T23:59:59.999+07:00');
+          const duringGuidance = await resolveExtensionEligibility(prisma, actor.user.id, stage.kode_tahap, lastDay);
+          assert.equal(duringGuidance.data.reasons[0].code, 'SOURCE_PERIOD_ONGOING');
+          assert.equal(duringGuidance.data.canViewSchedule, false);
+          assert.equal(duringGuidance.data.schedule, null);
           const draft = await postDraft(actor, original.id, choice === 'BARU' ? research(`Perpanjangan ${suffix}`) : null, choice);
           assert.equal(draft.status, 201, JSON.stringify(draft.body));
           const { id } = draft.body.data;

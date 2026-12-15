@@ -1,4 +1,5 @@
-import { continuationScope } from '../continuation-policy.service.js';
+import { continuationPolicy, continuationScope } from '../continuation-policy.service.js';
+import { regularDraftAttempts, regularAttemptSelect } from './regular-draft-attempts.js';
 import { presentRegularFinalization, readRegularFinalization } from './finalisasi-readiness-core.service.js';
 import { ownStudent, serializable } from '../pengajuan-kp.service.js';
 import { afterApplicationChange } from '../realtime.service.js';
@@ -166,24 +167,25 @@ export async function createRegularDraft(db, userId, input, stage = 'ISCP') {
     await lockRegularRequirements(tx, input.periode_akademik_id);
     const source = await assertRegularPrerequisite(tx, userId, student.id, input.pengajuan_prasyarat_id, stage);
     const context = await loadRegularContext(tx, input.periode_akademik_id, input.pilihan_topik, undefined, stage);
-    const existing = await tx.pengajuan.findFirst({
+    const attempts = regularDraftAttempts(await tx.pengajuan.findMany({
       where: {
         tahap_akademik_id: context.stageId,
         OR: [continuationScope(stage), ACTIVE_EXTENSION_SCOPE],
         mahasiswa_id: student.id,
         periode_akademik_id: input.periode_akademik_id
       },
-      select: {
-        id: true
-      }
-    });
-    if (existing) throw new RegularApplicationError(409, 'APPLICATION_ALREADY_EXISTS', `Pengajuan ${stage} pada periode ini sudah ada.`, existing);
+      select: regularAttemptSelect,
+      orderBy: { id: 'asc' },
+    }));
+    if (attempts.active) throw new RegularApplicationError(409, 'APPLICATION_ALREADY_EXISTS', `Pengajuan ${stage} pada periode ini sudah ada.`, { id: attempts.active.id });
+    if (attempts.reason) throw new RegularApplicationError(409, attempts.reason, 'Kesempatan mengajukan kembali pada periode ini sudah digunakan.');
     const isContinuation = input.pilihan_topik === 'LANJUT';
+    const { prerequisiteStage } = continuationPolicy(stage);
     if (isContinuation && (!source.topik_penelitian || source.topik_penelitian.mahasiswa_id !== student.id || source.versi_topik?.topik_penelitian_id !== source.topik_penelitian_id || !source.versi_topik?.judul_penelitian)) {
-      throw new RegularApplicationError(409, 'KP_TOPIC_UNAVAILABLE', 'Topik resmi KP untuk jalur LANJUT tidak tersedia.');
+      throw new RegularApplicationError(409, 'KP_TOPIC_UNAVAILABLE', `Topik resmi ${prerequisiteStage} untuk jalur LANJUT tidak tersedia.`);
     }
     if (isContinuation && input.tema_penelitian_id !== undefined && input.tema_penelitian_id !== source.topik_penelitian.tema_penelitian_id) {
-      throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME', 'Tema jalur LANJUT mengikuti pengajuan KP.');
+      throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME', `Tema jalur LANJUT mengikuti pengajuan ${prerequisiteStage}.`);
     }
     const topicId = isContinuation ? source.topik_penelitian_id : (await createApplicationTopic(tx, student.id, input.tema_penelitian_id)).id;
     const version = await createRegularTopicVersion(tx, topicId, input, isContinuation ? source.versi_topik : {});
@@ -476,10 +478,13 @@ export async function getOwnRegularHistory(db, userId, id, stage = 'ISCP') {
     }))
   };
 }
-async function saveIscpChanges(tx, studentId, row, input) {
+async function saveRegularChanges(tx, studentId, row, input, stage) {
   let topicId = row.topik_penelitian_id;
   if (input.tema_penelitian_id && input.tema_penelitian_id !== row.topik_penelitian.tema_penelitian_id) {
-    if (row.pilihan_topik !== 'BARU') throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME', 'Tema jalur LANJUT mengikuti KP.');
+    if (row.pilihan_topik !== 'BARU') {
+      throw new RegularApplicationError(422, 'INVALID_CONTINUATION_THEME',
+        `Tema jalur LANJUT mengikuti pengajuan ${continuationPolicy(stage).prerequisiteStage}.`);
+    }
     topicId = (await createApplicationTopic(tx, studentId, input.tema_penelitian_id)).id;
   }
   const changesTopic = topicId !== row.topik_penelitian_id || topicFields.some(key => Object.hasOwn(input, key) && input[key] !== row.versi_topik[key]);
@@ -503,7 +508,7 @@ export async function updateRegularDraft(db, userId, id, input, stage = 'ISCP') 
     const row = await ownedRegular(tx, userId, id, regularMutationSelect, student, stage);
     assertRegularEditable(row, stage);
     if (row.status_pengajuan !== 'DRAFT') throw new RegularApplicationError(409, 'APPLICATION_LOCKED', `Hanya draft ${stage} yang dapat diedit.`);
-    return saveIscpChanges(tx, student.id, row, input);
+    return saveRegularChanges(tx, student.id, row, input, stage);
   });
 }
 export function assertCompleteRegular(row, context, stage = 'ISCP') {
@@ -607,7 +612,7 @@ export async function reviseRegularAdministration(db, userId, id, input, stage =
       const before = input.kategori === 'BERKAS' ? row.versi_topik : row;
       const changed = Object.keys(changes).some(key => String(changes[key] ?? '') !== String(before[key] ?? ''));
       if (!changed) throw new RegularApplicationError(409, 'NO_REVISION', 'Tidak ada perubahan untuk disimpan.');
-      const updated = await saveIscpChanges(tx, student.id, row, changes);
+      const updated = await saveRegularChanges(tx, student.id, row, changes, stage);
       await auditRegularRevision(tx, userId, id, input.kategori, {
         versi_topik_id: row.versi_topik.id
       }, {

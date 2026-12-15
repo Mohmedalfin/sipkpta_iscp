@@ -1,6 +1,8 @@
 import { EXTENSION_CHOICES } from '../services/perpanjangan.js';
 
 const MAX_TEXT_LENGTH = 255;
+export const EXTENSION_INTEGRITY_STATEMENT =
+  'Saya menyatakan bahwa seluruh isian data dan berkas yang saya ajukan adalah benar, orisinal, serta memenuhi ketentuan akademik Program Studi.';
 
 export const EXTENSION_STATUS = Object.freeze({
   DRAFT: { label: 'Draf', tone: 'neutral' },
@@ -34,6 +36,11 @@ export const isEditable = (detail) => Boolean(detail) && !detail.status_pengerja
 export function withDocumentCodes(detail) {
   const codeById = new Map((detail?.requirements ?? []).map((rule) => [rule.id, rule.jenis_dokumen?.kode_jenis]));
   return (detail?.dokumen_pengajuan ?? []).map((doc) => ({ ...doc, kode_jenis: codeById.get(doc.persyaratan_pengajuan_id) }));
+}
+
+export function showsExtensionDocuments(detail) {
+  return detail.pilihan_topik === EXTENSION_CHOICES.BARU ||
+    Boolean(detail.requirements?.some((rule) => rule.is_wajib) || detail.dokumen_pengajuan?.length);
 }
 
 export function documentProgress(detail) {

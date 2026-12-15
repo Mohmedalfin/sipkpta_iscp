@@ -4,7 +4,10 @@ import { IconSpinner } from '../../common/Icons.jsx';
 import { primaryClass } from '../../common/WorkspaceUi.jsx';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
 import { EXTENSION_CHOICES, extensionErrorMessage, extensionRequirementsQuery } from '../../../services/perpanjangan.js';
-import { buildDraftPayload, researchForm, validateResearch } from '../../../utils/perpanjangan.js';
+import { buildDraftPayload, EXTENSION_INTEGRITY_STATEMENT, extensionChecklist, researchForm, validateResearch } from '../../../utils/perpanjangan.js';
+import ApplicationDocumentUploader from '../pengajuan-bersama/ApplicationDocumentUploader.jsx';
+import ApplicationEligibilityCard from '../pengajuan-bersama/ApplicationEligibilityCard.jsx';
+import ExtensionFormLayout from './ExtensionFormLayout.jsx';
 import ExtensionChoicePicker from './ExtensionChoicePicker.jsx';
 import ExtensionPreviousTopic from './ExtensionPreviousTopic.jsx';
 import ExtensionResearchForm from './ExtensionResearchForm.jsx';
@@ -15,7 +18,13 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
   const [form, setForm] = useState(() => researchForm(null));
   const [errors, setErrors] = useState({});
   const isNew = choice === EXTENSION_CHOICES.BARU;
-  const requirements = useQuery(extensionRequirementsQuery(stage, EXTENSION_CHOICES.BARU, isNew));
+  const requirements = useQuery(extensionRequirementsQuery(stage, choice));
+  const rules = requirements.data?.requirements ?? [];
+  const canSave = !requirements.isError && Boolean(requirements.data?.eligible);
+
+  const newTopicChecklist = isNew ? extensionChecklist({
+    pilihan_topik: EXTENSION_CHOICES.BARU, requirements: rules,
+  }, Object.keys(validateResearch(form)).length === 0) : [];
 
   const handleChange = (name, value) => {
     setForm((current) => ({ ...current, [name]: value }));
@@ -23,6 +32,7 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
   };
 
   const handleCreate = () => {
+    if (!canSave || createDraft.isPending) return;
     if (isNew) {
       const found = validateResearch(form);
       setErrors(found);
@@ -44,26 +54,43 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
           value={choice} onChange={setChoice} disabled={createDraft.isPending} />
       </div>
 
+      <ErrorBanner title="Persyaratan gagal dimuat" retrying={requirements.isFetching}
+        message={requirements.isError ? extensionErrorMessage(requirements.error) : requirements.data?.reasons?.[0]?.message ?? ''}
+        onRetry={() => requirements.refetch()} />
       {isNew ? (
-        <>
-          <ErrorBanner title="Daftar tema gagal dimuat" retrying={requirements.isFetching}
-            message={requirements.isError ? extensionErrorMessage(requirements.error) : ''}
-            onRetry={() => requirements.refetch()} />
+        <ExtensionFormLayout sidebar={
+          <ApplicationEligibilityCard checklistItems={newTopicChecklist}
+            integrityStatement={EXTENSION_INTEGRITY_STATEMENT}
+            setujuPernyataan={false} canDeclare={false}
+            canSave={canSave} onSaveDraft={handleCreate} isSaving={createDraft.isPending}
+            canSubmit={false} submitLabel={`Kirim Perpanjangan ${stage}`} />
+        }>
           <ExtensionResearchForm stage={stage} form={form} errors={errors} onChange={handleChange}
-            themes={requirements.data?.themes} disabled={createDraft.isPending || requirements.isPending} />
-        </>
+            themes={requirements.data?.themes} disabled={createDraft.isPending || !canSave} />
+          {requirements.isPending && (
+            <p role="status" className="rounded-xl border border-line bg-white p-5 text-sm text-secondary">
+              Memuat persyaratan berkas...
+            </p>
+          )}
+          {canSave && (
+            <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} requirements={rules}
+              editable disabled />
+          )}
+        </ExtensionFormLayout>
       ) : (
-        <ExtensionPreviousTopic stage={stage} title={eligibility.previousTopic?.title}
-          object={eligibility.previousTopic?.object} proposalName={eligibility.previousProposal?.fileName} />
-      )}
+        <>
+          <ExtensionPreviousTopic stage={stage} title={eligibility.previousTopic?.title}
+            object={eligibility.previousTopic?.object} proposalName={eligibility.previousProposal?.fileName} />
 
-      <div className="flex justify-end">
-        <button type="button" onClick={handleCreate} disabled={createDraft.isPending || (isNew && requirements.isPending)}
-          className={`${primaryClass} gap-2`}>
-          {createDraft.isPending && <IconSpinner className="size-4 animate-spin" />}
-          Buat Draf Perpanjangan
-        </button>
-      </div>
+          <div className="flex justify-end">
+            <button type="button" onClick={handleCreate} disabled={createDraft.isPending || !canSave}
+              className={`${primaryClass} gap-2`}>
+              {createDraft.isPending && <IconSpinner className="size-4 animate-spin" />}
+              Buat Draf Perpanjangan
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

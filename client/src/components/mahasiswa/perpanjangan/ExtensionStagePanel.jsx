@@ -2,6 +2,7 @@ import ErrorBanner from '../../common/ErrorBanner.jsx';
 import { extensionErrorMessage } from '../../../services/perpanjangan.js';
 import useExtensionStage from '../../../hooks/useExtensionStage.js';
 import StudentPageSkeleton from '../StudentPageSkeleton.jsx';
+import StudentPageState from '../StudentPageState.jsx';
 import ExtensionApplicationView from './ExtensionApplicationView.jsx';
 import ExtensionEligibilityPanel from './ExtensionEligibilityPanel.jsx';
 import ExtensionHistoryList from './ExtensionHistoryList.jsx';
@@ -19,18 +20,30 @@ export default function ExtensionStagePanel({ stage }) {
   }
 
   const hasApplication = state.applicationId !== null;
+  const showApplication = hasApplication && !state.waitingForSemester;
+  const { canViewSchedule, reasons = [] } = eligibility.data;
+  const completed = reasons.some(({ code }) => code === 'STAGE_COMPLETED');
+  const description = completed ? `${stage} sudah selesai.` : reasons.map(({ message }) => message).join(' ');
   return (
     <div className="space-y-6">
-      <ExtensionEligibilityPanel stage={stage} eligibility={eligibility.data} showReasons={!hasApplication} />
-      {hasApplication && detail.isError && (
+      {canViewSchedule ? (
+        <ExtensionEligibilityPanel stage={stage} eligibility={eligibility.data} showReasons={!showApplication} />
+      ) : (
+        <StudentPageState title={`Perpanjangan ${stage} ${completed ? 'Tidak Diperlukan' : 'Belum Tersedia'}`}
+          description={description} />
+      )}
+      {showApplication && detail.isPending && (
+        <StudentPageSkeleton page="pengajuan" label={`Memuat draf perpanjangan ${stage}`} />
+      )}
+      {showApplication && detail.isError && (
         <ErrorBanner title="Detail pengajuan gagal dimuat" message={extensionErrorMessage(detail.error)}
           onRetry={() => detail.refetch()} retrying={detail.isFetching} />
       )}
-      {hasApplication && detail.data && <ExtensionApplicationView stage={stage} detail={detail.data} actions={state} />}
+      {showApplication && detail.data && <ExtensionApplicationView stage={stage} detail={detail.data} actions={state} />}
       {!hasApplication && eligibility.data.eligible && (
         <ExtensionStartPanel stage={stage} eligibility={eligibility.data} createDraft={state.createDraft} />
       )}
-      <ExtensionHistoryList stage={stage} items={(list.data?.items ?? []).filter((item) => item.id !== state.applicationId)} />
+      <ExtensionHistoryList stage={stage} items={(list.data?.items ?? []).filter((item) => !showApplication || item.id !== state.applicationId)} />
     </div>
   );
 }

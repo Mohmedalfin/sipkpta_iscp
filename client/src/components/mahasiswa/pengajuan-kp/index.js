@@ -9,5 +9,4 @@ export { default as KpGeneralForm } from './KpGeneralForm.jsx';
 export { default as KpDocumentUploader } from './KpDocumentUploader.jsx';
 export { default as KpChecklistSidebar } from './KpChecklistSidebar.jsx';
 export { default as KpApplicationTracker } from './KpApplicationTracker.jsx';
-export { default as KpProposalRevisionModal } from './KpProposalRevisionModal.jsx';
 export { default as KpAdministrativeRevision } from './KpAdministrativeRevision.jsx';

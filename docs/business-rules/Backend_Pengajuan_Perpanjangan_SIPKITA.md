@@ -21,7 +21,7 @@ Perpanjangan adalah mekanisme mahasiswa mengambil kembali tahapan akademik yang 
 | ID | Ketentuan |
 |---|---|
 | PER-01 | Berlaku untuk KP, ISCP, dan TA yang belum selesai; tahap akademik tetap sama pada perpanjangan. |
-| PER-02 | Perpanjangan dilakukan pada periode akademik berikutnya yang sah, bukan penambahan waktu dalam semester yang sama. |
+| PER-02 | Perpanjangan dilakukan setelah tanggal akhir semester asal lewat (WIB) dan tahap belum selesai. Selama semester asal berjalan, mahasiswa melihat informasi bahwa bimbingan masih berlangsung. Pendaftaran efektif dimulai paling cepat pukul 00.00 WIB pada tanggal mulai semester tujuan, mengikuti jadwal Admin Prodi jika jadwal dibuka lebih lambat. |
 | PER-03 | Perpanjangan pertama boleh menggunakan judul lama (`LANJUT`) atau judul baru (`BARU`). |
 | PER-04 | Perpanjangan kedua dan seterusnya wajib menggunakan judul/topik baru. Berdasarkan aturan terdokumentasi sebelumnya, judul/topik tidak boleh mengulang penelitian dalam riwayat tahap yang sama; validasi substansi menjadi kewenangan akademik, bukan sekadar perbandingan teks. |
 | PER-05 | Judul lama menggunakan referensi topik, versi judul, dan proposal sebelumnya; tidak wajib mengunggah proposal baru dan tidak melalui review ulang. |
@@ -40,7 +40,7 @@ Perpanjangan adalah mekanisme mahasiswa mengambil kembali tahapan akademik yang 
 ### A. Mahasiswa dan eligibility
 
 1. Mahasiswa membuka Perpanjangan. Backend menemukan pengajuan terakhir pada tahap yang sama miliknya yang telah disetujui tetapi belum selesai.
-2. Validasi periode tujuan berikutnya, jadwal aktif, prasyarat tahap, batas kesempatan, histori penyelesaian, dan tidak adanya pengajuan lain yang bertentangan. Backend menghitung nomor perpanjangan serta pilihan judul yang diizinkan. Jangan mencari kandidat hanya berdasarkan ketiadaan ACC tanpa memeriksa status pengajuan asal.
+2. Validasi periode tujuan berikutnya, jadwal aktif, prasyarat tahap, batas kesempatan, histori penyelesaian, dan tidak adanya pengajuan lain yang bertentangan. Backend menghitung nomor perpanjangan serta pilihan judul yang diizinkan. Tampilkan jadwal hanya setelah kelayakan selain waktu dan minimal satu jalur valid terverifikasi, atau ketika permohonan yang sudah ada perlu ditampilkan. Jangan mencari kandidat hanya berdasarkan ketiadaan ACC tanpa memeriksa status pengajuan asal.
 3. Tampilkan data asal: periode, tema, judul, objek, proposal, pembimbing, dan nomor perpanjangan. Jika tidak layak, kembalikan alasan terstruktur; jika sudah memiliki draft/permohonan, kembalikan referensinya agar dapat dilanjutkan sesuai status.
 4. Mahasiswa memilih judul lama atau baru sesuai eligibility. Buat draft `Pengajuan` pada periode baru. Judul lama mengambil referensi resmi dari server; judul baru membuat topik/versi sendiri. Jangan menerima perubahan identitas pemilik, tahap, periode, atau referensi historis secara bebas dari client.
 5. Muat persyaratan sesuai periode, tahap, jenis pengajuan, dan pilihan topik; unggah dokumen wajib. Untuk judul baru, proposal baru tetap wajib meskipun konfigurasi administratif keliru.

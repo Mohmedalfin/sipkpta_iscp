@@ -1,272 +1,150 @@
-import { useState } from 'react';
-import {
-  IconArrowRight,
-  IconCheckCircle,
-  IconExclamationTriangle,
-  IconSpinner,
-} from '../../common/Icons.jsx';
+﻿import { useEffect, useId, useRef, useState } from 'react';
 import { useToast } from '../../../context/ToastContext.jsx';
+import {
+  academicRevisionPayload, academicRevisionValues, changedFields, revisionDocuments,
+  revisionTopicValues, submitAdministrativeRevision, validateRevisionPdf,
+} from '../../../utils/administrativeRevision.js';
+import { CorrectionHeading, CorrectionSubmit } from '../../common/CorrectionUi.jsx';
+import { IconClipboardCheck, IconClock } from '../../common/Icons.jsx';
+import { AdministrativeAcademicFields, AdministrativeDocumentFields } from './AdministrativeRevisionFields.jsx';
 
-/**
- * Komponen Formulir Perbaikan Administratif ISCP (Berkas / Nilai)
- * Dipicu ketika status pemeriksaan Admin Prodi bernilai 'BELUM_OK'
- * 
- * @param {object} props
- * @param {object} props.detail - Detail pengajuan ISCP aktif
- * @param {Function} props.onSuccess - Callback setelah perbaikan berhasil dikirim
- */
-export default function ApplicationAdministrativeRevision({ detail, onSuccess, stage = 'ISCP', reviseAdministration }) {
+const REVISION_REQUIRED = 'BELUM_OK';
+
+export default function ApplicationAdministrativeRevision({ stage, detail, requirements, api, errorMessage, onRefresh }) {
   const toast = useToast();
+  const heading = useId();
+  const instructions = useId();
+  const [academic, setAcademic] = useState(() => academicRevisionValues(detail));
+  const [topic, setTopic] = useState(() => revisionTopicValues(detail.versi_topik));
+  const [files, setFiles] = useState({});
+  const [fileErrors, setFileErrors] = useState({});
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState([]);
+  const progress = useRef({ uploaded: new Map(), saved: {}, sent: new Set() });
+  const isSending = useRef(false);
+  const statusBerkas = detail.status_pemeriksaan_berkas;
+  const statusNilai = detail.status_pemeriksaan_akademik;
+  const previousStatus = useRef({ BERKAS: statusBerkas, NILAI: statusNilai });
 
-  const isBerkasRevision = detail.status_pemeriksaan_berkas === 'BELUM_OK';
-  const isNilaiRevision = detail.status_pemeriksaan_akademik === 'BELUM_OK';
-
-  const [savingCategory, setSavingCategory] = useState(null);
-  const [submittingCategory, setSubmittingCategory] = useState(null);
-
-  // Local state for academic revision
-  const [academicFields, setAcademicFields] = useState({
-    ipk_saat_pengajuan: detail.ipk_saat_pengajuan ?? '',
-    jumlah_sks_saat_pengajuan: detail.jumlah_sks_saat_pengajuan ?? '',
-    memiliki_nilai_de: detail.memiliki_nilai_de ?? false,
-    daftar_mk_nilai_de: detail.daftar_mk_nilai_de ?? '',
-  });
-  const [academicSaved, setAcademicSaved] = useState(false);
-
-  if (!isBerkasRevision && !isNilaiRevision) return null;
-
-  // Handle Simpan Perubahan Nilai
-  const handleSaveAcademicChanges = async () => {
-    setSavingCategory('NILAI');
-    try {
-      await reviseAdministration(detail.id, {
-        aksi: 'SIMPAN',
-        kategori: 'NILAI',
-        fields: {
-          ipk_saat_pengajuan: Number(academicFields.ipk_saat_pengajuan),
-          jumlah_sks_saat_pengajuan: Number(academicFields.jumlah_sks_saat_pengajuan),
-          memiliki_nilai_de: academicFields.memiliki_nilai_de,
-          daftar_mk_nilai_de: academicFields.memiliki_nilai_de
-            ? academicFields.daftar_mk_nilai_de?.trim() || null
-            : null,
-        },
-      });
-      setAcademicSaved(true);
-      toast.success('Perubahan data akademik berhasil disimpan.');
-    } catch (err) {
-      toast.error(err?.message || 'Gagal menyimpan perubahan nilai.');
-    } finally {
-      setSavingCategory(null);
+  useEffect(() => {
+    const statuses = { BERKAS: statusBerkas, NILAI: statusNilai };
+    const reopened = Object.keys(statuses).filter((category) =>
+      statuses[category] === REVISION_REQUIRED && previousStatus.current[category] !== REVISION_REQUIRED);
+    previousStatus.current = statuses;
+    if (!reopened.length) return;
+    for (const category of reopened) {
+      progress.current.sent.delete(category);
+      delete progress.current.saved[category];
     }
-  };
-
-  // Handle Kirim Perbaikan Resmi ke Admin Prodi
-  const handleSubmitRevision = async (kategori) => {
-    setSubmittingCategory(kategori);
-    try {
-      await reviseAdministration(detail.id, {
-        aksi: 'KIRIM',
-        kategori,
-      });
-      toast.success(`Perbaikan ${kategori === 'BERKAS' ? 'berkas' : 'nilai'} berhasil dikirim ke Admin Prodi.`);
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      toast.error(err?.message || `Gagal mengirim perbaikan ${kategori}. Pastikan perubahan telah disimpan.`);
-    } finally {
-      setSubmittingCategory(null);
+    if (reopened.includes('BERKAS')) {
+      progress.current.uploaded.clear();
+      setFiles({});
+      setFileErrors({});
+      setTopic(revisionTopicValues(detail.versi_topik));
     }
-  };
+    if (reopened.includes('NILAI')) setAcademic(academicRevisionValues(detail));
+    setSent((current) => current.filter((category) => !reopened.includes(category)));
+    setFailure('');
+  }, [detail, statusBerkas, statusNilai]);
 
+  const isSubmitted = detail.status_pengajuan === 'DIAJUKAN';
+  const mayCorrectDocuments = isSubmitted || (stage !== 'KP' && detail.status_pengajuan === 'ACC' &&
+    !detail.finalisasi?.pembimbing && !['SELESAI', 'DITUTUP'].includes(detail.status_pengerjaan));
+  const openBerkas = mayCorrectDocuments && statusBerkas === REVISION_REQUIRED && !sent.includes('BERKAS');
+  const openNilai = isSubmitted && statusNilai === REVISION_REQUIRED && !sent.includes('NILAI');
+  const pendingReview = (status) => ['BELUM_OK', 'BELUM_DIPERIKSA'].includes(status);
+  const isWaiting = !openBerkas && !openNilai && mayCorrectDocuments &&
+    ((sent.includes('BERKAS') && pendingReview(statusBerkas)) || (sent.includes('NILAI') && pendingReview(statusNilai)));
+  if ((detail.jenis_pengajuan && detail.jenis_pengajuan !== 'REGULER') || (!openBerkas && !openNilai && !isWaiting)) return null;
+
+  const rows = openBerkas ? revisionDocuments(detail, requirements ?? detail.persyaratan ?? [], stage) : [];
+  const fileEntries = rows.filter((row) => files[row.code]).map((row) => [row.code, files[row.code]]);
+  const academicPayload = academicRevisionPayload(academic, stage);
+  const topicPayload = Object.fromEntries(Object.entries(topic).map(([key, value]) => [key, value.trim()]));
+  const initialTopic = revisionTopicValues(detail.versi_topik);
+  const hasTopicChanges = stage === 'KP' && Object.keys(changedFields(topicPayload, initialTopic)).length > 0;
+  const fields = {
+    BERKAS: stage === 'KP' ? changedFields(topicPayload, { ...initialTopic, ...progress.current.saved.BERKAS }) : {},
+    NILAI: changedFields(academicPayload, { ...detail, ...progress.current.saved.NILAI }),
+  };
+  const pendingDocuments = openBerkas && (
+    rows.some((row) => fileErrors[row.code]) ? 'Pilih berkas PDF yang valid.'
+      : rows.some((row) => row.needsReplacement && !files[row.code]) ? 'Ganti atau unggah berkas yang ditandai.'
+      : hasTopicChanges && Object.values(topicPayload).some((value) => !value) ? 'Lengkapi data usulan KP.'
+      : !fileEntries.length && !Object.keys(fields.BERKAS).length && !progress.current.saved.BERKAS
+        ? 'Perbaiki berkas atau data usulan sesuai catatan Admin Prodi.' : ''
+  );
+  const pendingAcademic = openNilai && (
+    !academicPayload ? 'Lengkapi data akademik dengan benar.'
+      : !Object.keys(fields.NILAI).length && !progress.current.saved.NILAI ? 'Perbarui data akademik.' : ''
+  );
+  const pending = [pendingDocuments, pendingAcademic].filter(Boolean);
+
+  function selectFile(row, file) {
+    const error = validateRevisionPdf(file, row.maxMb);
+    setFileErrors((current) => ({ ...current, [row.code]: error }));
+    setFiles((current) => ({ ...current, [row.code]: error ? null : file }));
+    setFailure('');
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending.length || isSending.current) return;
+    const categories = [openBerkas && 'BERKAS', openNilai && 'NILAI'].filter(Boolean);
+    if (!categories.length) return;
+    isSending.current = true;
+    setBusy(true);
+    setFailure('');
+    try {
+      await submitAdministrativeRevision({ id: detail.id, fileEntries, fields, categories, api, progress: progress.current });
+      toast.success('Perbaikan berhasil dikirim ke Admin Prodi.');
+    } catch (error) {
+      setFailure(errorMessage(error, 'Perbaikan belum dapat dikirim. Coba lagi.'));
+    } finally {
+      if (progress.current.sent.size) setSent([...progress.current.sent]);
+      try {
+        await onRefresh();
+      } finally {
+        isSending.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  // Ruang gulir di akhir halaman menjaga tombol kirim di atas widget Bantuan Admin Prodi.
   return (
-    <div className="space-y-4">
-      {/* 1. Panel Perbaikan Berkas */}
-      {isBerkasRevision && (
-        <section
-          aria-labelledby="revisi-berkas-heading"
-          className="rounded-xl border border-line bg-amber-50/70 p-5 shadow-2xs space-y-3.5"
-        >
-          <div className="flex items-start gap-2.5">
-            <IconExclamationTriangle className="size-5 shrink-0 text-amber-600 mt-0.5" />
-            <div>
-              <h3 id="revisi-berkas-heading" className="text-sm font-bold text-amber-950">
-                Perbaikan Berkas Persyaratan Diperlukan
-              </h3>
-              <p className="mt-0.5 text-xs text-amber-900 leading-relaxed">
-                Admin Program Studi meminta perbaikan pada berkas pengajuan {stage} Anda. Silakan periksa berkas yang ditandai <strong>Perlu Revisi</strong> pada seksi Dokumen di bawah, unggah dokumen revisi, lalu kirimkan konfirmasi perbaikan.
-              </p>
+    <form aria-labelledby={heading} onSubmit={submit}
+      className={`overflow-hidden rounded-xl border border-line bg-white shadow-2xs ${isWaiting ? '' : 'mb-20'}`}>
+      <CorrectionHeading icon={IconClipboardCheck} id={heading} title="Perbaikan administrasi"
+        description={isWaiting ? undefined : 'Ikuti catatan Admin Prodi pada bagian yang perlu diperbaiki.'}
+        badge={<span className={isWaiting
+          ? 'rounded-md bg-white px-2 py-1 text-xs font-medium text-brand-pressed'
+          : 'rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900'}>
+          {isWaiting ? 'Menunggu pemeriksaan ulang' : 'Perlu perbaikan'}
+        </span>} />
+      {isWaiting ? (
+        <p role="status" className="flex items-start gap-2 px-4 py-4 text-sm text-secondary sm:px-6">
+          <IconClock className="mt-0.5 size-4 shrink-0 text-brand" />
+          Perbaikan sudah dikirim. Admin Prodi akan memeriksa kembali pengajuan Anda.
+        </p>
+      ) : (
+        <>
+          {openBerkas && <AdministrativeDocumentFields note={detail.catatan_pemeriksaan_berkas} documents={rows}
+            files={files} errors={fileErrors} uploaded={progress.current.uploaded} busy={busy} onSelect={selectFile}
+            topic={stage === 'KP' ? topic : null} onTopic={(key, value) => setTopic((current) => ({ ...current, [key]: value }))} />}
+          {openNilai && <AdministrativeAcademicFields note={detail.catatan_pemeriksaan_akademik}
+            values={academic} busy={busy} onChange={(key, value) => setAcademic((current) => ({ ...current, [key]: value }))} />}
+          <div className="space-y-2 px-4 py-4 sm:px-6">
+            {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p id={instructions} className="text-xs text-secondary">{pending.join(' ') || 'Perbaikan siap dikirim ke Admin Prodi.'}</p>
+              <div className="ml-auto"><CorrectionSubmit busy={busy} disabled={pending.length > 0}
+                describedBy={instructions}>Kirim perbaikan</CorrectionSubmit></div>
             </div>
           </div>
-
-          {detail.catatan_pemeriksaan_berkas && (
-            <div className="rounded-lg border border-amber-300/80 bg-white/80 p-3 text-xs text-amber-950">
-              <strong className="text-ink">Catatan Admin Prodi:</strong> {detail.catatan_pemeriksaan_berkas}
-            </div>
-          )}
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              disabled={submittingCategory === 'BERKAS'}
-              onClick={() => handleSubmitRevision('BERKAS')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {submittingCategory === 'BERKAS' ? (
-                <>
-                  <IconSpinner className="size-3.5 animate-spin text-white" />
-                  <span>Mengirim Perbaikan Berkas...</span>
-                </>
-              ) : (
-                <>
-                  <IconArrowRight className="size-3.5" />
-                  <span>Kirim Perbaikan Berkas ke Admin</span>
-                </>
-              )}
-            </button>
-          </div>
-        </section>
+        </>
       )}
-
-      {/* 2. Panel Perbaikan Nilai & Akademik */}
-      {isNilaiRevision && (
-        <section
-          aria-labelledby="revisi-nilai-heading"
-          className="rounded-xl border border-amber-300 bg-amber-50/70 p-5 shadow-2xs space-y-3.5"
-        >
-          <div className="flex items-start gap-2.5">
-            <IconExclamationTriangle className="size-5 shrink-0 text-amber-600 mt-0.5" />
-            <div>
-              <h3 id="revisi-nilai-heading" className="text-sm font-bold text-amber-950">
-                Perbaikan Data Akademik & Nilai Diperlukan
-              </h3>
-              <p className="mt-0.5 text-xs text-amber-900 leading-relaxed">
-                Admin Program Studi meminta koreksi pada isian IPK, jumlah SKS, atau status nilai D/E Anda.
-              </p>
-            </div>
-          </div>
-
-          {detail.catatan_pemeriksaan_akademik && (
-            <div className="rounded-lg border border-amber-300/80 bg-white/80 p-3 text-xs text-amber-950">
-              <strong className="text-ink">Catatan Admin Prodi:</strong> {detail.catatan_pemeriksaan_akademik}
-            </div>
-          )}
-
-          {/* Form Koreksi Nilai */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 rounded-lg border border-amber-200 bg-white p-4 text-xs">
-            <div>
-              <label className="block font-semibold text-ink">IPK Saat Pengajuan</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                max="4"
-                value={academicFields.ipk_saat_pengajuan}
-                onChange={(e) => {
-                  setAcademicFields((p) => ({ ...p, ipk_saat_pengajuan: e.target.value }));
-                  setAcademicSaved(false);
-                }}
-                className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-ink focus:border-brand focus:outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold text-ink">Jumlah SKS Lulus</label>
-              <input
-                type="number"
-                min="0"
-                max="200"
-                value={academicFields.jumlah_sks_saat_pengajuan}
-                onChange={(e) => {
-                  setAcademicFields((p) => ({ ...p, jumlah_sks_saat_pengajuan: e.target.value }));
-                  setAcademicSaved(false);
-                }}
-                className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-ink focus:border-brand focus:outline-hidden"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <span className="block font-semibold text-ink mb-1.5">Mata Kuliah Nilai D atau E</span>
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={academicFields.memiliki_nilai_de === false}
-                    onChange={() => {
-                      setAcademicFields((p) => ({ ...p, memiliki_nilai_de: false, daftar_mk_nilai_de: '' }));
-                      setAcademicSaved(false);
-                    }}
-                    className="size-3.5 text-brand"
-                  />
-                  <span>Tidak Ada</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={academicFields.memiliki_nilai_de === true}
-                    onChange={() => {
-                      setAcademicFields((p) => ({ ...p, memiliki_nilai_de: true }));
-                      setAcademicSaved(false);
-                    }}
-                    className="size-3.5 text-brand"
-                  />
-                  <span>Ada Nilai D / E</span>
-                </label>
-              </div>
-            </div>
-
-            {academicFields.memiliki_nilai_de && (
-              <div className="sm:col-span-2">
-                <label className="block font-semibold text-ink">Daftar Mata Kuliah Nilai D/E</label>
-                <textarea
-                  rows={2}
-                  value={academicFields.daftar_mk_nilai_de}
-                  onChange={(e) => {
-                    setAcademicFields((p) => ({ ...p, daftar_mk_nilai_de: e.target.value }));
-                    setAcademicSaved(false);
-                  }}
-                  className="mt-1 w-full rounded border border-line px-2.5 py-1.5 text-ink focus:border-brand focus:outline-hidden"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              disabled={savingCategory === 'NILAI'}
-              onClick={handleSaveAcademicChanges}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-50 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {savingCategory === 'NILAI' ? (
-                <>
-                  <IconSpinner className="size-3.5 animate-spin text-amber-700" />
-                  <span>Menyimpan Perubahan...</span>
-                </>
-              ) : (
-                <span>Simpan Perubahan Nilai</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              disabled={submittingCategory === 'NILAI' || !academicSaved}
-              onClick={() => handleSubmitRevision('NILAI')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {submittingCategory === 'NILAI' ? (
-                <>
-                  <IconSpinner className="size-3.5 animate-spin text-white" />
-                  <span>Mengirim Perbaikan Nilai...</span>
-                </>
-              ) : (
-                <>
-                  <IconArrowRight className="size-3.5" />
-                  <span>Kirim Perbaikan Nilai ke Admin</span>
-                </>
-              )}
-            </button>
-          </div>
-        </section>
-      )}
-    </div>
+    </form>
   );
 }

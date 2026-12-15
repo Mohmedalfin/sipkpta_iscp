@@ -44,7 +44,7 @@ const bundled = await build({
 
 const code = bundled.outputFiles[0].text;
 const encoded = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
-const { KAPRODI_NAVIGATION, getBreadcrumb } = await import(encoded);
+const { ADMIN_PRODI_NAVIGATION, KAPRODI_NAVIGATION, getBreadcrumb } = await import(encoded);
 
 test('KAPRODI_NAVIGATION menyediakan akses langsung ke penugasan dosen', () => {
   const groupNames = KAPRODI_NAVIGATION.map((g) => g.group);
@@ -120,4 +120,21 @@ test('breadcrumb detail Reviewer kembali ke filter dosen pada halaman kuota', ()
     { label: 'Kuota Reviewer', to: workspace + '/kuota?tahap=ISCP&periode=10&cakupan=GABUNGAN&q=dosen&page=2' },
     { label: 'Detail penugasan' },
   ]);
+});
+
+test('Persyaratan dan Fitur memiliki sembilan submenu dan menandai satu tab berdasarkan URL', () => {
+  const menu = ADMIN_PRODI_NAVIGATION.flatMap((group) => group.items)
+    .find(({ key }) => key === 'academicSettings');
+  assert.equal(menu.type, 'accordion');
+  assert.equal(menu.expandWhenCollapsed, true);
+  const [pathname] = menu.activePrefixes;
+  const tabKeys = ['periode', 'jadwal', 'kurikulum', 'tahap', 'dokumen', 'persyaratan', 'iscp', 'ta', 'perpanjangan'];
+  assert.deepEqual(menu.children.map(({ to }) => to), tabKeys.map((key) => pathname + '?tab=' + key));
+  const active = (search, path = pathname) => menu.children.filter((item) => item.isActive({ pathname: path, search }));
+  for (const key of tabKeys) {
+    assert.deepEqual(active('?tab=' + key + '&tahapPerpanjangan=TA').map(({ to }) => to), [pathname + '?tab=' + key]);
+  }
+  assert.equal(active('')[0].label, 'Periode Akademik');
+  assert.equal(active('?tab=invalid')[0].label, 'Periode Akademik');
+  assert.deepEqual(active('?tab=periode', '/admin-prodi/dashboard'), []);
 });

@@ -1,3 +1,4 @@
+import { ACADEMIC_SETTINGS_QUERY, academicSettingsQueryAffected } from './academicSettingsQueries.js';
 import { REVIEWER_DETAIL_FAMILY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
 
 export const BIMBINGAN_QUERY = Object.freeze({
@@ -30,6 +31,12 @@ const families = ['kp-reviews', 'kp-detail', 'admin-kp-list', 'kaprodi-kp-list',
 
 const applicationChanges = ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated'];
 export const STUDENT_DASHBOARD_QUERY = 'student-dashboard';
+export const STUDENT_EXTENSION_QUERY = Object.freeze({
+  eligibility: 'perpanjangan-eligibility',
+  requirements: 'perpanjangan-requirements',
+});
+const extensionEligibilityFamilies = new Set(Object.values(STUDENT_EXTENSION_QUERY));
+const prerequisiteStages = { ISCP: 'KP', TA: 'ISCP' };
 const iscpFamilies = new Set(['iscp-student-list', 'iscp-student-detail', 'iscp-history',
   'iscp-eligibility', ADMIN_ISCP_LIST_QUERY, 'iscp-admin-detail', 'iscp-assignment-list', 'iscp-assignment-detail',
   'iscp-supervisor-list', 'iscp-supervisor-detail',
@@ -50,6 +57,7 @@ export function detailCacheOptions(queryKey) {
 export function shouldSyncOnInitialRealtimeConnection({ queryKey, state }, events) {
   const [family, , , applicationIds] = queryKey;
   const isGuidanceRead = family === STUDENT_DASHBOARD_QUERY || studentGuidanceFamilies.has(family) ||
+    extensionEligibilityFamilies.has(family) || family === ACADEMIC_SETTINGS_QUERY ||
     family === BIMBINGAN_SUPERVISOR_QUERY.roster || family === BIMBINGAN_SUPERVISOR_QUERY.student ||
     (family === BIMBINGAN_SUPERVISOR_QUERY.list && Array.isArray(applicationIds));
   const isInitialRead = isGuidanceRead && state.data === undefined && state.fetchStatus === 'fetching';
@@ -57,6 +65,9 @@ export function shouldSyncOnInitialRealtimeConnection({ queryKey, state }, event
 }
 
 export function isRealtimeQuery(key, events = null, data) {
+  if (key[0] === ACADEMIC_SETTINGS_QUERY) {
+    return !events || events.some((event) => academicSettingsQueryAffected(key, event));
+  }
   if (key[0] === 'kaprodi-supervisor-guidance' || key[0] === 'kaprodi-reviewer-quota-assignments') {
     return !events || events.some((event) =>
       event.type === 'pengajuan.assignment.updated' &&
@@ -100,9 +111,20 @@ export function isRealtimeQuery(key, events = null, data) {
       (event.type === 'pengajuan.assignment.updated' || event.type === 'pengajuan.administration.updated' ||
         stage !== 'KP' && ['pengajuan.review.updated', 'bimbingan.updated'].includes(event.type)));
   }
+  if (extensionEligibilityFamilies.has(key[0])) {
+    const [, stage] = key;
+    return !events || events.some((event) => {
+      const eventStage = event.tahap ?? 'KP';
+      if (event.type === 'bimbingan.updated') {
+        return eventStage === stage || eventStage === prerequisiteStages[stage];
+      }
+      return eventStage === stage &&
+        ['pengajuan.administration.updated', 'pengajuan.assignment.updated'].includes(event.type);
+    });
+  }
   if (key[0] === STUDENT_DASHBOARD_QUERY) {
     const [, stage, source] = key;
-    const prerequisite = source === 'eligibility' ? { ISCP: 'KP', TA: 'ISCP' }[stage] : undefined;
+    const prerequisite = source === 'eligibility' ? prerequisiteStages[stage] : undefined;
     return !events || events.some((event) => {
       const eventStage = event.tahap ?? 'KP';
       if (eventStage === prerequisite) return event.type === 'bimbingan.updated';

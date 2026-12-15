@@ -28,7 +28,7 @@ import {
 const initialFilters = { page: 1, limit: 20, periode: '', pilihan_topik: '', is_wajib: '' };
 
 export default function ContinuationRequirementsPanel({
-  stageCode, sourceStage, stages, periods, jenisPengajuan = 'REGULER', onChanged,
+  stageCode, sourceStage, stages, periods, jenisPengajuan = 'REGULER', onRequirementsRefresh,
 }) {
   const toast = useToast();
   const [filters, setFilters] = useState(initialFilters);
@@ -57,9 +57,9 @@ export default function ContinuationRequirementsPanel({
   const list = useAcademicSettingsList('requirements', query, { enabled: Boolean(stage) });
   const refreshAll = () => {
     list.refresh();
-    onChanged?.();
+    onRequirementsRefresh?.();
   };
-  const form = useAcademicSettingsEditor('requirements', refreshAll, toast);
+  const form = useAcademicSettingsEditor('requirements', toast);
 
   const displayItems = list.data;
 
@@ -134,7 +134,7 @@ export default function ContinuationRequirementsPanel({
     periods.refresh();
     documents.refresh();
     if (needsProposalSearch) proposalSearch.refresh();
-    if (stage) list.refresh();
+    if (stage) refreshAll();
   };
   const referenceError = periods.error || stages.error || documents.error || proposalSearch.error;
   const referenceLoading = periods.loading || stages.loading || documents.loading || proposalSearch.loading;
@@ -289,7 +289,7 @@ export default function ContinuationRequirementsPanel({
         onRetry={list.refresh}
       />
 
-      {!list.loading && !list.error && displayItems.length > 0 && (
+      {!list.loading && displayItems.length > 0 && (
         <ContinuationRequirementsTable isExtension={isExtension} items={displayItems} stageCode={stageCode} sourceStage={sourceStage}
           periodName={periodName} ready={ready} onEdit={edit} pagination={list.pagination}
           onPage={(page) => setFilters((current) => ({ ...current, page }))} />

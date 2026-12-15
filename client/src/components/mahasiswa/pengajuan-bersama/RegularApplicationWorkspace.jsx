@@ -6,7 +6,6 @@ import StudentPageSkeleton from "../StudentPageSkeleton.jsx";
 import ConfirmDialog from "../../common/ConfirmDialog.jsx";
 import {
   ApplicationAdministrativeRevision,
-  ApplicationHistory,
   ApplicationTracker,
   ApplicationChecklistSidebar,
   ApplicationDocumentUploader,
@@ -23,6 +22,7 @@ import {
 } from "../../../utils/iscpForm.js";
 import { canEditApplicationDraft, selectApplicationPath } from "../../../utils/iscpForm.js";
 import useStageReviews from "../../../hooks/useStageReviews.js";
+import { ApplicationRejection, isRegularApplicationRejected, RetryBackButton } from './ApplicationRejection.jsx';
 import { useToast } from "../../../context/ToastContext.jsx";
 
 const INITIAL_FORM_STATE = Object.freeze({
@@ -71,7 +71,14 @@ export default function RegularApplicationWorkspace({ config }) {
   // Data Master & Kelayakan
   const [eligibility, setEligibility] = useState(cachedPage?.eligibility ?? null);
   const [activePengajuan, setActivePengajuan] = useState(cachedPage?.detail ?? null);
-  const isSubmittedState = Boolean(activePengajuan && activePengajuan.status_pengajuan !== 'DRAFT');
+  const [retryId, setRetryId] = useState(null);
+  const activePeriodInfo = selectIscpPeriod(eligibility?.[periodsKey]);
+  const rejected = isRegularApplicationRejected(activePengajuan);
+  const canRetry = rejected && activePeriodInfo?.can_create === true &&
+    activePeriodInfo.penolakan_terakhir?.id === activePengajuan.id;
+  const retrying = canRetry && retryId === activePengajuan.id;
+  const draftApplication = retrying ? null : activePengajuan;
+  const isSubmittedState = Boolean(draftApplication && draftApplication.status_pengajuan !== 'DRAFT');
 
   // State Formulir
   const [pilihanTopik, setPilihanTopik] = useState(() =>
@@ -87,7 +94,6 @@ export default function RegularApplicationWorkspace({ config }) {
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [proposalRevisionModalOpen, setProposalRevisionModalOpen] =
     useState(false);
-  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const taDetailQuery = useQuery({
     queryKey: ['ta-student-detail', activePengajuan?.id],
     queryFn: ({ signal }) => api.getDetail(activePengajuan.id, { signal }),
@@ -122,7 +128,8 @@ export default function RegularApplicationWorkspace({ config }) {
 
       const { selected } = selectIscpApplication(applicationsRes, periodId);
 
-      const selectedId = (isTa ? activePeriod?.pengajuan_id : null) ?? selected?.id;
+      const selectedId = activePeriod?.pengajuan_id ?? selected?.id ??
+        (!activePeriod?.can_create ? applicationsRes.find(isRegularApplicationRejected)?.id : null);
       const detail = selectedId ? await api.getDetail(selectedId, { signal }) : null;
       if (signal.aborted) return;
 
@@ -132,7 +139,7 @@ export default function RegularApplicationWorkspace({ config }) {
       queryClient.setQueryData(pageKey, { eligibility: eligibilityRes, detail });
 
       const sameDraft = (detail?.id ?? null) === (activePengajuan?.id ?? null);
-      if (draftIsDirty.current && sameDraft && (!detail || detail.status_pengajuan === "DRAFT")) return;
+      if (draftIsDirty.current && sameDraft && (!detail || detail.status_pengajuan === "DRAFT" || retrying)) return;
       draftIsDirty.current = false;
       setPilihanTopik(detail?.pilihan_topik ?? selectApplicationPath(eligibilityRes, activePeriod, true));
       setFormData(applicationDraftForm(eligibilityRes, detail));
@@ -164,7 +171,7 @@ export default function RegularApplicationWorkspace({ config }) {
   // Handler Ganti Jalur Topik (LANJUT vs BARU)
   const handleSelectPilihanTopik = (jalur) => {
     if (jalur === pilihanTopik) return;
-    if (activePengajuan?.id) {
+    if (draftApplication?.id) {
       toast.warning(`Jalur pengajuan ${stage} sudah ditetapkan saat draf dibuat.`);
       return;
     }
@@ -185,24 +192,40 @@ export default function RegularApplicationWorkspace({ config }) {
   };
 
   // Menentukan periode aktif saat ini
-  const activePeriodInfo = selectIscpPeriod(eligibility?.[periodsKey]);
   const isPeriodOpen = Boolean(
     activePeriodInfo?.is_open ?? activePeriodInfo?.can_create,
   );
   const activePeriodId = activePeriodInfo?.periode?.id || null;
+  const nextOpening = (eligibility?.[periodsKey] ?? [])
+    .filter((period) => period.reason_code === 'JADWAL_BELUM_DIBUKA')
+    .map((period) => period.tanggal_buka).sort()[0];
   const pengajuanPrasyaratId = eligibility?.[sourceKey] || null;
   const hasPrerequisite = Boolean(eligibility?.[prerequisiteKey]);
   const canSave = canEditApplicationDraft({
-    application: activePengajuan,
+    application: draftApplication,
     period: activePeriodInfo,
     hasPrerequisite,
     path: pilihanTopik,
   });
 
+  function startRetry() {
+    const currentPath = activePengajuan.pilihan_topik;
+    const path = activePeriodInfo.can_create_jalur?.[currentPath]
+      ? currentPath : selectApplicationPath(eligibility, activePeriodInfo, true);
+    const values = applicationDraftForm(eligibility, activePengajuan);
+    if (path === 'LANJUT') values.tema_penelitian_id = String(eligibility.prefill_lanjut.tema_penelitian_id);
+    draftIsDirty.current = true;
+    setRetryId(activePengajuan.id);
+    setPilihanTopik(path);
+    setFormData(values);
+    setFormErrors({});
+    setSetujuPernyataan(false);
+  }
+
   // Persyaratan dokumen aktif (dari draf atau dari konfigurasi kelayakan per jalur)
   const effectiveRequirements =
-    activePengajuan?.persyaratan?.length
-      ? activePengajuan.persyaratan
+    draftApplication?.persyaratan?.length
+      ? draftApplication.persyaratan
       : (eligibility?.persyaratan || [])
           .filter(
             (r) =>
@@ -248,12 +271,13 @@ export default function RegularApplicationWorkspace({ config }) {
     pageRequest.current?.abort();
     setIsSavingDraft(true);
     try {
-      if (activePengajuan?.id) {
+      if (draftApplication?.id) {
         // Update Draf yang ada
-        await saveDraftChanges(activePengajuan.id);
+        await saveDraftChanges(draftApplication.id);
         toast.success(`Draf pengajuan ${stage} berhasil diperbarui.`);
       } else {
         await createDraftForActivePeriod();
+        setRetryId(null);
         draftIsDirty.current = false;
         toast.success(`Draf pengajuan ${stage} berhasil disimpan.`);
       }
@@ -268,7 +292,7 @@ export default function RegularApplicationWorkspace({ config }) {
   // Handler Unggah Berkas Persyaratan
   const handleUploadDocument = async (kodeJenis, file) => {
     pageRequest.current?.abort();
-    await api.uploadDocument(activePengajuan.id, kodeJenis, file);
+    await api.uploadDocument(draftApplication.id, kodeJenis, file);
     toast.success("Berkas berhasil diunggah.");
     await loadPageData();
   };
@@ -294,7 +318,7 @@ export default function RegularApplicationWorkspace({ config }) {
   // Handler Kirim Pengajuan Resmi
   const handleConfirmSubmit = async () => {
     if (!canSave || isSavingDraft || isSubmitting) return;
-    if (!activePengajuan?.id) {
+    if (!draftApplication?.id) {
       toast.error(
         "Silakan simpan draf terlebih dahulu sebelum mengirim pengajuan.",
       );
@@ -308,10 +332,10 @@ export default function RegularApplicationWorkspace({ config }) {
     pageRequest.current?.abort();
     setIsSubmitting(true);
     try {
-      if (draftIsDirty.current) await saveDraftChanges(activePengajuan.id);
-      const submitted = await api.submit(activePengajuan.id);
+      if (draftIsDirty.current) await saveDraftChanges(draftApplication.id);
+      const submitted = await api.submit(draftApplication.id);
       if (isTa && submitted) {
-        const detail = { ...activePengajuan, ...submitted };
+        const detail = { ...draftApplication, ...submitted };
         queryClient.setQueryData(['ta-student-detail', detail.id], detail);
         setActivePengajuan(detail);
         queryClient.setQueryData(pageKey, { eligibility, detail });
@@ -362,27 +386,26 @@ export default function RegularApplicationWorkspace({ config }) {
       {header}
       <ErrorBanner title={`Gagal Menyegarkan Pengajuan ${stage}`} message={error} onRetry={loadPageData} />
 
-      {/* 1. Banner Jadwal Akademik & Prasyarat Terintegrasi (Bento Card) */}
-      <div className="page-entrance-item">
-        <ApplicationScheduleBanner
-          {...viewStage}
-          canApply={canSave}
-          jadwal={
-            activePeriodInfo
-              ? {
-                  tahun_ajaran: activePeriodInfo.periode?.tahun_ajaran,
-                  semester: activePeriodInfo.periode?.semester,
-                  tgl_mulai: activePeriodInfo.tanggal_buka,
-                  tgl_selesai: activePeriodInfo.tanggal_tutup,
-                  is_open: isPeriodOpen,
-                }
-              : null
-          }
-          isPrasyaratKp={hasPrerequisite}
-          prefillLanjut={eligibility?.prefill_lanjut}
-          isSubmittedState={isSubmittedState}
-        />
-      </div>
+      {!isSubmittedState && (
+        <div className="page-entrance-item">
+          <ApplicationScheduleBanner
+            {...viewStage}
+            jadwal={
+              activePeriodInfo
+                ? {
+                    tahun_ajaran: activePeriodInfo.periode?.tahun_ajaran,
+                    semester: activePeriodInfo.periode?.semester,
+                    tgl_mulai: activePeriodInfo.tanggal_buka,
+                    tgl_selesai: activePeriodInfo.tanggal_tutup,
+                    is_open: isPeriodOpen,
+                  }
+                : null
+            }
+            prerequisiteMet={eligibility?.[prerequisiteKey]}
+            prefillLanjut={eligibility?.prefill_lanjut}
+          />
+        </div>
+      )}
 
       <div className="page-entrance-item [--entrance-delay:40ms]">
         {/* 2. Tampilan Konten: Mode Tracking vs Mode Formulir */}
@@ -395,67 +418,42 @@ export default function RegularApplicationWorkspace({ config }) {
               reviews={reviews}
               reviewError={reviewError}
               onOpenProposalRevision={() => setProposalRevisionModalOpen(true)}
-              onOpenHistory={() => setHistoryModalOpen(true)}
+              reviseProposal={api.reviseProposal}
+              onProposalRevised={loadPageData}
+              resolveError={errorMessage}
+              getHistory={api.getHistory}
+              rejection={rejected ? <ApplicationRejection application={trackedApplication}
+                reason={activePeriodInfo?.reason_code} nextOpening={nextOpening} onStart={canRetry ? startRetry : undefined} /> : undefined}
             />
 
-            {/* Panel Revisi Administratif bila Admin Prodi memberi BELUM_OK */}
             <ApplicationAdministrativeRevision
+              key={trackedApplication.id}
               stage={stage}
-              reviseAdministration={api.reviseAdministration}
-              detail={trackedApplication}
-              onSuccess={loadPageData}
-            />
-
-            {/* Pengunggah Berkas (mode review / perbaikan bila BELUM_OK) */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="space-y-6 lg:col-span-8">
-                <ApplicationDocumentUploader
-                  stage={stage}
-                  downloadDocument={api.downloadDocument}
-                  errorMessage={errorMessage}
-                  pengajuanId={activePengajuan?.id || null}
-                  requirements={trackedApplication?.persyaratan || []}
-                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
-                  onUpload={handleUploadDocument}
-                  onDownload={handleDownloadDocument}
-                  editable={
-                    trackedApplication?.status_pemeriksaan_berkas === "BELUM_OK"
+              api={{
+                uploadDocument: api.uploadDocument,
+                saveFields: (id, kategori, fields) => api.reviseAdministration(id, { aksi: 'SIMPAN', kategori, fields }),
+                async send(id, categories, onSent) {
+                  for (const kategori of categories) {
+                    await api.reviseAdministration(id, { aksi: 'KIRIM', kategori });
+                    onSent(kategori);
                   }
-                  disabled={isSavingDraft || isSubmitting}
-                />
-              </div>
-              <div className="lg:col-span-4">
-                <ApplicationChecklistSidebar
-                  stage={stage}
-                  canSave={canSave}
-                  formData={formData}
-                  pilihanTopik={pilihanTopik}
-                  requirements={trackedApplication?.persyaratan || []}
-                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
-                  isPrasyaratKp={hasPrerequisite}
-                  dataDiri={eligibility?.data_diri}
-                  isOpen={isPeriodOpen}
-                  canSend={Boolean(activePengajuan && canSave)}
-                  setujuPernyataan={setujuPernyataan}
-                  onTogglePernyataan={setSetujuPernyataan}
-                  onSaveDraft={handleSaveDraft}
-                  onSubmitPengajuan={() => setConfirmSubmitOpen(true)}
-                  isSaving={isSavingDraft}
-                  isSubmitting={isSubmitting}
-                  readOnly={true}
-                />
-              </div>
-            </div>
+                },
+              }}
+              errorMessage={errorMessage}
+              detail={trackedApplication}
+              onRefresh={loadPageData}
+            />
           </section>
         ) : (
           /* KONDISI B: Mode Formulir Pengisian Draf */
           <div id="formulir-pengajuan" className="space-y-6">
+            {retrying && <RetryBackButton onBack={() => { setRetryId(null); draftIsDirty.current = false; }} disabled={isSavingDraft} />}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* Kolom Kiri: Formulir Utama & Pengunggah Dokumen */}
               <div className="space-y-6 lg:col-span-8">
                 <ApplicationForm
                   {...viewStage}
-                  canStartNew={activePengajuan ? pilihanTopik === "BARU" : activePeriodInfo?.can_create_jalur?.BARU === true}
+                  canStartNew={draftApplication ? pilihanTopik === "BARU" : activePeriodInfo?.can_create_jalur?.BARU === true}
                   formData={formData}
                   onChange={handleFormChange}
                   pilihanTopik={pilihanTopik}
@@ -464,8 +462,8 @@ export default function RegularApplicationWorkspace({ config }) {
                   temaOptions={eligibility?.tema_penelitian || []}
                   prefillLanjut={eligibility?.prefill_lanjut}
                   canContinuation={Boolean(
-                    activePengajuan?.pilihan_topik === "LANJUT" ||
-                    (!activePengajuan && eligibility?.prefill_lanjut &&
+                    draftApplication?.pilihan_topik === "LANJUT" ||
+                    (!draftApplication && eligibility?.prefill_lanjut &&
                       activePeriodInfo?.can_create_jalur?.LANJUT === true),
                   )}
                   disabled={isSavingDraft || isSubmitting}
@@ -476,9 +474,9 @@ export default function RegularApplicationWorkspace({ config }) {
                   stage={stage}
                   downloadDocument={api.downloadDocument}
                   errorMessage={errorMessage}
-                  pengajuanId={activePengajuan?.id || null}
+                  pengajuanId={draftApplication?.id || null}
                   requirements={effectiveRequirements}
-                  dokumenList={trackedApplication?.dokumen_pengajuan || []}
+                  dokumenList={draftApplication ? trackedApplication?.dokumen_pengajuan || [] : []}
                   onUpload={handleUploadDocument}
                   onDownload={handleDownloadDocument}
                   editable={true}
@@ -494,18 +492,17 @@ export default function RegularApplicationWorkspace({ config }) {
                 formData={formData}
                 pilihanTopik={pilihanTopik}
                 requirements={effectiveRequirements}
-                dokumenList={trackedApplication?.dokumen_pengajuan || []}
+                dokumenList={draftApplication ? trackedApplication?.dokumen_pengajuan || [] : []}
                 isPrasyaratKp={hasPrerequisite}
                 dataDiri={eligibility?.data_diri}
                 isOpen={isPeriodOpen}
-                canSend={Boolean(activePengajuan && canSave)}
+                canSend={Boolean(draftApplication && canSave)}
                 setujuPernyataan={setujuPernyataan}
                 onTogglePernyataan={setSetujuPernyataan}
                 onSaveDraft={handleSaveDraft}
                 onSubmitPengajuan={() => setConfirmSubmitOpen(true)}
                 isSaving={isSavingDraft}
                 isSubmitting={isSubmitting}
-                readOnly={false}
               />
             </div>
           </div>
@@ -533,19 +530,13 @@ export default function RegularApplicationWorkspace({ config }) {
         reviseProposal={api.reviseProposal}
         open={proposalRevisionModalOpen}
         detail={trackedApplication}
+        reviews={reviews}
+        proposalId={reviews?.dokumen_pengajuan_id}
+        resolveError={errorMessage}
         onClose={() => setProposalRevisionModalOpen(false)}
         onSuccess={loadPageData}
       />}
 
-      {/* Modal Riwayat Status & Log Reviewer */}
-      {historyModalOpen && <ApplicationHistory
-        stage={stage}
-        getHistory={api.getHistory}
-        errorMessage={errorMessage}
-        open={historyModalOpen}
-        pengajuanId={activePengajuan?.id}
-        onClose={() => setHistoryModalOpen(false)}
-      />}
     </div>
   );
 }

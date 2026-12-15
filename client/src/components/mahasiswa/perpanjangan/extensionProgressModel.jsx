@@ -23,7 +23,7 @@ export function buildExtensionProgress(detail, reviews, { stage, reviewError = '
   const canReviseProposal = detail.pilihan_topik === 'BARU' && status === 'DIAJUKAN' &&
     review.needsProposalRevision && Boolean(review.currentProposalId);
   const statuses = resolveStepStatuses({
-    status, adminRevision: false, checksComplete: checksComplete({ ...detail, jenis_pengajuan: 'PERPANJANGAN' }),
+    status, extension: true, adminRevision: false, checksComplete: checksComplete({ ...detail, jenis_pengajuan: 'PERPANJANGAN' }),
     review, supervisorAssigned: status === 'ACC', reviewRequired: detail.reviewRequired !== false,
   });
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { readAcademicSettingsTab } from "../../config/academicSettingsNavigation.js";
 import { useAcademicSettingsList } from "../../hooks/useAcademicSettingsList.js";
 import { formatDateIndo } from "../../components/admin-prodi/academic-settings/SettingsUi.jsx";
 import PeriodPanel from "../../components/admin-prodi/academic-settings/PeriodPanel.jsx";
@@ -8,17 +9,7 @@ import CurriculumPanel from "../../components/admin-prodi/academic-settings/Curr
 import StagePanel from "../../components/admin-prodi/academic-settings/StagePanel.jsx";
 import DocumentTypesPanel from "../../components/admin-prodi/academic-settings/DocumentTypesPanel.jsx";
 import RequirementsPanel from "../../components/admin-prodi/academic-settings/RequirementsPanel.jsx";
-import {
-  IconAcademicCap,
-  IconBriefcase,
-  IconCalendar,
-  IconCalendarClock,
-  IconClipboardCheck,
-  IconCube,
-  IconDatabase,
-  IconDocumentText,
-  IconSpinner,
-} from "../../components/common/Icons.jsx";
+import { IconCalendar, IconSpinner } from "../../components/common/Icons.jsx";
 
 const IscpSettingsPanel = lazy(
   () =>
@@ -47,77 +38,9 @@ const panels = {
   perpanjangan: ExtensionSettingsPanel,
 };
 
-const tabs = [
-  {
-    key: "periode",
-    label: "Periode Akademik",
-    shortLabel: "Periode",
-    icon: IconCalendar,
-    description: "Tahun ajaran & semester",
-  },
-  {
-    key: "jadwal",
-    label: "Jadwal Proses",
-    shortLabel: "Jadwal",
-    icon: IconCalendarClock,
-    description: "Reguler & perpanjangan",
-  },
-  {
-    key: "kurikulum",
-    label: "Master Kurikulum",
-    shortLabel: "Kurikulum",
-    icon: IconAcademicCap,
-    description: "Informasi kurikulum prodi",
-  },
-  {
-    key: "tahap",
-    label: "Tahap Akademik",
-    shortLabel: "Tahap",
-    icon: IconDatabase,
-    description: "Alur KP → ISCP → TA",
-  },
-  {
-    key: "dokumen",
-    label: "Jenis Dokumen",
-    shortLabel: "Dokumen",
-    icon: IconDocumentText,
-    description: "Master berkas pengajuan",
-  },
-  {
-    key: "persyaratan",
-    label: "Persyaratan KP",
-    shortLabel: "Syarat KP",
-    icon: IconBriefcase,
-    description: "Ketentuan berkas Kerja Praktik",
-  },
-  {
-    key: "iscp",
-    label: "Persyaratan ISCP",
-    shortLabel: "Syarat ISCP",
-    icon: IconCube,
-    description: "Ketentuan berkas Capstone Project",
-  },
-  {
-    key: "ta",
-    label: "Persyaratan TA",
-    shortLabel: "TA",
-    icon: IconAcademicCap,
-    description: "Persyaratan dan penyelesaian Tugas Akhir",
-  },
-  {
-    key: "perpanjangan",
-    label: "Perpanjangan",
-    shortLabel: "Perpanjangan",
-    icon: IconClipboardCheck,
-    description: "Batas dan persyaratan perpanjangan KP, ISCP, TA",
-  },
-];
-
 export default function AcademicSettingsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selected = searchParams.get("tab");
-  const tab = Object.hasOwn(panels, selected) ? selected : "periode";
-  const Panel = panels[tab];
+  const { search } = useLocation();
+  const Panel = panels[readAcademicSettingsTab(search)];
 
   // Ambil periode akademik yang berstatus AKTIF untuk ditampilkan di pojok kanan atas
   const activePeriodsQuery = useAcademicSettingsList("periods", {
@@ -192,43 +115,6 @@ export default function AcademicSettingsPage() {
         </div>
       </div>
 
-      {/* ================= 2. TAB NAVIGATION ================= */}
-      <nav
-        aria-label="Bagian pengaturan akademik"
-        className="rounded-2xl bg-slate-100/90 border border-slate-900/[0.08] p-1.5 overflow-x-auto scrollbar-thin shadow-2xs"
-      >
-        <div className="flex min-w-max items-center gap-1.5 pb-0.5">
-          {tabs.map(({ key, label, shortLabel, icon: Icon, description }) => {
-            const isActive = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSearchParams({ tab: key }, { replace: true })}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer select-none ${
-                  isActive
-                    ? "bg-white text-brand shadow-xs border border-slate-900/[0.08]"
-                    : "text-secondary hover:text-ink hover:bg-white/60 border border-transparent"
-                }`}
-                title={description}
-              >
-                <Icon
-                  className={`size-4 shrink-0 transition-colors ${
-                    isActive
-                      ? "text-brand"
-                      : "text-slate-400 group-hover:text-slate-600"
-                  }`}
-                />
-                <span className="hidden md:inline">{label}</span>
-                <span className="inline md:hidden">{shortLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-
-      {/* ================= 3. ACTIVE PANEL CONTAINER ================= */}
       <div>
         <Suspense
           fallback={

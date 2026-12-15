@@ -55,7 +55,7 @@ export default function CurriculumPanel() {
   );
 
   const list = useAcademicSettingsList('curriculum', query);
-  const form = useAcademicSettingsEditor('curriculum', list.refresh, toast);
+  const form = useAcademicSettingsEditor('curriculum', toast);
 
   const filter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1 }));
@@ -212,7 +212,7 @@ export default function CurriculumPanel() {
       />
 
       {/* ================= 5. TABEL DAFTAR KURIKULUM ================= */}
-      {!list.loading && !list.error && list.data.length > 0 && (
+      {!list.loading && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <SettingsTable>
             <thead>
@@ -276,7 +276,6 @@ export default function CurriculumPanel() {
                       <StatusAction
                         resource="curriculum"
                         row={row}
-                        refresh={list.refresh}
                         toast={toast}
                         label="Kurikulum"
                       />

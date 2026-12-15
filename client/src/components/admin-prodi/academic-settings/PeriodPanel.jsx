@@ -69,7 +69,7 @@ export default function PeriodPanel({ onPeriodChange }) {
     onPeriodChange?.();
   };
 
-  const form = useAcademicSettingsEditor('periods', handleRefresh, toast);
+  const form = useAcademicSettingsEditor('periods', toast);
 
   const filter = (name, value) =>
     setFilters((current) => ({ ...current, [name]: value, page: 1 }));
@@ -235,7 +235,7 @@ export default function PeriodPanel({ onPeriodChange }) {
       />
 
       {/* ================= 5. TABEL DAFTAR PERIODE ================= */}
-      {!list.loading && !list.error && list.data.length > 0 && (
+      {!list.loading && list.data.length > 0 && (
         <div className="overflow-hidden rounded-[20px] border border-slate-900/[0.08] bg-white shadow-2xs">
           <SettingsTable>
             <thead>
@@ -317,7 +317,6 @@ export default function PeriodPanel({ onPeriodChange }) {
                         <StatusAction
                           resource="periods"
                           row={row}
-                          refresh={handleRefresh}
                           toast={toast}
                           label="Periode"
                         />

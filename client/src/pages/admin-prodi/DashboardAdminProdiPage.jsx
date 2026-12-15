@@ -3,8 +3,8 @@ import CustomSelect from '../../components/common/CustomSelect.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { IconCalendar } from '../../components/common/Icons.jsx';
-import { AdminDashboardHero, AdminDashboardMetrics, AdminDashboardQueues, AdminDashboardSchedules,
-  AdminDashboardShortcuts } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
+import { AdminDashboardQueues, AdminDashboardSchedules, AdminDashboardShortcuts,
+  AdminDashboardSummary, AdminDashboardSummarySkeleton } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
 import AdminDashboardProgress from '../../components/admin-prodi/dashboard/AdminDashboardProgress.jsx';
 import useAdminDashboard from '../../hooks/useAdminDashboard.js';
 import { formatGuidancePeriod } from '../../utils/bimbinganFormat.js';
@@ -36,18 +36,12 @@ export default function DashboardAdminProdiPage() {
       </div>}
       {!entered ? (
         <div role="status" aria-label="Memuat dashboard Admin Prodi" className="space-y-3 motion-safe:animate-pulse">
-          <div className="h-40 rounded-2xl bg-subtle" />
-          <div className="grid gap-3 @min-[640px]/admin-dashboard:grid-cols-3">
-            <div className="h-32 rounded-2xl bg-subtle @min-[640px]/admin-dashboard:h-40" />
-            <div className="h-32 rounded-2xl bg-subtle @min-[640px]/admin-dashboard:h-40" />
-            <div className="h-32 rounded-2xl bg-subtle @min-[640px]/admin-dashboard:h-40" />
-          </div>
+          <AdminDashboardSummarySkeleton />
           <div className="h-52 rounded-2xl bg-subtle" />
         </div>
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
-          <AdminDashboardHero period={period} allQueues={allQueues} queues={queues} />
-          <AdminDashboardMetrics personalQueue={personalQueue} queues={queues} />
+          <AdminDashboardSummary period={period} personalQueue={personalQueue} allQueues={allQueues} queues={queues} />
           <div className="grid gap-4 @min-[850px]/admin-dashboard:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <AdminDashboardQueues allQueues={allQueues} />
             <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
