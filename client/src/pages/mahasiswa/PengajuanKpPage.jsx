@@ -342,7 +342,7 @@ export default function PengajuanKpPage() {
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
             Portal Akademik Mahasiswa
           </span>
-          <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+          <h1 className="mt-1 font-display italic text-3xl sm:text-4xl leading-tight text-ink">
             Pengajuan Kerja Praktik (KP)
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-secondary">

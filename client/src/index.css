@@ -17,6 +17,7 @@
   --color-focus: #1d4ed8;
   --color-danger: #b91c1c;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Instrument Serif", "Times New Roman", serif;
   --breakpoint-3xl: 1921px;
   --breakpoint-4xl: 2561px;
 }
