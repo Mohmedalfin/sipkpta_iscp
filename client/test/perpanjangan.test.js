@@ -181,7 +181,7 @@ test('Jalur LANJUT menampilkan periode dan proposal lama tanpa kartu unggah opsi
   const { loadBundled } = await import('./helpers/bundleRender.js');
   const { default: View } = loadBundled('client/test/entries/extensionDraftEntry.jsx');
   const targetPeriod = { semester: 'GENAP', tahun_ajaran: '2026/2027' };
-  const eligibility = { eligible: true, allowedTopicChoices: ['LANJUT'], previousApplicationId: 3, targetPeriod,
+  const eligibility = { eligible: true, canViewSchedule: true, allowedTopicChoices: ['LANJUT'], previousApplicationId: 3, targetPeriod,
     previousProposal: { fileName: 'proposal-asal.pdf' },
     schedule: { is_open: true, status_jadwal: 'DIBUKA', tanggal_buka: '2026-12-12T00:00:00+07:00' } };
   const supportRule = { id: 2, is_wajib: false,
@@ -201,4 +201,56 @@ test('Jalur LANJUT menampilkan periode dan proposal lama tanpa kartu unggah opsi
   }));
   assert.doesNotMatch(renderDraft([supportRule]), /type="file"/);
   assert.match(renderDraft([{ ...supportRule, is_wajib: true }]), /type="file"/);
+});
+
+test('jadwal perpanjangan tampil bagi mahasiswa yang layak menunggu, tanpa membuka form', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { loadBundled } = await import('./helpers/bundleRender.js');
+  const { default: View } = loadBundled('client/test/entries/extensionDraftEntry.jsx');
+  const context = { eligible: false, targetPeriod: { tahun_ajaran: '2026/2027', semester: 'GENAP' },
+    schedule: { status_jadwal: 'BELUM_DIBUKA', tanggal_buka: '2027-02-01T00:00:00+07:00' } };
+  const render = (stage, canViewSchedule, code, message) => renderToStaticMarkup(createElement(View, {
+    stage, eligibility: { ...context, canViewSchedule, reasons: [{ code, message }] },
+  }));
+  const waiting = render('KP', true, 'TARGET_PERIOD_NOT_STARTED', 'Semester tujuan belum dimulai.');
+  assert.match(waiting, /Pendaftaran Belum Dibuka/);
+  assert.match(waiting, /1 Feb 2027/);
+  assert.doesNotMatch(waiting, /Pilih Jalur Perpanjangan/);
+
+  const blocked = render('ISCP', false, 'PREREQUISITE_NOT_MET', 'Prasyarat belum terpenuhi.');
+  assert.match(blocked, /Perpanjangan ISCP Belum Tersedia/);
+  assert.match(blocked, /Prasyarat belum terpenuhi/);
+  assert.doesNotMatch(blocked, /1 Feb 2027|Pilih Jalur Perpanjangan/);
+
+  for (const stage of ['KP', 'ISCP', 'TA']) {
+    const guiding = render(stage, false, 'SOURCE_PERIOD_ONGOING', 'Anda masih dalam masa bimbingan.');
+    assert.match(guiding, /<img[^>]+alt=""/);
+    assert.match(guiding, /Anda masih dalam masa bimbingan/);
+    assert.doesNotMatch(guiding, /1 Feb 2027|Pendaftaran Belum Dibuka|Pilih Jalur Perpanjangan/);
+  }
+
+  const complete = render('TA', false, 'STAGE_COMPLETED', 'Tahap akademik ini sudah selesai.');
+  assert.match(complete, /TA sudah selesai/);
+  assert.doesNotMatch(complete, /1 Feb 2027|Pilih Jalur Perpanjangan/);
+});
+
+test('event ACC penyelesaian memperbarui kelayakan perpanjangan pada tahap terkait dan tahap sesudahnya', async () => {
+  const { isRealtimeQuery, shouldSyncOnInitialRealtimeConnection } = await import('../src/services/realtimeQueries.js');
+  const { extensionEligibilityQuery, extensionRequirementsQuery } = await import('../src/services/perpanjangan.js');
+  const keys = (stage) => [extensionEligibilityQuery(stage).queryKey, extensionRequirementsQuery(stage, 'BARU').queryKey];
+  const kpEvent = { type: 'bimbingan.updated', resource_id: 10 };
+  const iscpEvent = { ...kpEvent, tahap: 'ISCP' };
+  const taEvent = { ...kpEvent, tahap: 'TA' };
+  const affected = (event) => ['KP', 'ISCP', 'TA'].filter((stage) =>
+    keys(stage).every((key) => isRealtimeQuery(key, [event])));
+  assert.deepEqual(affected(kpEvent), ['KP', 'ISCP']);
+  assert.deepEqual(affected(iscpEvent), ['ISCP', 'TA']);
+  assert.deepEqual(affected(taEvent), ['TA']);
+  assert.deepEqual(affected({ ...kpEvent, type: 'bimbingan.draft.updated' }), []);
+  assert.deepEqual(affected({ ...kpEvent, type: 'pengajuan.assignment.updated' }), ['KP']);
+
+  const query = { queryKey: keys('KP')[0], state: { data: undefined, fetchStatus: 'fetching' } };
+  assert.equal(shouldSyncOnInitialRealtimeConnection(query, []), false);
+  assert.equal(shouldSyncOnInitialRealtimeConnection(query, [kpEvent]), true);
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { authorizedProdiId } from './mahasiswa.service.js';
 
 const listeners = new Map();
+export const ACADEMIC_SETTINGS_UPDATED = 'konfigurasi.akademik.updated';
 const BIMBINGAN_UPDATED = 'bimbingan.updated';
 const BIMBINGAN_DRAFT_UPDATED = 'bimbingan.draft.updated';
 const activeBimbinganSupervisor = {
@@ -53,7 +54,7 @@ export function subscribeToUser(userId, listener, role = 'MAHASISWA', { onDiscon
 
   function enqueue(event) {
     if (!active) return;
-    const key = `${event.type}:${event.resource_id}`;
+    const key = `${event.type}:${event.resource_type}:${event.resource_id}`;
     if (!pending.has(key) && pending.size >= MAX_PENDING_EVENTS) return disconnect();
     // Events are invalidation hints; only the latest pending hint per resource is needed.
     pending.set(key, event);
@@ -61,6 +62,21 @@ export function subscribeToUser(userId, listener, role = 'MAHASISWA', { onDiscon
   }
 
   return unsubscribe;
+}
+
+export function publishAcademicSettingsChange(resource, row) {
+  const event = { event_id: randomUUID(), schema_version: 1, type: ACADEMIC_SETTINGS_UPDATED,
+    resource_type: resource, resource_id: row.id, occurred_at: new Date().toISOString(),
+    ...(resource === 'requirements' && {
+      periode_akademik_id: row.periode_akademik_id, tahap_akademik_id: row.tahap_akademik_id,
+      jenis_pengajuan: row.jenis_pengajuan, pilihan_topik: row.pilihan_topik, jenis_dokumen_id: row.jenis_dokumen_id,
+    }),
+  };
+  for (const entries of listeners.values()) {
+    for (const { role, enqueue } of entries) {
+      if (role === 'ADMIN_PRODI') enqueue(event);
+    }
+  }
 }
 
 export function publishNotificationChanges(userIds) {

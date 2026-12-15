@@ -24,7 +24,7 @@ const BULK_MESSAGES = {
 };
 
 /** Antrean perpanjangan KP, ISCP, dan TA untuk Kaprodi, dengan ACC massal untuk yang sudah siap. */
-export default function PerpanjanganKaprodiPage({ stage: propStage }) {
+export default function PerpanjanganKaprodiPage({ stage: propStage, stageNavigation }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
   const stage = propStage ?? readKaprodiWorkspaceStage(searchParams.get('tahap'));
@@ -74,6 +74,8 @@ export default function PerpanjanganKaprodiPage({ stage: propStage }) {
           Periksa berkas, pantau review proposal, lalu putuskan permohonan perpanjangan {stage} mahasiswa.
         </p>
       </div>
+
+      {stageNavigation}
 
       <ErrorBanner title="Gagal Memuat Perpanjangan" message={list.error} onRetry={reload} />
 

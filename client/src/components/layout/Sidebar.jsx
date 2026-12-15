@@ -48,7 +48,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     return initialState;
   });
 
-  function toggleSection(key) {
+  function toggleSection({ key, expandWhenCollapsed }) {
+    if (collapsed && expandWhenCollapsed && onToggleCollapse) {
+      setOpenSections((prev) => ({ ...prev, [key]: true }));
+      onToggleCollapse();
+      return;
+    }
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
@@ -173,9 +178,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                     <div key={item.key}>
                       <button
                         type="button"
-                        onClick={() => toggleSection(item.key)}
+                        onClick={() => toggleSection(item)}
                         title={collapsed ? item.label : undefined}
-                        aria-expanded={isOpen}
+                        aria-expanded={isOpen && !collapsed}
                         className={`w-full group flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium leading-5 text-white/90 hover:bg-white/12 hover:text-white transition-colors duration-150 cursor-pointer ${
                           collapsed ? 'justify-center px-0' : ''
                         } ${isSectionActive && !isOpen ? 'bg-white/20 text-white font-semibold' : ''}`}
@@ -198,6 +203,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                             const isFirst = index === 0;
                             const isLast = index === item.children.length - 1;
                             const ChildIcon = child.icon;
+                            const active = child.isActive?.(location);
 
                             return (
                               <div key={child.to} className="relative flex items-center">
@@ -219,9 +225,10 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                                 <NavLink
                                   to={child.to}
                                   onClick={onNavigate}
+                                  aria-current={active === false ? false : 'page'}
                                   className={({ isActive }) =>
                                     `group ml-3.5 flex-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs leading-4 transition-colors duration-150 ${
-                                      isActive
+                                      (active ?? isActive)
                                         ? 'bg-white text-[#2F5FC3] font-semibold shadow-xs'
                                         : 'text-blue-100 hover:bg-white/12 hover:text-white font-medium'
                                     }`
@@ -229,7 +236,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                                 >
                                   {({ isActive }) => (
                                     <>
-                                      <ChildIcon className={`size-4 shrink-0 ${isActive ? 'text-[#2F5FC3]' : 'text-blue-200 group-hover:text-white'}`} />
+                                      <ChildIcon className={`size-4 shrink-0 ${(active ?? isActive) ? 'text-[#2F5FC3]' : 'text-blue-200 group-hover:text-white'}`} />
                                       <span className="truncate">{child.label}</span>
                                     </>
                                   )}

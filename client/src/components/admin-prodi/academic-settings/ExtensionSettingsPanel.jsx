@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext.jsx';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
-import { useCachedAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
+import { useAcademicSettingsList } from '../../../hooks/useAcademicSettingsList.js';
 import ContinuationRequirementsPanel from './ContinuationRequirementsPanel.jsx';
 import ExtensionLimitCard from './ExtensionLimitCard.jsx';
 import ExtensionReadinessCards from './ExtensionReadinessCards.jsx';
@@ -26,11 +26,11 @@ export default function ExtensionSettingsPanel() {
     params.set('tahapPerpanjangan', code);
     setSearchParams(params, { replace: true });
   };
-  const stages = useCachedAcademicSettingsList('stages');
-  const periods = useCachedAcademicSettingsList('periods', { limit: 100 });
+  const stages = useAcademicSettingsList('stages');
+  const periods = useAcademicSettingsList('periods', { limit: 100 });
   const stage = stages.data.find((row) => row.kode_tahap === stageCode);
   const activePeriod = periods.data.find((row) => row.status_periode === 'AKTIF');
-  const rules = useCachedAcademicSettingsList('requirements', {
+  const rules = useAcademicSettingsList('requirements', {
     tahap: stage?.id, periode: activePeriod?.id, jenis_pengajuan: EXTENSION_APPLICATION, limit: 100,
   }, { enabled: Boolean(stage && activePeriod) });
   const loading = stages.loading || periods.loading || rules.loading;
@@ -69,7 +69,7 @@ export default function ExtensionSettingsPanel() {
         ))}
       </div>
 
-      <ExtensionLimitCard key={`limit-${stageCode}`} stage={stage} stageCode={stageCode} onSaved={stages.refresh} />
+      <ExtensionLimitCard key={`limit-${stageCode}`} stage={stage} stageCode={stageCode} />
       <ErrorBanner title="Kesiapan perpanjangan gagal diperbarui" message={error}
         onRetry={retry} retrying={stages.refreshing || periods.refreshing || rules.refreshing} />
       {lanes ? (

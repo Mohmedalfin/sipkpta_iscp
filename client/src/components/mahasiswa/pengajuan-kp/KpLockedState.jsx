@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
 import {
-  IconArrowRight,
   IconCheckCircle,
   IconDocumentText,
   IconHome,
   IconLockClosed,
-  IconUserCircle,
 } from '../../common/Icons.jsx';
 
 /**
@@ -35,11 +33,8 @@ function formatIndonesianDate(isoString) {
  * 
  * @param {object} props
  * @param {object|null} props.jadwal - Data jadwal dari opsi-form
- * @param {object|null} props.dataDiri - Info kelengkapan data diri mahasiswa
  */
-export default function KpLockedState({ jadwal, dataDiri }) {
-  const isDataDiriLengkap = Boolean(dataDiri?.lengkap);
-
+export default function KpLockedState({ jadwal }) {
   return (
     <section
       aria-labelledby="locked-state-heading"
@@ -100,15 +95,6 @@ export default function KpLockedState({ jadwal, dataDiri }) {
         {/* Tombol Aksi Navigasi */}
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
-            to="/mahasiswa/dokumen"
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden focus:ring-2 focus:ring-brand/40"
-          >
-            <IconDocumentText className="size-4" />
-            Lengkapi Dokumen Data Diri
-            <IconArrowRight className="size-4" />
-          </Link>
-
-          <Link
             to="/mahasiswa/dashboard"
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-5 py-2.5 text-sm font-semibold text-secondary shadow-xs transition hover:bg-subtle focus:outline-hidden"
           >
@@ -128,50 +114,14 @@ export default function KpLockedState({ jadwal, dataDiri }) {
         </p>
 
         <ul className="mt-4 space-y-3">
-          {/* Item 1: Data Diri */}
-          <li className="flex items-start gap-3 rounded-lg border border-line p-3 text-xs sm:text-sm">
-            <span
-              className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${
-                isDataDiriLengkap
-                  ? 'bg-emerald-100 text-emerald-700'
-                  : 'bg-amber-100 text-amber-700'
-              }`}
-            >
-              {isDataDiriLengkap ? (
-                <IconCheckCircle className="size-4" />
-              ) : (
-                <IconUserCircle className="size-4" />
-              )}
-            </span>
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-ink">
-                  1. Periksa Kelengkapan 6 Berkas Data Diri
-                </p>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    isDataDiriLengkap
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-amber-50 text-amber-700'
-                  }`}
-                >
-                  {isDataDiriLengkap ? '6/6 Lengkap' : `${dataDiri?.jumlah_terunggah || 0}/6 Terunggah`}
-                </span>
-              </div>
-              <p className="mt-1 text-secondary">
-                Pengajuan KP mensyaratkan keenam dokumen Data Diri (KTP, KTM, KK, Ijazah, Akta, Formulir) telah diunggah di sistem.
-              </p>
-            </div>
-          </li>
-
-          {/* Item 2: Proposal */}
+          {/* Item 1: Proposal */}
           <li className="flex items-start gap-3 rounded-lg border border-line p-3 text-xs sm:text-sm">
             <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-brand">
               <IconDocumentText className="size-4" />
             </span>
             <div className="flex-1">
               <p className="font-semibold text-ink">
-                2. Siapkan Naskah Proposal KP (Format PDF, Maks. 10 MB)
+                1. Siapkan Naskah Proposal KP (Format PDF, Maks. 10 MB)
               </p>
               <p className="mt-1 text-secondary">
                 Susun usulan judul, latar belakang permasalahan, objek/instansi mitra KP, dan metode kerja praktik sesuai pedoman Program Studi.
@@ -179,14 +129,14 @@ export default function KpLockedState({ jadwal, dataDiri }) {
             </div>
           </li>
 
-          {/* Item 3: Administrasi Biaya & Pembimbing */}
+          {/* Item 2: Administrasi Biaya & Pembimbing */}
           <li className="flex items-start gap-3 rounded-lg border border-line p-3 text-xs sm:text-sm">
             <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-700">
               <IconCheckCircle className="size-4" />
             </span>
             <div className="flex-1">
               <p className="font-semibold text-ink">
-                3. Siapkan Bukti Pembayaran & Sertifikat Sosialisasi
+                2. Siapkan Bukti Pembayaran & Sertifikat Sosialisasi
               </p>
               <p className="mt-1 text-secondary">
                 Pastikan Anda telah memiliki bukti pembayaran proposal KP, bukti SPP Variabel (jika memilih opsi Ya), serta Sertifikat Sosialisasi KP atau Surat Pernyataan Sosialisasi.

@@ -1,5 +1,6 @@
 import { ApplicationProgressView } from './progress/index.js';
 import { buildStageProgress } from './stageProgressModel.jsx';
+import ProposalRevisionPanel from './ProposalRevisionPanel.jsx';
 
 /**
  * Pelacak progres pengajuan ISCP/TA mahasiswa setelah pengajuan dikirim.
@@ -13,16 +14,27 @@ import { buildStageProgress } from './stageProgressModel.jsx';
  * @param {object|null} [props.reviews] Respons `/review` dari server.
  * @param {string} [props.reviewError]
  * @param {Function} [props.onOpenProposalRevision]
+ * @param {Function} [props.reviseProposal]
+ * @param {Function} [props.onProposalRevised]
+ * @param {Function} [props.resolveError]
  * @param {Function} [props.onOpenHistory]
  */
 export default function ApplicationTracker({
   stage = 'ISCP', prerequisiteStage = 'KP', guidanceEnabled = true, detail, reviews = null, reviewError = '',
-  onOpenProposalRevision, onOpenHistory,
+  onOpenProposalRevision, onOpenHistory, reviseProposal, onProposalRevised, resolveError, rejection,
 }) {
   if (!detail) return null;
-  const { view } = buildStageProgress(detail, reviews, {
+  const { view, revisionProposalId } = buildStageProgress(detail, reviews, {
     stage, prerequisiteStage, guidanceEnabled, reviewError,
     onRevisionClick: onOpenProposalRevision, onHistoryClick: onOpenHistory,
   });
-  return <ApplicationProgressView {...view} />;
+  return (
+    <ApplicationProgressView {...view} afterHeader={rejection ?? view.afterHeader}>
+      {revisionProposalId && (
+        <ProposalRevisionPanel key={revisionProposalId} stage={stage} detail={detail} reviews={reviews}
+          proposalId={revisionProposalId} reviseProposal={reviseProposal} onSuccess={onProposalRevised}
+          resolveError={resolveError} />
+      )}
+    </ApplicationProgressView>
+  );
 }

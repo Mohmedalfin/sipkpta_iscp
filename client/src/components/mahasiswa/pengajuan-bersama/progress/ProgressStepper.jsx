@@ -9,6 +9,7 @@ const CARD_CLASS = {
   [STEP_STATUS.REJECTED]: 'border-line bg-rose-50/40',
   [STEP_STATUS.PENDING]: 'border-line bg-subtle/30 opacity-70',
   [STEP_STATUS.SKIPPED]: 'border-line bg-subtle/30 opacity-70',
+  [STEP_STATUS.STOPPED]: 'border-line bg-subtle/30 opacity-70',
 };
 
 const BADGE_CLASS = {
@@ -18,6 +19,7 @@ const BADGE_CLASS = {
   [STEP_STATUS.REJECTED]: 'bg-rose-100 text-danger',
   [STEP_STATUS.PENDING]: 'bg-white text-muted border border-line',
   [STEP_STATUS.SKIPPED]: 'bg-white text-muted border border-line',
+  [STEP_STATUS.STOPPED]: 'bg-white text-muted border border-line',
 };
 
 function StepLabel({ status }) {
@@ -37,6 +39,8 @@ function StepLabel({ status }) {
       return <span className="text-danger">Ditolak</span>;
     case STEP_STATUS.SKIPPED:
       return <span className="text-muted">Tidak Diperlukan</span>;
+    case STEP_STATUS.STOPPED:
+      return <span className="text-muted">Proses dihentikan</span>;
     default:
       return <span className="text-muted">Menunggu</span>;
   }

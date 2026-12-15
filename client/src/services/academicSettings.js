@@ -60,9 +60,9 @@ export async function toggleSetting(resource, id, active) {
   return data.data;
 }
 
-export async function getAvailability(tahap, jenis_proses) {
+export async function getAvailability(tahap, jenis_proses, { signal } = {}) {
   const { data } = await api.get('/api/konfigurasi/akademik/ketersediaan', {
-    params: { tahap, jenis_proses },
+    params: { tahap, jenis_proses }, signal,
   });
   return data.data;
 }

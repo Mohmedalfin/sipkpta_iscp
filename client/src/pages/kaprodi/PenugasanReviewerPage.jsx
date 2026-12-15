@@ -37,7 +37,7 @@ const scheduleSettings = {
 /**
  * Halaman Penugasan Reviewer KP, ISCP, dan TA.
  */
-export default function PenugasanReviewerPage({ stage: propStage }) {
+export default function PenugasanReviewerPage({ stage: propStage, stageNavigation }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const context = readKaprodiWorkspaceContext(searchParams);
   const stage = propStage ?? readKaprodiWorkspaceStage(searchParams.get('tahap'));
@@ -201,6 +201,8 @@ export default function PenugasanReviewerPage({ stage: propStage }) {
           Tetapkan dosen penelaah proposal {stage} untuk memvalidasi kelayakan akademik mahasiswa Program Studi.
         </p>
       </div>
+
+      {stageNavigation}
 
       <ProcessScheduleSettings key={stage} stage={stage} periodId={context.periode}
         query={schedule} queryKey={scheduleKey} settings={scheduleSettings} onSaved={loadData} />

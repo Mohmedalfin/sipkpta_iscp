@@ -21,14 +21,16 @@ export default function ExtensionStagePanel({ stage }) {
 
   const hasApplication = state.applicationId !== null;
   const showApplication = hasApplication && !state.waitingForSemester;
-  const noSource = !hasApplication && eligibility.data.reasons?.some(({ code }) => code === 'SOURCE_NOT_AVAILABLE');
+  const { canViewSchedule, reasons = [] } = eligibility.data;
+  const completed = reasons.some(({ code }) => code === 'STAGE_COMPLETED');
+  const description = completed ? `${stage} sudah selesai.` : reasons.map(({ message }) => message).join(' ');
   return (
     <div className="space-y-6">
-      {noSource ? (
-        <StudentPageState title={`Perpanjangan ${stage} Belum Tersedia`}
-          description={`Belum ada pengajuan ${stage} yang disetujui dan dapat diperpanjang.`} />
-      ) : (
+      {canViewSchedule ? (
         <ExtensionEligibilityPanel stage={stage} eligibility={eligibility.data} showReasons={!showApplication} />
+      ) : (
+        <StudentPageState title={`Perpanjangan ${stage} ${completed ? 'Tidak Diperlukan' : 'Belum Tersedia'}`}
+          description={description} />
       )}
       {showApplication && detail.isPending && (
         <StudentPageSkeleton page="pengajuan" label={`Memuat draf perpanjangan ${stage}`} />

@@ -10,6 +10,9 @@ import {
   resolveStepStatuses, STEP_STATUS, summarizeReviews, summarizeSchedule,
 } from '../src/utils/applicationProgress.js';
 
+const readGolden = (name) => readFileSync("client/test/fixtures/kp-progress-golden/" + name + ".html", "utf8")
+  .replace(/\r\n/g, '\n').trimEnd();
+
 const noReview = { needsProposalRevision: false, reviewComplete: false, activeReviews: [] };
 const statuses = (overrides) => resolveStepStatuses({
   status: 'DIAJUKAN', adminRevision: false, checksComplete: false, review: noReview, supervisorAssigned: false, ...overrides,
@@ -24,6 +27,22 @@ test('resolveStatusConfig memakai perbaikan administrasi, status dikenal, dan ca
   );
 });
 
+test('label reguler mengikuti pemeriksaan, review dan penetapan pembimbing', () => {
+  const { COMPLETED, IN_PROGRESS, PENDING, WARNING } = STEP_STATUS;
+  const label = (status, verification, review, decision = PENDING) =>
+    resolveStatusConfig(status, false, false, [COMPLETED, verification, review, decision]).label;
+  assert.equal(label('DIAJUKAN', IN_PROGRESS, PENDING), 'Menunggu Verifikasi Admin');
+  assert.equal(label('DIAJUKAN', COMPLETED, PENDING), 'Menunggu Review Proposal');
+  assert.equal(label('DIAJUKAN', COMPLETED, IN_PROGRESS), 'Sedang Direview');
+  assert.equal(label('DIAJUKAN', COMPLETED, WARNING), 'Perlu Revisi Proposal');
+  assert.equal(label('DIAJUKAN', COMPLETED, COMPLETED), 'Menunggu ACC Administrasi');
+  assert.equal(label('ACC', IN_PROGRESS, PENDING), 'Menunggu Pemeriksaan Ulang');
+  assert.equal(label('ACC', COMPLETED, COMPLETED), 'Menunggu Penetapan Pembimbing');
+  assert.equal(label('ACC', COMPLETED, COMPLETED, COMPLETED), 'Pembimbing Sudah Ditetapkan');
+  assert.equal(resolveStatusConfig('DIAJUKAN', true, false, [COMPLETED, WARNING, WARNING]).label, 'Perlu Perbaikan Administrasi');
+  assert.equal(resolveStatusConfig('DIAJUKAN', false, true, [COMPLETED, COMPLETED, WARNING]).label, 'Menunggu Keputusan Kaprodi');
+});
+
 test('needsAdminRevision aktif bila salah satu pemeriksaan BELUM_OK', () => {
   assert.equal(needsAdminRevision({ status_pemeriksaan_berkas: 'BELUM_OK' }), true);
   assert.equal(needsAdminRevision({ status_pemeriksaan_akademik: 'BELUM_OK' }), true);
@@ -31,11 +50,12 @@ test('needsAdminRevision aktif bila salah satu pemeriksaan BELUM_OK', () => {
 });
 
 test('resolveStepStatuses mengikuti urutan pengajuan reguler', () => {
-  const { COMPLETED, IN_PROGRESS, PENDING, WARNING, REJECTED } = STEP_STATUS;
+  const { COMPLETED, IN_PROGRESS, PENDING, WARNING, REJECTED, STOPPED } = STEP_STATUS;
   assert.deepEqual(statuses({ status: 'DRAFT' }), [PENDING, PENDING, PENDING, PENDING]);
   assert.deepEqual(statuses({}), [COMPLETED, IN_PROGRESS, PENDING, PENDING]);
   assert.deepEqual(statuses({ adminRevision: true }), [COMPLETED, WARNING, PENDING, PENDING]);
-  assert.deepEqual(statuses({ status: 'TIDAK_ACC' }), [COMPLETED, REJECTED, PENDING, REJECTED]);
+  assert.deepEqual(statuses({ status: 'TIDAK_ACC' }), [COMPLETED, REJECTED, STOPPED, STOPPED]);
+  assert.deepEqual(statuses({ status: 'TIDAK_ACC', extension: true }), [COMPLETED, REJECTED, PENDING, REJECTED]);
   assert.deepEqual(
     statuses({ status: 'ACC', checksComplete: true, review: { ...noReview, reviewComplete: true, activeReviews: [{}] } }),
     [COMPLETED, COMPLETED, COMPLETED, IN_PROGRESS],
@@ -93,7 +113,7 @@ test('summarizeSchedule dan effectiveSchedule menangani jadwal kosong', () => {
 test('tampilan progres bersama identik dengan tracker KP asli pada semua kasus', () => {
   const { default: Fixture } = loadBundled('client/test/entries/kpProgressEntry.jsx');
   for (const [name, testCase] of Object.entries(KP_PROGRESS_CASES)) {
-    const golden = readFileSync(`client/test/fixtures/kp-progress-golden/${name}.html`, 'utf8').trimEnd();
+    const golden = readGolden(name);
     const html = withFrozenNow('2026-12-12T00:00:00Z', () => normalizeMarkup(renderToStaticMarkup(createElement(Fixture, testCase))));
     assert.equal(html, golden, `kasus ${name} berbeda dari tracker asli`);
   }
@@ -102,7 +122,7 @@ test('tampilan progres bersama identik dengan tracker KP asli pada semua kasus',
 test('KpApplicationTracker memakai komponen bersama dan tetap identik dengan tampilan asli', () => {
   const { default: Tracker } = loadBundled('client/src/components/mahasiswa/pengajuan-kp/KpApplicationTracker.jsx');
   for (const [name, testCase] of Object.entries(KP_PROGRESS_CASES)) {
-    const golden = readFileSync(`client/test/fixtures/kp-progress-golden/${name}.html`, 'utf8').trimEnd();
+    const golden = readGolden(name);
     const html = withFrozenNow('2026-12-12T00:00:00Z', () => normalizeMarkup(renderToStaticMarkup(createElement(Tracker, testCase))));
     assert.equal(html, golden, `kasus ${name} berbeda dari tampilan asli`);
   }

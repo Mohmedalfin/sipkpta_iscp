@@ -40,7 +40,8 @@ export default function DashboardMahasiswaPage() {
           ? '' : '@min-[840px]/dashboard:grid-cols-[minmax(0,1fr)_minmax(14rem,26%)]'}`}>
           <DashboardAcademicSteps steps={steps} loading={!stage && actionState === 'loading'} />
           {!completed && (
-            <DashboardSchedule stage={stage} schedule={schedule} state={dashboard.scheduleState}
+            <DashboardSchedule stage={stage} schedule={schedule} disposition={dashboard.dispositionSchedule}
+              state={dashboard.scheduleState}
               onRetry={dashboard.retrySchedule} retrying={dashboard.scheduleRetrying} />
           )}
         </div>

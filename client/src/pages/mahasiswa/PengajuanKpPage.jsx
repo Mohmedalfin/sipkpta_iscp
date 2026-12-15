@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import StudentPageLoadError from '../../components/mahasiswa/StudentPageLoadError.jsx';
 import StudentPageSkeleton from '../../components/mahasiswa/StudentPageSkeleton.jsx';
+import { ApplicationRejection, isRegularApplicationRejected, RetryBackButton } from '../../components/mahasiswa/pengajuan-bersama/ApplicationRejection.jsx';
 import useKpReviews from '../../hooks/useKpReviews.js';
 import useLiveKpDetail from '../../hooks/useLiveKpDetail.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -56,14 +57,14 @@ const INITIAL_FORM_STATE = Object.freeze({
  */
 const KP_PAGE_KEY = ['student-kp-page'];
 
-function formFromKpDetail(detail) {
-  if (detail?.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT) return INITIAL_FORM_STATE;
+function formFromKpDetail(detail, fromRejected = false) {
+  if (!fromRejected && detail?.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT) return INITIAL_FORM_STATE;
   return {
     objek_penelitian: detail.versi_topik?.objek_penelitian || '',
     lokasi_penelitian: detail.versi_topik?.lokasi_penelitian || '',
     tema_penelitian_id: detail.topik_penelitian?.tema_penelitian?.id || '',
     judul_penelitian: detail.versi_topik?.judul_penelitian || '',
-    usulan_pembimbing_id: detail.usulan_pembimbing?.id || '',
+    usulan_pembimbing_id: fromRejected ? '' : detail.usulan_pembimbing?.id || '',
     ipk_saat_pengajuan: detail.ipk_saat_pengajuan ?? '',
     jumlah_sks_saat_pengajuan: detail.jumlah_sks_saat_pengajuan ?? '',
     memiliki_nilai_de: detail.memiliki_nilai_de,
@@ -90,6 +91,12 @@ export default function PengajuanKpPage() {
 
   // Detail Pengajuan Aktif Mahasiswa (bila ada)
   const [activePengajuan, setActivePengajuan] = useState(cachedPage?.detail ?? null);
+  const [retryId, setRetryId] = useState(null);
+  const rejected = isRegularApplicationRejected(activePengajuan);
+  const canRetry = rejected && opsiForm?.can_create === true &&
+    opsiForm.penolakan_terakhir?.id === activePengajuan.id;
+  const retrying = canRetry && retryId === activePengajuan.id;
+  const draftApplication = retrying ? null : activePengajuan;
   useLiveKpDetail(activePengajuan, setActivePengajuan);
   const { reviews, reviewError } = useKpReviews(activePengajuan);
   const loadSequence = useRef(0);
@@ -136,7 +143,7 @@ export default function PengajuanKpPage() {
       if (normalizedOptions) setOpsiForm(normalizedOptions);
       const selected = selectKpApplication(
         applications, optionsRes?.periode?.id ?? opsiForm?.periode?.id ?? null,
-      );
+      ) ?? (!optionsRes?.can_create ? applications.find(isRegularApplicationRejected) : null);
       const detail = selected ? await getKpApplicationDetail(selected.id) : null;
       if (sequence !== loadSequence.current) return;
       setActivePengajuan(detail);
@@ -146,7 +153,7 @@ export default function PengajuanKpPage() {
       }
       const canKeepDraft = draftIsDirty.current &&
         (!activePengajuan || detail?.id === activePengajuan.id) &&
-        (!detail || detail.status_pengajuan === KP_STATUS_PENGAJUAN.DRAFT);
+        (!detail || detail.status_pengajuan === KP_STATUS_PENGAJUAN.DRAFT || (retrying && detail.id === retryId));
       if (!canKeepDraft) {
         draftIsDirty.current = false;
         setFormData(formFromKpDetail(detail));
@@ -219,9 +226,9 @@ export default function PengajuanKpPage() {
       const payload = buildKpFormPayload(formData);
 
       let resultApp;
-      if (activePengajuan?.id) {
+      if (draftApplication?.id) {
         // Update draft yang ada
-        resultApp = await updateKpDraft(activePengajuan.id, payload);
+        resultApp = await updateKpDraft(draftApplication.id, payload);
         toast.success('Draf pengajuan KP berhasil diperbarui.');
       } else {
         // Buat draft pengajuan baru
@@ -232,6 +239,7 @@ export default function PengajuanKpPage() {
       // Muat ulang detail pengajuan terbaru agar ID dan relasi tersinkron
       const detail = await getKpApplicationDetail(resultApp.id);
       setActivePengajuan(detail);
+      setRetryId(null);
       draftIsDirty.current = false;
       queryClient.setQueryData(KP_PAGE_KEY, (page) => page && ({ ...page, detail }));
     } catch (err) {
@@ -269,7 +277,7 @@ export default function PengajuanKpPage() {
    */
   const handleConfirmSubmit = async () => {
     if (isSubmitting) return;
-    if (!activePengajuan?.id) {
+    if (!draftApplication?.id) {
       toast.error('Draf pengajuan tidak ditemukan. Silakan simpan draf terlebih dahulu.');
       return;
     }
@@ -283,10 +291,10 @@ export default function PengajuanKpPage() {
     setIsSubmitting(true);
     try {
       // 1. Simpan perubahan form terakhir terlebih dahulu
-      await updateKpDraft(activePengajuan.id, buildKpFormPayload(formData));
+      await updateKpDraft(draftApplication.id, buildKpFormPayload(formData));
 
       // 2. Eksekusi pengiriman pengajuan (Submit)
-      await submitKpApplication(activePengajuan.id, true);
+      await submitKpApplication(draftApplication.id, true);
 
       toast.success('Pengajuan Kerja Praktik berhasil dikirimkan ke Program Studi!');
       setConfirmSubmitOpen(false);
@@ -379,10 +387,20 @@ export default function PengajuanKpPage() {
 
   const isScheduleOpen = Boolean(opsiForm?.jadwal?.is_open);
   const isSubmittedState =
-    activePengajuan && (activePengajuan.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT || !opsiForm);
+    draftApplication && (draftApplication.status_pengajuan !== KP_STATUS_PENGAJUAN.DRAFT || !opsiForm);
 
   // Normalisasi daftar berkas terunggah
-  const dokumenList = activePengajuan?.dokumen_pengajuan || [];
+  const dokumenList = draftApplication?.dokumen_pengajuan || [];
+  const opening = opsiForm?.jadwal?.tgl_mulai;
+  const nextOpening = opening && new Date(opening).getTime() > Date.now() ? opening : null;
+
+  function startRetry() {
+    draftIsDirty.current = true;
+    setRetryId(activePengajuan.id);
+    setFormData(formFromKpDetail(activePengajuan, true));
+    setFormErrors({});
+    setSetujuPernyataan(false);
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
@@ -399,7 +417,6 @@ export default function PengajuanKpPage() {
           <KpScheduleBanner
             jadwal={opsiForm?.jadwal}
             dataDiri={opsiForm?.data_diri}
-            isSubmittedState={isSubmittedState}
             loading={loading}
           />
         </div>
@@ -423,26 +440,23 @@ export default function PengajuanKpPage() {
               onRefresh={loadPageData}
               jadwal={opsiForm?.jadwal}
               dataDiri={opsiForm?.data_diri}
+              rejection={rejected && <ApplicationRejection application={activePengajuan}
+                reason={opsiForm?.reason_code} nextOpening={nextOpening} onStart={canRetry ? startRetry : undefined} />}
             />
-            {activePengajuan.status_pengajuan === KP_STATUS_PENGAJUAN.DIAJUKAN &&
-              (activePengajuan.status_pemeriksaan_berkas === 'BELUM_OK' ||
-                activePengajuan.status_pemeriksaan_akademik === 'BELUM_OK') &&
-              <KpAdministrativeRevision pengajuan={activePengajuan}
-                persyaratan={opsiForm?.persyaratan || []} onRefresh={loadPageData} />}
+            <KpAdministrativeRevision key={activePengajuan.id} pengajuan={activePengajuan}
+              persyaratan={opsiForm?.persyaratan || []} onRefresh={loadPageData} />
           </section>
         ) : !isScheduleOpen && !activePengajuan ? (
           /* ============================================================ */
           /* KONDISI B: Jadwal Ditutup & Mahasiswa Belum Memiliki Pengajuan */
           /* ============================================================ */
-          <KpLockedState
-            jadwal={opsiForm?.jadwal}
-            dataDiri={opsiForm?.data_diri}
-          />
+          <KpLockedState jadwal={opsiForm?.jadwal} />
         ) : (
           /* ============================================================ */
           /* KONDISI C: Mode Formulir Pengajuan (Draf Aktif / Pengisian)   */
           /* ============================================================ */
           <div id="formulir-kp" className="space-y-6">
+            {retrying && <RetryBackButton onBack={() => { setRetryId(null); draftIsDirty.current = false; }} disabled={isSavingDraft} />}
             {/* Banner Pemeriksaan Prasyarat Data Diri */}
             <KpPrerequisiteCheck dataDiri={opsiForm?.data_diri} />
 
@@ -462,7 +476,7 @@ export default function PengajuanKpPage() {
 
                 {/* Pengunggah Berkas Persyaratan */}
                 <KpDocumentUploader
-                  pengajuanId={activePengajuan?.id || null}
+                  pengajuanId={draftApplication?.id || null}
                   dokumenList={dokumenList}
                   persyaratan={opsiForm?.persyaratan || []}
                   sudahBayarSpp={Boolean(formData.sudah_bayar_spp_variabel)}

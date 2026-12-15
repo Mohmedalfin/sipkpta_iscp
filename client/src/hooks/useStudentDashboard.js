@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import useStudentPersonalData from './useStudentPersonalData.js';
 import { fetchBimbinganContext, fetchBimbinganProgress, fetchGuidanceCompletion, fetchTaGuidanceCompletion } from '../services/bimbinganMahasiswa.js';
-import { fetchAcademicAvailability } from '../services/academicSettings.js';
+import { fetchAcademicAvailability, fetchSupervisorDispositionNotice } from '../services/academicSettings.js';
 import { iscpApplicationApi } from '../services/pengajuanIscp.js';
 import { getKpFormOptions, getKpReviews } from '../services/pengajuanKp.js';
 import { taApplicationApi } from '../services/pengajuanTa.js';
 import { BIMBINGAN_QUERY, STUDENT_DASHBOARD_QUERY } from '../services/realtimeQueries.js';
 import { hasCurrentProposalRejection, selectIscpApplication, selectIscpPeriod, shouldReadCurrentProposalReviews } from '../utils/iscpForm.js';
 import { selectKpApplication } from '../utils/kpForm.js';
-import { dashboardSchedule, dashboardStep, nextDashboardAction, resolveDashboardStage } from '../utils/studentDashboard.js';
+import { awaitingSupervisorAssignment, dashboardSchedule, dashboardStep, nextDashboardAction,
+  resolveDashboardStage, selectDashboardDisposition } from '../utils/studentDashboard.js';
 import { useDashboardApplicationDetail, useDashboardApplicationLists, useDashboardRecords } from './useStudentDashboardRecords.js';
 
 async function getDashboardKpOptions({ signal }) {
@@ -123,8 +124,18 @@ export default function useStudentDashboard() {
     fetchAcademicAvailability(stage, { signal }), needsAvailability);
   const schedule = dashboardSchedule(stage, period, kp.data, undefined,
     needsAvailability ? availability.data : undefined);
+  const applicationPeriodId = application?.periode_akademik?.id;
+  const awaitingSupervisor = !taCompleted && actionState === 'ready' && !guidance.data &&
+    awaitingSupervisorAssignment(stage, detail.data, kpReviews.data, kp.data?.data_diri);
+  const disposition = useQuery({
+    queryKey: ['supervisor-disposition-notice', 'MAHASISWA'],
+    queryFn: ({ signal }) => fetchSupervisorDispositionNotice(signal),
+    enabled: Boolean(awaitingSupervisor && applicationPeriodId),
+    select: (rows) => selectDashboardDisposition(rows, stage, applicationPeriodId),
+    refetchInterval: 60000,
+  });
   const action = stage ? nextDashboardAction({
-    stage, application, schedule, taCompleted, proposalRevision,
+    stage, application, schedule, taCompleted, proposalRevision, awaitingSupervisor,
     guidance: guidanceEnabled ? guidance.data : null, progress: progress.data,
     completionStatus: guidanceProof.isError ? undefined : guidanceProof.data?.status,
     identity: needsIdentity && identity.isSuccess ? identity.data : null,
@@ -143,6 +154,7 @@ export default function useStudentDashboard() {
     : scheduleQuery.isLoadingError ? 'error' : scheduleQuery.isPending ? 'loading' : 'ready';
   const initialDataPending = actionState === 'loading' || scheduleState === 'loading' ||
     records.applicationsPending || records.activityPending ||
+    Boolean(awaitingSupervisor && applicationPeriodId && disposition.isPending) ||
     Boolean(guidanceId && (progress.isPending || guidanceProof.isPending));
 
   return {
@@ -152,6 +164,7 @@ export default function useStudentDashboard() {
         ['LAYAK', 'TIDAK_LAYAK'].includes(item.hasil_versi_terkini))
       : finalization?.jumlah_layak_versi_terkini > 0 || proposalRevision,
     guidanceProof,
+    dispositionSchedule: awaitingSupervisor ? disposition.data : null,
     scheduleState, initialDataPending,
     guidance: guidanceEnabled ? guidance.data : null, progress,
     actionRefreshFailed: failed.length > 0,

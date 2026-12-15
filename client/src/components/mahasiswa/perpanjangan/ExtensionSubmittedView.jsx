@@ -36,7 +36,7 @@ export default function ExtensionSubmittedView({ stage, detail, onRefresh }) {
       <ApplicationProgressView {...view} />
       {revisionOpen && (
         <ApplicationProposalRevisionModal stage={`Perpanjangan ${stage}`} open detail={detail} proposalId={currentProposalId}
-          reviseProposal={reviseProposal} resolveError={extensionErrorMessage}
+          reviews={reviews} reviseProposal={reviseProposal} resolveError={extensionErrorMessage}
           onClose={() => setRevisionOpen(false)} onSuccess={onRefresh} />
       )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

@@ -3,11 +3,12 @@ import { useToast } from '../context/ToastContext.jsx';
 import {
   extensionApi, extensionDetailQuery, extensionEligibilityQuery, extensionErrorMessage, extensionListQuery,
 } from '../services/perpanjangan.js';
+import { STUDENT_EXTENSION_QUERY } from '../services/realtimeQueries.js';
 import { refreshQueries } from '../utils/refreshQueries.js';
 import { currentApplicationId } from '../utils/perpanjangan.js';
 
 export const EXTENSION_REVIEWS_FAMILY = 'perpanjangan-reviews';
-const FAMILIES = ['perpanjangan-eligibility', 'perpanjangan-requirements', 'perpanjangan-list', 'perpanjangan-detail', EXTENSION_REVIEWS_FAMILY];
+const FAMILIES = [...Object.values(STUDENT_EXTENSION_QUERY), 'perpanjangan-list', 'perpanjangan-detail', EXTENSION_REVIEWS_FAMILY];
 
 /** Data dan aksi satu tahap perpanjangan; komponen UI hanya menampilkan dan memanggil aksi. */
 export default function useExtensionStage(stage) {

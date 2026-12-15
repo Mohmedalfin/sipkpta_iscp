@@ -29,7 +29,6 @@ export function buildStageProgress(detail, reviews, {
   const finalization = detail.finalisasi || {};
   const extension = isExtensionApplication(detail);
   const adminRevision = needsAdminRevision(detail);
-  const statusConfig = resolveStatusConfig(status, adminRevision, extension);
   const topic = detail.versi_topik || {};
   const supervisor = finalization.pembimbing || null;
   const isContinuation = detail.pilihan_topik === 'LANJUT';
@@ -39,12 +38,14 @@ export function buildStageProgress(detail, reviews, {
 
   const statuses = resolveStepStatuses({
     status,
+    extension,
     adminRevision,
     checksComplete: checksComplete(detail),
     review,
     supervisorAssigned: Boolean(supervisor),
     reviewRequired: isReviewRequired(detail),
   });
+  const statusConfig = resolveStatusConfig(status, adminRevision, extension, statuses);
 
   const actions = (onHistoryClick || (guidanceOpen && guidanceEnabled)) && (
     <>
@@ -71,7 +72,7 @@ export function buildStageProgress(detail, reviews, {
   );
 
   return {
-    currentProposalId: review.currentProposalId,
+    revisionProposalId: !extension && canReviseProposal ? review.currentProposalId : null,
     view: {
       header: {
         ariaLabel: `Status Pengajuan ${stage}`,
@@ -79,17 +80,18 @@ export function buildStageProgress(detail, reviews, {
         statusConfig,
         tag: extension ? 'Perpanjangan' : undefined,
         route: detail.pilihan_topik,
-        heading: supervisor?.nama_lengkap || statusConfig.label,
+        heading: status === 'TIDAK_ACC' ? statusConfig.label : supervisor?.nama_lengkap || statusConfig.label,
         number: detail.nomor_pengajuan || detail.id,
         submittedAt: detail.diajukan_at,
         topic: { label: copy.topicLabel, title: topic.judul_penelitian || 'Judul Belum Diisi', object: topic.objek_penelitian },
-        onRevisionClick: canReviseProposal ? onRevisionClick : undefined,
+        onRevisionClick: extension && canReviseProposal ? onRevisionClick : undefined,
         actions: actions || undefined,
       },
       steps: buildProgressSteps(statuses, stage, extension),
-      reviewer: {
+      reviewError: extension ? undefined : reviewError,
+      reviewer: extension ? {
         error: reviewError, activeReviews: review.activeReviews, notes: review.notes, currentReview: review.currentReview,
-      },
+      } : undefined,
       detail: {
         ariaLabel: `Rincian Usulan ${stage}`,
         title: copy.detailTitle,
@@ -102,7 +104,7 @@ export function buildStageProgress(detail, reviews, {
           },
         ],
       },
-      afterHeader: detail.catatan_keputusan ? (
+      afterHeader: detail.catatan_keputusan && (extension || status !== 'TIDAK_ACC') ? (
         <div className="rounded-lg border border-line bg-subtle/60 p-3 text-xs text-secondary">
           <strong className="text-ink">Catatan Admin Prodi:</strong> {detail.catatan_keputusan}
         </div>

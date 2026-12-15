@@ -59,7 +59,7 @@ export default function ContinuationRequirementsPanel({
     list.refresh();
     onRequirementsRefresh?.();
   };
-  const form = useAcademicSettingsEditor('requirements', refreshAll, toast);
+  const form = useAcademicSettingsEditor('requirements', toast);
 
   const displayItems = list.data;
 
@@ -289,7 +289,7 @@ export default function ContinuationRequirementsPanel({
         onRetry={list.refresh}
       />
 
-      {!list.loading && !list.error && displayItems.length > 0 && (
+      {!list.loading && displayItems.length > 0 && (
         <ContinuationRequirementsTable isExtension={isExtension} items={displayItems} stageCode={stageCode} sourceStage={sourceStage}
           periodName={periodName} ready={ready} onEdit={edit} pagination={list.pagination}
           onPage={(page) => setFilters((current) => ({ ...current, page }))} />

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { IconChevronDown, IconClose } from './Icons.jsx';
 
-export default function AnchoredPopover({ label, children }) {
+export default function AnchoredPopover({ label, tone = 'warning', children }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef(null);
@@ -36,7 +36,12 @@ export default function AnchoredPopover({ label, children }) {
     <div ref={root} className="relative shrink-0">
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-controls={id} aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex items-center min-h-6 gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] leading-4 font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        className={
+          'inline-flex min-h-6 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-4 ' +
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ' +
+          (tone === 'info' ? 'border-brand/25 bg-brand-soft text-brand-pressed hover:bg-brand/10'
+            : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100')
+        }>
         {label}
         <span aria-hidden="true" className={`motion-safe:transition-transform motion-safe:duration-[180ms] ${open ? 'rotate-180' : ''}`}>
           <IconChevronDown className="size-3 shrink-0" />

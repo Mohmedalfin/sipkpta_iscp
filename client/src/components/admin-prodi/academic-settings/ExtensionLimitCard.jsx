@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { useAcademicSettingsChange } from '../../../hooks/useAcademicSettingsList.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { settingsError, updateSetting } from '../../../services/academicSettings.js';
 import { inputClass, primaryButton } from './SettingsUi.jsx';
 import { IconInformationCircle, IconSpinner } from '../../common/Icons.jsx';
 import { parseExtensionLimit } from './continuationRequirement.js';
 
-export default function ExtensionLimitCard({ stage, stageCode, onSaved }) {
+export default function ExtensionLimitCard({ stage, stageCode }) {
+  const publishChange = useAcademicSettingsChange();
   const toast = useToast();
   const saved = stage?.maks_perpanjangan;
   const [draft, setDraft] = useState(null);
@@ -21,10 +23,10 @@ export default function ExtensionLimitCard({ stage, stageCode, onSaved }) {
     setBusy(true);
     setError('');
     try {
-      await updateSetting('stages', stage.id, { maks_perpanjangan: parsed.value });
+      const updated = await updateSetting('stages', stage.id, { maks_perpanjangan: parsed.value });
       toast.success(`Batas perpanjangan ${stageCode} berhasil disimpan.`);
       setDraft(null);
-      onSaved();
+      publishChange('stages', updated);
     } catch (reason) { setError(settingsError(reason)); }
     finally { setBusy(false); }
   };

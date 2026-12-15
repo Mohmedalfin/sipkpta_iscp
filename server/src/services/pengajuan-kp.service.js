@@ -3,6 +3,7 @@ import { withNotificationPublication } from './notification-publication.service.
 import { createNotifikasi, staffRecipients } from './notifikasi.service.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lockStudentApplications } from './pengajuan-lock.service.js';
+import { regularDraftAttempts, regularAttemptSelect } from './shared/regular-draft-attempts.js';
 import { ACTIVE_EXTENSION_SCOPE, EXTENSION_APPLICATION, findHistoricalProposal } from './shared/perpanjangan-rules.service.js';
 import { academicApplicationScope, historicalProposalScopeSelect } from './shared/academic-execution.service.js';
 import { assertPrivateStorage } from './shared/proposal-storage.service.js';
@@ -210,7 +211,7 @@ export async function getKpFormOptions(prisma, userId, tahap) {
   }
   const student = await ownStudent(prisma, userId);
   const context = await configuredContext(prisma);
-  const [themes, supervisors, verification, extension] = await Promise.all([
+  const [themes, supervisors, verification, applications] = await Promise.all([
     prisma.temaPenelitian.findMany({
       where: { is_aktif: true },
       orderBy: [{ nama_tema: 'asc' }, { id: 'asc' }],
@@ -235,10 +236,13 @@ export async function getKpFormOptions(prisma, userId, tahap) {
         },
       },
     }),
-    prisma.pengajuan.findFirst({ where: { ...ACTIVE_EXTENSION_SCOPE, mahasiswa_id: student.id,
+    prisma.pengajuan.findMany({ where: { mahasiswa_id: student.id,
+      OR: [{ jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK }, ACTIVE_EXTENSION_SCOPE],
       tahap_akademik_id: context.schedule.tahap_akademik.id, periode_akademik_id: context.schedule.periode_akademik.id },
-    select: { id: true, status_pengajuan: true }, orderBy: { id: 'desc' } }),
+    select: regularAttemptSelect, orderBy: { id: 'asc' } }),
   ]);
+  const extension = applications.find((application) => application.jenis_pengajuan === 'PERPANJANGAN');
+  const attempts = regularDraftAttempts(applications);
   const uploadedCodes = new Set(verification?.dokumen_data_diri.map((item) => item.jenis_dokumen.kode_jenis) ?? []);
   return {
     mahasiswa: studentSummary(student),
@@ -254,7 +258,10 @@ export async function getKpFormOptions(prisma, userId, tahap) {
     },
     jenis_pengajuan: JENIS_PENGAJUAN,
     pilihan_topik: PILIHAN_TOPIK,
-    ...(extension && { perpanjangan: extension }),
+    ...(extension && { perpanjangan: { id: extension.id, status_pengajuan: extension.status_pengajuan } }),
+    can_create: context.isOpen && !attempts.reason,
+    reason_code: attempts.reason,
+    penolakan_terakhir: attempts.latestRejected ?? null,
     tema: themes,
     kandidat_pembimbing: await supervisorQuotaOptions(prisma, context.schedule.periode_akademik.id, supervisors, 'KP'),
     persyaratan: context.requirements.map((item) => ({
@@ -324,18 +331,21 @@ export async function createKpDraft(prisma, userId, input) {
     const context = await configuredContext(tx, { requireOpen: true });
     const { themeId, supervisorId } = await validateThemeAndSupervisor(tx, lockedStudent, input);
     if (supervisorId) await requireSemesterQuota(tx, 'PEMBIMBING', context.schedule.periode_akademik.id, supervisorId, 'KP');
-    const existing = await tx.pengajuan.findFirst({
+    const attempts = regularDraftAttempts(await tx.pengajuan.findMany({
       where: {
         mahasiswa_id: lockedStudent.id,
         tahap_akademik_id: context.schedule.tahap_akademik.id,
         periode_akademik_id: context.schedule.periode_akademik.id,
         OR: [{ jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK }, ACTIVE_EXTENSION_SCOPE],
       },
-      select: { id: true, status_pengajuan: true },
-    });
-    if (existing) {
-      throw new PengajuanKpError(409, 'APPLICATION_ALREADY_EXISTS', 'Pengajuan KP pada periode ini sudah ada.', existing);
+      select: regularAttemptSelect,
+      orderBy: { id: 'asc' },
+    }));
+    if (attempts.active) {
+      throw new PengajuanKpError(409, 'APPLICATION_ALREADY_EXISTS', 'Pengajuan KP pada periode ini sudah ada.',
+        { id: attempts.active.id, status_pengajuan: attempts.active.status_pengajuan });
     }
+    if (attempts.reason) throw new PengajuanKpError(409, attempts.reason, 'Kesempatan mengajukan kembali pada periode ini sudah digunakan.');
     const topic = await tx.topikPenelitian.create({
       data: { mahasiswa_id: lockedStudent.id, tema_penelitian_id: themeId },
       select: { id: true },
@@ -983,6 +993,7 @@ async function submitApplication(prisma, userId, id, setujuPernyataan) {
         mahasiswa_id: lockedStudent.id,
         tahap_akademik_id: application.tahap_akademik_id,
         periode_akademik_id: application.periode_akademik_id,
+        status_pengajuan: { not: 'TIDAK_ACC' },
         OR: [{ jenis_pengajuan: JENIS_PENGAJUAN, pilihan_topik: PILIHAN_TOPIK }, ACTIVE_EXTENSION_SCOPE],
       },
       select: { id: true },

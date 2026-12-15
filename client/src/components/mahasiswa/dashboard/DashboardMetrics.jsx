@@ -10,7 +10,7 @@ function SessionProgress({ count, target }) {
     <div className="flex items-center gap-3">
       <ProgressBar value={count} max={target} label="Progres sesi tervalidasi"
         valueText={`${count} dari ${target} sesi tervalidasi`} />
-      <span className="shrink-0 text-xs font-medium text-secondary">{count} / {target} sesi</span>
+      <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-secondary">{count} / {target} sesi</span>
     </div>
   );
 }
@@ -19,20 +19,18 @@ function MetricCard({ title, icon: Icon, value, destination, pending, children }
   return (
     <article className={dashboardPanelClass + ' flex min-h-32 flex-col justify-between gap-3.5' +
       ' @min-[420px]/dashboard:last:col-span-2 @min-[660px]/dashboard:last:col-span-1'}>
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
-          <Icon className="size-5" />
-        </span>
+      <div className="flex min-w-0 items-start gap-2.5">
+        <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 className="text-xs font-medium text-secondary">{title}</h2>
-          <div className="mt-1 wrap-anywhere text-lg font-extrabold leading-tight tracking-tight text-ink"
+          <div className="mt-1 wrap-break-word text-pretty text-lg font-extrabold leading-tight tracking-tight text-ink"
             aria-busy={pending || undefined}>
             {pending ? <span className="block h-5 w-20 max-w-full rounded bg-subtle motion-safe:animate-pulse" /> : value ?? '—'}
           </div>
         </div>
         {destination && !pending && (
           <Link to={destination} aria-label={`Buka detail ${title.toLowerCase()}`}
-            className="grid size-8 shrink-0 place-items-center rounded-lg bg-subtle text-secondary hover:bg-brand-soft
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-secondary
               hover:text-brand-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             <IconChevronRight aria-hidden="true" />
           </Link>
