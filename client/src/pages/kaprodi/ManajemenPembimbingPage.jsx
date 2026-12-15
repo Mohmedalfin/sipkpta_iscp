@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useQuery } from '@tanstack/react-query';
 import useAssignmentDraftSelection from '../../hooks/useAssignmentDraftSelection.js';
 import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentDrafts.jsx';
@@ -114,9 +115,9 @@ export default function ManajemenPembimbingPage({ stage: propStage, stageNavigat
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Ketua Program Studi
         </span>
-        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           {stage === 'KP' ? 'Finalisasi & Penetapan Pembimbing KP' : `Manajemen Pembimbing ${stage}`}
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           {stage !== 'KP'
             ? `Tinjau kelayakan pewarisan pembimbing dari ${supervisorSourceStage(stage)} dan kelola penetapan Pembimbing ${stage}.`

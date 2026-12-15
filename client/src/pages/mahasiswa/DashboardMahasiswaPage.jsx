@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useState } from 'react';
 import { DashboardAcademicSteps, DashboardApplications, DashboardGuidance } from '../../components/mahasiswa/dashboard/DashboardAcademicProgress.jsx';
 import { DashboardActivity, DashboardQuickSummary, DashboardSchedule } from '../../components/mahasiswa/dashboard/DashboardDetails.jsx';
@@ -21,7 +22,7 @@ export default function DashboardMahasiswaPage() {
     <div className="@container/dashboard mx-auto w-full max-w-screen-2xl">
       <header className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Dashboard Mahasiswa</h1>
+          <PageTitle>Dashboard Mahasiswa</PageTitle>
           <p className="mt-1 text-sm text-secondary">Pantau progres akademik, bimbingan, dan pengajuan Anda di SIPKITA.</p>
         </div>
         {entered && activePeriod && <p className="rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-secondary">

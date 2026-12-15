@@ -1,3 +1,4 @@
+import PageTitle from '../../common/PageTitle.jsx';
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ErrorBanner from "../../common/ErrorBanner.jsx";
@@ -355,9 +356,9 @@ export default function RegularApplicationWorkspace({ config }) {
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
         Portal Akademik Mahasiswa
       </span>
-      <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+      <PageTitle className="mt-1">
         {title}
-      </h1>
+      </PageTitle>
       <p className="mt-1 text-xs sm:text-sm text-secondary">
         {description}
       </p>

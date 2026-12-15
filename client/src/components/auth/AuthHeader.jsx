@@ -1,3 +1,4 @@
+import PageTitle from '../common/PageTitle.jsx';
 const ICON_TONES = Object.freeze({
   brand: 'bg-brand-soft text-brand',
   warning: 'bg-amber-100 text-amber-800',
@@ -14,9 +15,9 @@ export default function AuthHeader({ eyebrow, title, description, icon: Icon, to
         </span>
       )}
       <p className="page-entrance-item text-xs font-semibold uppercase tracking-wider text-brand">{eyebrow}</p>
-      <h1 className="page-entrance-item [--entrance-delay:60ms] mt-1.5 text-xl sm:text-2xl 3xl:text-[1.375rem] font-bold tracking-tight text-ink">
+      <PageTitle size="compact" className="page-entrance-item [--entrance-delay:60ms] mt-1.5">
         {title}
-      </h1>
+      </PageTitle>
       {description && (
         <p className="page-entrance-item [--entrance-delay:120ms] mt-1.5 text-sm text-secondary">{description}</p>
       )}

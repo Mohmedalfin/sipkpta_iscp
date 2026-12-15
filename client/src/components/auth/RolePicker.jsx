@@ -1,3 +1,4 @@
+import PageTitle from '../common/PageTitle.jsx';
 import useRoleAvailability from '../../hooks/useRoleAvailability.js';
 import {
   IconAcademicCap,
@@ -105,9 +106,9 @@ export default function RolePicker({ roles = [], pendingRole, error, onSelect })
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200/70 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">
           Pilih Ruang Kerja
         </span>
-        <h1 id="role-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
+        <PageTitle size="compact" id="role-heading">
           Pilih Peran untuk Sesi Ini
-        </h1>
+        </PageTitle>
         <p className="text-xs sm:text-sm leading-relaxed text-secondary">
           Pilih ruang kerja yang ingin Anda buka saat ini. Anda dapat berpindah peran melalui menu profil.
         </p>

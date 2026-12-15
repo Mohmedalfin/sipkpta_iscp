@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import useKpQueue from '../../hooks/useKpQueue.js';
 import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
 import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
@@ -189,9 +190,9 @@ export default function VerifikasiPengajuanKpPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Administrasi Program Studi
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Verifikasi Pengajuan Kerja Praktik (KP)
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Pemeriksaan berkas persyaratan, validasi kelayakan data akademik, dan persetujuan (ACC Administratif) pengajuan Kerja Praktik mahasiswa.
         </p>

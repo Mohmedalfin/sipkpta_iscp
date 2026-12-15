@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IconArrowUpTray,
@@ -331,9 +332,9 @@ export default function MasterMahasiswaPage() {
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
             Portal Administrasi
           </span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          <PageTitle className="mt-1">
             Data Mahasiswa
-          </h1>
+          </PageTitle>
           <p className="mt-1 text-xs sm:text-sm text-secondary">
             Kelola basis data identitas mahasiswa, akun pengguna, dan status keaktifan akademik.
           </p>

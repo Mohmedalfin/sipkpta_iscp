@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import useKpQueue from '../../hooks/useKpQueue.js';
 import useAssignmentDraftSelection from '../../hooks/useAssignmentDraftSelection.js';
 import ConfirmAssignmentDrafts from '../../components/kaprodi/ConfirmAssignmentDrafts.jsx';
@@ -194,9 +195,9 @@ export default function PenugasanReviewerPage({ stage: propStage, stageNavigatio
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Ketua Program Studi
         </span>
-        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Penugasan Reviewer {stage}
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Tetapkan dosen penelaah proposal {stage} untuk memvalidasi kelayakan akademik mahasiswa Program Studi.
         </p>

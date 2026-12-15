@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -350,9 +351,9 @@ export default function PengajuanKpPage() {
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
             Portal Akademik Mahasiswa
           </span>
-          <h1 className="mt-1 font-display italic text-3xl sm:text-4xl leading-tight text-ink">
+          <PageTitle className="mt-1">
             Pengajuan Kerja Praktik (KP)
-          </h1>
+          </PageTitle>
           <p className="mt-1 text-xs sm:text-sm text-secondary">
             Formulir usulan instansi mitra, topik perancangan sistem, kelayakan akademik, dan pelacakan verifikasi Program Studi.
           </p>

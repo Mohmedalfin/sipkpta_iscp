@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useAcademicStage } from '../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
 import useReviewerQueue from '../../hooks/useReviewerQueue.js';
@@ -81,9 +82,9 @@ export default function ReviewProposalPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Dosen Reviewer
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Review Proposal {stage}
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Periksa proposal yang ditugaskan kepada Anda dan berikan arahan perbaikan akademik.
         </p>

@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -192,9 +193,9 @@ export default function VerifikasiDataDiriPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Administrasi
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Verifikasi Data Diri Mahasiswa
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Pusat validasi keabsahan berkas 6 dokumen identitas resmi mahasiswa sebelum memulai siklus KP, ISCP, atau TA.
         </p>

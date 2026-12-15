@@ -1,3 +1,4 @@
+import PageTitle from './PageTitle.jsx';
 import { useId, useRef } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap.js';
 import ModalHeader from './ModalHeader.jsx';
@@ -22,7 +23,7 @@ export function DashboardHeading({ icon: Icon, children }) {
 export function Section({ title, description, action, children, wide = false }) {
   return <div className={`mx-auto w-full max-w-7xl space-y-5${wide ? ' 2xl:max-w-screen-2xl' : ''}`}>
     <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-      <div><h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
+      <div><PageTitle>{title}</PageTitle>
         {description && <p className="mt-1 text-sm text-secondary">{description}</p>}</div>
       {action}
     </header>
