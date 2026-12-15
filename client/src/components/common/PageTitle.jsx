@@ -1,6 +1,6 @@
 const SIZES = {
-  page: 'text-3xl sm:text-4xl',
-  compact: 'text-2xl sm:text-3xl',
+  page: 'text-2xl sm:text-3xl',
+  compact: 'text-xl sm:text-2xl',
 };
 
 /**
