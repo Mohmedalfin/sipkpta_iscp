@@ -90,3 +90,5 @@ node prisma/qa-pengajuan.js verify
 Verifikasi memeriksa login dan akses pengajuan dasar serta kondisi awal akun perbaikan dan penolakan. Setelah mengubah akun skenario lewat UI, statusnya dapat berbeda. Setup ulang tetap mempertahankan data uji tersebut.
 
 Untuk memeriksa hanya akun reguler jalur Lanjut, jalankan `node prisma/qa-pengajuan.js verify lanjut`.
+
+Untuk simulasi Penugasan Reviewer dan Manajemen Bimbingan, gunakan [panduan QA Kaprodi](qa-kaprodi.md). Perintah `node prisma/qa-pengajuan.js verify kaprodi` memeriksa kondisi awal skenario Kaprodi.

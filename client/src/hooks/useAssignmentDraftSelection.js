@@ -50,6 +50,11 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
     void reload();
   }
 
+  function draftPublished(id) {
+    setSelected((previous) => previous.filter((row) => row.id !== id));
+    void reload();
+  }
+
   async function selectAllReady() {
     readyRequest.current?.abort();
     const controller = new AbortController();
@@ -115,7 +120,7 @@ export default function useAssignmentDraftSelection(filters, items, reload, {
     clear: () => setSelected([]),
     toggle: (id) => toggleRows(readyOnPage.filter((row) => row.id === id)),
     togglePage: () => toggleRows(readyOnPage),
-    draftSaved, selectAllReady, selectingReady, confirm, confirmRows,
+    draftSaved, draftPublished, selectAllReady, selectingReady, confirm, confirmRows,
     closeConfirmation: () => setConfirmRows([]),
     reason, setReason, requiresReason, publish, publishing,
   };

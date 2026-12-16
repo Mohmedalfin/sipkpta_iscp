@@ -13,8 +13,8 @@ const database = 'sipkita_test_qa_pengajuan';
 const mode = process.argv[2];
 assert.ok(['setup', 'verify', 'serve'].includes(mode), 'Gunakan setup, verify, atau serve.');
 const verificationScope = process.argv[3];
-assert.ok(verificationScope === undefined || (mode === 'verify' && verificationScope === 'lanjut'),
-  'Gunakan verify lanjut untuk menguji fixture jalur LANJUT saja.');
+assert.ok(verificationScope === undefined || (mode === 'verify' && ['lanjut', 'kaprodi'].includes(verificationScope)),
+  'Gunakan verify lanjut atau verify kaprodi untuk membatasi skenario.');
 const url = new URL(process.env.DATABASE_URL);
 assert.ok(['postgres:', 'postgresql:'].includes(url.protocol));
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'PostgreSQL sumber harus lokal.');
@@ -74,6 +74,7 @@ try {
         const { verifyQaApplications } = await import('./seed/qa-applications.verify.js');
         await verifyQaApplications(db, 'http://127.0.0.1:' + server.address().port, {
           continuationOnly: verificationScope === 'lanjut',
+          kaprodiOnly: verificationScope === 'kaprodi',
         });
       }
     } finally {

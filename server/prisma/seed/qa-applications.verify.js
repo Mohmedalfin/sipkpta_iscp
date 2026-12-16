@@ -1,7 +1,8 @@
 ﻿import assert from 'node:assert/strict';
 import { qaContinuationScenarios, qaExtensionRejection, qaPassword, qaReviewScenarios, qaStages, qaStates } from './qa-applications.js';
+import { verifyQaKaprodi } from './qa-kaprodi.verify.js';
 
-export async function verifyQaApplications(db, base, { continuationOnly = false } = {}) {
+export async function verifyQaApplications(db, base, { continuationOnly = false, kaprodiOnly = false } = {}) {
   async function request(path, token, options) {
     return fetch(base + path, {
       ...options,
@@ -49,6 +50,8 @@ export async function verifyQaApplications(db, base, { continuationOnly = false 
     assert.equal(eligibility.prefill_lanjut?.judul_penelitian, source.versi_topik.judul_penelitian, id);
     assert.ok(version.nomor_versi > source.versi_topik.nomor_versi, id + ' versi topik baru');
   }
+
+  if (kaprodiOnly) return verifyQaKaprodi(db, { request, read, login });
 
   const admin = await login('qa.admin', 'ADMIN_PRODI');
   const kaprodi = await login('qa.kaprodi', 'KAPRODI');

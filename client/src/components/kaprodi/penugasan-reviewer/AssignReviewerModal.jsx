@@ -1,6 +1,8 @@
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
 import { useRef, useState } from 'react';
 import useDetailQuery from '../../../hooks/useDetailQuery.js';
+import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
+import useAssignmentDraftPublication from '../../../hooks/useAssignmentDraftPublication.js';
 import { getAssignmentInitials } from '../assignmentDisplay.js';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
@@ -8,7 +10,6 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconBriefcase,
-  IconCheckCircle,
   IconClose,
   IconDocumentSearch,
   IconDocumentText,
@@ -20,13 +21,22 @@ import {
   IconUsers,
 } from '../../common/Icons.jsx';
 import ReviewerDraftEditor from './ReviewerDraftEditor.jsx';
+import { AssignmentPublicationFooter, AssignmentPublicationReason } from '../AssignmentPublicationControls.jsx';
 import {
+  canPublishReviewerDraft,
   downloadProposalDocument,
   kaprodiReviewerDetailQuery,
   kaprodiReviewerKpErrorMessage,
+  publishReviewerDrafts,
+  reviewerDraftNeedsReason,
 } from '../../../services/kaprodiReviewerKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { SplitModalSkeleton } from '../../common/ModalSkeleton.jsx';
+
+const publicationOptions = {
+  label: 'Reviewer', publishRows: publishReviewerDrafts, errorMessage: kaprodiReviewerKpErrorMessage,
+  refreshOn: ['STALE_REVIEWER_DRAFT', 'DRAFT_NOT_READY', 'APPLICATION_FINALIZED', 'APPLICATION_NOT_ASSIGNABLE'],
+};
 
 /**
  * Format ukuran file ke satuan manusia
@@ -68,6 +78,7 @@ function formatDateTime(isoString) {
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
  * @param {{ nama_lengkap?: string, nim?: string }} [props.previewMahasiswa] - Mahasiswa dari baris antrean, ditampilkan selama detail dimuat
  * @param {Function} [props.onDraftSaved] - Callback dengan draf yang tersimpan
+ * @param {Function} [props.onDraftPublished] - Callback setelah Reviewer ditetapkan pada satu pengajuan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
  * @param {Function} [props.onPrevStudent] - Navigasi ke pengajuan sebelumnya
@@ -79,6 +90,7 @@ export default function AssignReviewerModal({
   pengajuanId,
   previewMahasiswa,
   onDraftSaved,
+  onDraftPublished,
   queueIndex = 1,
   queueTotal = 1,
   onPrevStudent,
@@ -86,9 +98,9 @@ export default function AssignReviewerModal({
   stage = 'KP',
 }) {
   const toast = useToast();
-  const mutationInFlight = useRef(false);
+  const modalRef = useRef(null);
 
-  const { data: detail, loading, error, replace: setDetail } = useDetailQuery(kaprodiReviewerDetailQuery(pengajuanId, stage), {
+  const { data: detail, loading, error, replace: setDetail, refetch } = useDetailQuery(kaprodiReviewerDetailQuery(pengajuanId, stage), {
     enabled: open && pengajuanId != null,
     errorMessage: (reason) => kaprodiReviewerKpErrorMessage(reason, 'Gagal memuat detail pengajuan atau daftar kandidat reviewer.'),
   });
@@ -96,16 +108,27 @@ export default function AssignReviewerModal({
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
 
-  const [mutating, setMutating] = useState(false);
+  const isLocked = Boolean(detail?.pembimbing) || !detail?.can_assign_reviewer || !detail?.proposal_terkini_id;
+  const requiresReason = !isLocked && reviewerDraftNeedsReason(detail);
+  const publication = useAssignmentDraftPublication({
+    stage, detail, snapshot: detail?.draf_reviewer?.snapshot, ready: !isLocked && canPublishReviewerDraft(detail),
+    requiresReason, onPublished: onDraftPublished,
+    refresh: () => Promise.all([refetch(), candidateQuery.refetch({ cancelRefetch: false })]),
+  }, publicationOptions);
+  const { busy: mutating, publishing } = publication;
 
   // Unduh dokumen
   const [downloading, setDownloading] = useState(false);
 
+  function closeModal() {
+    if (!publication.inFlight.current) onClose();
+  }
+
+  useFocusTrap(modalRef, open, closeModal);
+
   if (!open) return null;
 
   // Reviewer Aktif & Riwayat
-  const isLocked = Boolean(detail?.pembimbing) || !detail?.can_assign_reviewer ||
-    !detail?.proposal_terkini_id;
   const activeAssignments =
     detail?.penugasan_dosen?.filter((row) => row.status_penugasan === 'AKTIF') || [];
   const inactiveAssignments =
@@ -146,12 +169,13 @@ export default function AssignReviewerModal({
 
   return (
     <div
+      ref={modalRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-assign-reviewer-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-[22px] bg-white shadow-2xl overflow-hidden">
+      <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-[22px] bg-white shadow-2xl sm:max-h-[90dvh]">
         {/* 1. Modal Header */}
         <ModalHeader
           titleId="modal-assign-reviewer-title"
@@ -204,12 +228,12 @@ export default function AssignReviewerModal({
               </div>
             ) : null
           }
-          onClose={() => { if (!mutationInFlight.current) onClose(); }}
+          onClose={closeModal}
           disabled={mutating}
         />
 
         {/* 2. Modal Body */}
-        <div className="p-5 overflow-y-auto [scrollbar-gutter:stable] space-y-5 flex-1 bg-slate-50/40">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-slate-50/40 p-3 scrollbar-thin [scrollbar-gutter:stable] sm:p-5">
           {candidateQuery.isPending && <p role="status" className="text-xs text-muted">Memuat kandidat dosen...</p>}
           {candidateQuery.isError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
             <p>{kaprodiReviewerKpErrorMessage(candidateQuery.error, 'Kandidat dosen belum dapat dimuat.')}</p>
@@ -221,7 +245,12 @@ export default function AssignReviewerModal({
               className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-danger"
             >
               <IconExclamationCircle className="size-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1 leading-relaxed">{error}</div>
+              <div className="flex-1 leading-relaxed">
+                <p>{error}</p>
+                <button type="button" onClick={refetch} disabled={mutating} className="mt-1 font-semibold underline">
+                  Muat ulang rincian
+                </button>
+              </div>
             </div>
           )}
 
@@ -431,18 +460,21 @@ export default function AssignReviewerModal({
                     key={detail.id}
                     detail={detail}
                     candidates={candidates}
-                    unavailable={candidatesUnavailable}
+                    unavailable={candidatesUnavailable || publishing}
                     stage={stage}
-                    onBusyChange={(busy) => {
-                      mutationInFlight.current = busy;
-                      setMutating(busy);
-                    }}
+                    modalRef={modalRef}
+                    onBusyChange={publication.setMutationBusy}
                     onSaved={(draf_reviewer) => {
                       const updated = { ...detail, draf_reviewer };
                       setDetail(updated);
+                      publication.clearFeedback();
                       onDraftSaved(updated);
                     }}
                   />
+                )}
+                {requiresReason && (
+                  <AssignmentPublicationReason label="Reviewer" publication={publication}
+                    placeholder="Tuliskan alasan pergantian atau pengakhiran penugasan" />
                 )}
 
                 {/* 3. Riwayat Penugasan (Histori Nonaktif) */}
@@ -483,31 +515,9 @@ export default function AssignReviewerModal({
           )}
         </div>
 
-        {/* 3. Modal Footer */}
-        <div className="flex items-center justify-between border-t border-slate-900/[0.08] px-5 py-3 bg-white shrink-0">
-          <p className="text-xs text-muted">
-            {activeAssignments.length > 0 ? (
-              <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
-                <IconCheckCircle className="size-3.5 text-emerald-600" />
-                {activeAssignments.length} reviewer aktif terpasang
-              </span>
-            ) : (
-              <span className="text-amber-700 font-semibold inline-flex items-center gap-1">
-                <IconExclamationTriangle className="size-3.5 text-amber-600" />
-                Belum ada reviewer aktif
-              </span>
-            )}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => { if (!mutationInFlight.current) onClose(); }}
-                disabled={mutating}
-            className="rounded-xl border border-slate-900/10 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer"
-          >
-            Tutup
-          </button>
-        </div>
+        <AssignmentPublicationFooter label="Reviewer" assigned={activeAssignments.length > 0} canAssign={!isLocked}
+          status={activeAssignments.length ? `${activeAssignments.length} Reviewer aktif` : 'Belum ada Reviewer aktif'}
+          publication={publication} onClose={closeModal} />
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import {
   fetchReviewSchedules, saveReviewSchedule,
   kaprodiReviewerKpErrorMessage,
   canPublishReviewerDraft, fetchKaprodiKpApplications, publishReviewerDrafts, kaprodiReviewerDetailQuery,
+  reviewerDraftNeedsReason,
 } from '../../services/kaprodiReviewerKp.js';
 import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -106,8 +107,7 @@ export default function PenugasanReviewerPage({ stage: propStage, stageNavigatio
   const selection = useAssignmentDraftSelection(filters, items, loadData, {
     isReady: canPublishReviewerDraft, fetchRows: fetchKaprodiKpApplications, publishRows: publishReviewerDrafts,
     errorMessage: kaprodiReviewerKpErrorMessage, label: 'Reviewer',
-    needsReason: ({ draf_reviewer }) => draf_reviewer.aktif.some((active) =>
-      !draf_reviewer.pilihan.some((draft) => draft.dosen_id === active.dosen_id)),
+    needsReason: reviewerDraftNeedsReason,
   });
   const summary = queue.summary?.summary;
   const counts = {
@@ -280,11 +280,13 @@ export default function PenugasanReviewerPage({ stage: propStage, stageNavigatio
 
       {/* 4. Modal Kerja Penugasan Reviewer Individual (Tahap 2) */}
       <AssignReviewerModal
+        key={`${stage}-${selectedPengajuanId}`}
         open={assignModalOpen}
         onClose={handleCloseAssignModal}
         pengajuanId={selectedPengajuanId}
         previewMahasiswa={items[currentIndex]?.mahasiswa}
         onDraftSaved={selection.draftSaved}
+        onDraftPublished={selection.draftPublished}
         queueIndex={queueIndex}
         queueTotal={queueTotal}
         onPrevStudent={handlePrevStudent}

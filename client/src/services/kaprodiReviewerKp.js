@@ -22,6 +22,11 @@ export async function saveReviewerQuota(periodId, lecturerId, body) {
 export const canPublishReviewerDraft = (item) =>
   canAssignReviewer(item) && Boolean(item.proposal_terkini_id && item.draf_reviewer?.pilihan.length);
 
+export function reviewerDraftNeedsReason({ draf_reviewer: draft }) {
+  return Boolean(draft?.pilihan.length && draft.aktif.some((active) =>
+    !draft.pilihan.some((choice) => choice.dosen_id === active.dosen_id)));
+}
+
 export async function saveReviewerDraft(stage, id, dosenIds, snapshot) {
   return (await api.put(`${reviewerWorkspacePath}/${id}/draf`, { dosen_ids: dosenIds, snapshot },
     { params: { tahap: stage } })).data.data;
