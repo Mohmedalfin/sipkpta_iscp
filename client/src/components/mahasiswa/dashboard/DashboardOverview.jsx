@@ -8,7 +8,7 @@ export { dashboardPanelClass, DashboardHeading } from '../../common/WorkspaceUi.
 
 function HeroIllustration() {
   return (
-    <div aria-hidden="true" className="relative hidden size-32 shrink-0 place-items-center @min-[900px]/dashboard:grid">
+    <div aria-hidden="true" className="relative hidden size-28 shrink-0 place-items-center @min-[900px]/dashboard:grid">
       <div className="absolute bottom-2 size-24 rotate-45 -skew-12 rounded-2xl bg-brand/20 shadow-sm" />
       <div className="absolute bottom-7 size-20 rotate-45 -skew-12 rounded-2xl border border-white/80 bg-brand/30 shadow-sm" />
       <div className="absolute bottom-11 size-20 rotate-45 -skew-12 rounded-2xl border-2 border-white/85 bg-white/90 shadow-sm" />
@@ -28,9 +28,11 @@ export function DashboardHero({ dashboard }) {
     guidance, progress: progress.isError ? null : progress.data, proof: guidanceProof.isError ? null : guidanceProof.data,
   });
 
+  const remaining = steps.filter((step) => !step.done).length;
+
   return (
     <section aria-label="Ringkasan tahap akademik"
-      className={dashboardPanelClass + ' grid min-h-48 items-center gap-5 border-brand/20 bg-linear-to-br from-brand-soft to-blue-200' +
+      className={dashboardPanelClass + ' grid min-h-40 items-center gap-5 border-brand/20 bg-linear-to-br from-brand-soft to-blue-200' +
         ' @min-[760px]/dashboard:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[900px]/dashboard:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto]'}>
       {actionState === 'loading' ? (
         <div aria-label="Memuat tahap akademik" aria-busy="true" className="space-y-3 motion-safe:animate-pulse">
@@ -40,10 +42,10 @@ export function DashboardHero({ dashboard }) {
         </div>
       ) : ready ? (
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-xs font-bold text-brand-pressed">
+          <p className="inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand-pressed">
             <span aria-hidden="true" className="size-2 rounded-full bg-brand" />{eyebrow}
           </p>
-          <h2 className="mt-2.5 wrap-anywhere text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+          <h2 className="mt-2.5 wrap-anywhere text-xl font-bold tracking-tight text-ink">
             {STUDENT_STAGE_NAMES[stage]}
           </h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-secondary">{action.description}</p>
@@ -72,19 +74,22 @@ export function DashboardHero({ dashboard }) {
       {ready && (
         <div className="min-w-0 border-t border-brand/20 pt-3 @min-[760px]/dashboard:border-t-0
           @min-[760px]/dashboard:border-l @min-[760px]/dashboard:pt-0 @min-[760px]/dashboard:pl-5">
-          <h3 className="text-sm font-bold text-ink">Langkah Selanjutnya</h3>
-          <ul className="mt-2.5 space-y-2.5">
-            {steps.map(({ id, label, done }) => (
-              <li key={id} className="flex items-start gap-2.5 text-sm leading-snug text-ink">
-                <span aria-hidden="true" className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-sm border ${done
-                  ? 'border-brand bg-brand text-white' : 'border-brand/40 bg-white/85'}`}>
-                  {done && <IconCheck className="size-3" />}
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-sm font-semibold text-ink">Langkah Selanjutnya</h3>
+            {remaining > 0 && <span className="shrink-0 text-xs text-secondary">{remaining} langkah tersisa</span>}
+          </div>
+          <ol className="mt-3 space-y-2.5">
+            {steps.map(({ id, label, done }, index) => (
+              <li key={id} className="flex items-start gap-2.5 text-sm leading-snug">
+                <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold ${done
+                  ? 'bg-brand text-white' : 'border border-brand/40 bg-white/85 text-brand-pressed'}`}>
+                  {done ? <IconCheck className="size-3" /> : index + 1}
                 </span>
                 {done && <span className="sr-only">Selesai. </span>}
-                <span className="min-w-0 wrap-break-word text-pretty">{label}</span>
+                <span className={`min-w-0 wrap-break-word text-pretty pt-px ${done ? 'text-secondary' : 'font-medium text-ink'}`}>{label}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
       )}
       {ready && <HeroIllustration />}
