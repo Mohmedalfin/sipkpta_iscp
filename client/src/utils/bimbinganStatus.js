@@ -20,3 +20,11 @@ export const BIMBINGAN_JENIS = Object.freeze({
   OFFLINE: 'OFFLINE',
   ONLINE: 'ONLINE',
 });
+
+export const BIMBINGAN_STATUS_LABEL = Object.freeze({
+  [BIMBINGAN_STATUS.DRAFT]: 'Draft',
+  [BIMBINGAN_STATUS.MENUNGGU]: 'Menunggu validasi',
+  [BIMBINGAN_STATUS.REVISI]: 'Perlu perbaikan',
+  [BIMBINGAN_STATUS.VALID]: 'Tervalidasi',
+  [BIMBINGAN_STATUS.DITOLAK]: 'Ditolak',
+});
