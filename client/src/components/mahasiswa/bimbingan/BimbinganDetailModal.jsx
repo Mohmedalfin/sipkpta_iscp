@@ -12,23 +12,15 @@ import {
   triggerBlobDownload,
 } from '../../../services/bimbinganMahasiswa.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
-import { formatFullDate, formatDateTime, formatFileSize } from '../../../utils/bimbinganFormat.js';
+import { formatFullDate, formatDateTime } from '../../../utils/bimbinganFormat.js';
 import BimbinganHistory from './BimbinganHistory.jsx';
+import BimbinganDetailMaterial from './BimbinganDetailMaterial.jsx';
+import { BimbinganAttachmentList, BimbinganSessionInfo } from './BimbinganDetailSidebar.jsx';
 import BimbinganStatusBadge from '../../common/BimbinganStatusBadge.jsx';
 import ContentState from '../../common/ContentState.jsx';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
 import ModalHeader from '../../common/ModalHeader.jsx';
-import {
-  IconArrowDownTray,
-  IconArrowUpTray,
-  IconCheckCircle,
-  IconClock,
-  IconClose,
-  IconDocumentText,
-  IconExclamationTriangle,
-  IconPaperClip,
-  IconSpinner,
-} from '../../common/Icons.jsx';
+import { IconArrowUpTray, IconCheckCircle, IconClock, IconClose } from '../../common/Icons.jsx';
 
 /**
  * Modal Rincian & Linimasa Audit Trail Bimbingan Mahasiswa
@@ -93,6 +85,10 @@ export default function BimbinganDetailModal({
   };
 
   const currentAttachments = latestBimbinganAttachments(detail);
+  const offline = detail?.jenis_bimbingan === 'OFFLINE';
+  const version = detail?.versi_pengiriman_terakhir || 1;
+  const canRevise = detail?.status_bimbingan === 'PERLU_PERBAIKAN' && onOpenRevision;
+  const reviseNow = () => { onClose(); onOpenRevision(detail); };
 
   return (
     <div
@@ -108,24 +104,19 @@ export default function BimbinganDetailModal({
         ref={modalRef}
         className="relative w-full max-w-4xl max-h-[90vh] rounded-[22px] bg-white flex flex-col overflow-hidden shadow-2xl text-ink"
       >
-        {/* ================= 1. HEADER MODAL ================= */}
         <ModalHeader
           titleId="bimbingan-detail-title"
           title={`Detail Bimbingan #${detail?.id || bimbinganId}`}
           badge={detail && <BimbinganStatusBadge status={detail.status_bimbingan} />}
-          subtitle={`Kirim ke-${detail?.versi_pengiriman_terakhir || 1} • ${
-            detail?.jenis_bimbingan === 'OFFLINE'
-              ? formatFullDate(detail?.tanggal_bimbingan)
-              : detail?.diajukan_pertama_at
-              ? formatDateTime(detail?.diajukan_pertama_at)
-              : 'Waktu pengiriman'
+          subtitle={`Kirim ke-${version} • ${
+            offline ? formatFullDate(detail?.tanggal_bimbingan)
+              : detail?.diajukan_pertama_at ? formatDateTime(detail?.diajukan_pertama_at) : 'Waktu pengiriman'
           }`}
           onClose={onClose}
         />
 
-        {/* ================= 2. BODY MODAL (SCROLLABLE) ================= */}
-        <div className="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
-          {query.isRefetchError && <ErrorBanner title="Gagal Menyegarkan Rincian Bimbingan" message={error} onRetry={retry} retrying={query.isFetching} />}
+        <div className="flex-1 overflow-y-auto bg-canvas p-4 sm:p-5">
+          {query.isRefetchError && <div className="mb-4"><ErrorBanner title="Gagal Menyegarkan Rincian Bimbingan" message={error} onRetry={retry} retrying={query.isFetching} /></div>}
           {loading ? (
             <div className="space-y-3 py-6 animate-pulse">
               <div className="h-12 rounded-xl bg-slate-100" />
@@ -135,272 +126,70 @@ export default function BimbinganDetailModal({
           ) : query.isLoadingError ? (
             <div className="py-6"><ContentState error title="Gagal Memuat Rincian Bimbingan" description={error} onAction={retry} busy={query.isFetching} /></div>
           ) : detail ? (
-            <>
-              {/* ================= METADATA STRIP: COMPACT & CLEAN ================= */}
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <span className="text-[11px] text-muted block mb-0.5">Pelaksanaan</span>
-                  <span className="font-semibold text-ink">
-                    {detail.jenis_bimbingan === 'OFFLINE' ? 'Tatap Muka (Offline)' : 'Daring (Online)'}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-muted block mb-0.5">
-                    {detail.jenis_bimbingan === 'OFFLINE' ? 'Tanggal Pertemuan' : 'Waktu Pengiriman'}
-                  </span>
-                  <span
-                    className="font-semibold text-ink truncate block"
-                    title={
-                      detail.jenis_bimbingan === 'OFFLINE'
-                        ? formatFullDate(detail.tanggal_bimbingan)
-                        : formatDateTime(detail.diajukan_pertama_at)
-                    }
-                  >
-                    {detail.jenis_bimbingan === 'OFFLINE'
-                      ? formatFullDate(detail.tanggal_bimbingan)
-                      : detail.diajukan_pertama_at
-                      ? formatDateTime(detail.diajukan_pertama_at)
-                      : '-'}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-muted block mb-0.5">Versi Terakhir</span>
-                  <span className="font-semibold text-ink">
-                    Kirim ke-{detail.versi_pengiriman_terakhir || 1}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-muted block mb-0.5">Dosen Pembimbing</span>
-                  <span className="font-semibold text-ink truncate block" title={supervisorName}>
-                    {supervisorName}
-                    {supervisorCode ? ` (${supervisorCode})` : ''}
-                  </span>
-                </div>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+              <div className="min-w-0 space-y-4">
+                <StatusNotice detail={detail} version={version} />
+                <BimbinganDetailMaterial summary={detail.ringkasan} topic={topikJudul} stageLabel={stageLabel} />
+                <BimbinganHistory items={detail.riwayat ?? []} downloadingId={downloadingId}
+                  onDownload={handleDownloadAttachment} />
               </div>
-
-              {/* ================= STATUS CALLOUT / FEEDBACK DOSEN ================= */}
-              {detail.status_bimbingan === 'PERLU_PERBAIKAN' && (
-                <div className="rounded-xl border border-line bg-amber-50/60 p-4 space-y-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5">
-                      <IconExclamationTriangle className="size-4.5 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <h3 className="text-xs font-bold text-amber-900">
-                          Arahan Perbaikan dari Dosen Pembimbing
-                        </h3>
-                        <p className="text-[11px] text-amber-700 mt-0.5">
-                          Sesi bimbingan ini memerlukan perbaikan materi sesuai arahan berikut.
-                        </p>
-                      </div>
-                    </div>
-
-                    {onOpenRevision && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenRevision(detail);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
-                      >
-                        <IconArrowUpTray className="size-3.5" />
-                        <span>Kirim Revisi</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {detail.catatan_pembimbing_terakhir && (
-                    <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
-                      {detail.catatan_pembimbing_terakhir}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {detail.status_bimbingan === 'TERVALIDASI' && (
-                <div className="rounded-xl border border-line bg-emerald-50/50 p-4 space-y-2">
-                  <div className="flex items-start gap-2.5">
-                    <IconCheckCircle className="size-4.5 text-emerald-600 shrink-0 mt-0.5" />
-                    <div className="flex-1">
-                      <h3 className="text-xs font-bold text-emerald-900">
-                        Sesi Bimbingan Tervalidasi & Disetujui
-                      </h3>
-                      {detail.diperiksa_at && (
-                        <p className="text-[11px] text-emerald-700 mt-0.5">
-                          Divalidasi secara resmi pada {formatDateTime(detail.diperiksa_at)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {detail.catatan_pembimbing_terakhir && (
-                    <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-emerald-950 whitespace-pre-wrap">
-                      <span className="font-semibold block text-emerald-900 mb-0.5 text-[11px]">
-                        Catatan Pembimbing:
-                      </span>
-                      {detail.catatan_pembimbing_terakhir}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {detail.status_bimbingan === 'DITOLAK' && (
-                <div className="rounded-xl border border-line bg-rose-50/50 p-4 space-y-2">
-                  <div className="flex items-start gap-2.5">
-                    <IconClose className="size-4.5 text-rose-600 shrink-0 mt-0.5" />
-                    <div className="flex-1">
-                      <h3 className="text-xs font-bold text-rose-900">
-                        Sesi Bimbingan Ditolak
-                      </h3>
-                      {detail.diperiksa_at && (
-                        <p className="text-[11px] text-rose-700 mt-0.5">
-                          Ditolak pada {formatDateTime(detail.diperiksa_at)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg bg-white border border-line p-3 text-xs leading-relaxed text-rose-950 whitespace-pre-wrap">
-                    <span className="font-semibold block text-rose-900 mb-0.5 text-[11px]">
-                      Alasan Penolakan:
-                    </span>
-                    {detail.catatan_pembimbing_terakhir || (
-                      <span className="text-muted italic">Tidak ada catatan alasan penolakan tertulis.</span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {detail.status_bimbingan === 'MENUNGGU_VALIDASI' && (
-                <div className="rounded-xl border border-line bg-blue-50/40 p-3.5 flex items-start gap-2.5 text-xs text-blue-950">
-                  <IconClock className="size-4 text-brand shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-bold text-ink">Menunggu Pemeriksaan Dosen Pembimbing</h3>
-                    <p className="text-secondary text-xs mt-0.5 leading-relaxed">
-                      Catatan bimbingan versi #{detail.versi_pengiriman_terakhir} telah diajukan dan sedang menunggu telaah arahan atau validasi dari pembimbing.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* ================= MATERI BIMBINGAN & LAMPIRAN ================= */}
-              <div className="rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 space-y-4">
-                {/* Topik KP */}
-                {topikJudul && (
-                  <div className="pb-3 border-b border-slate-100">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
-                      Topik {stageLabel}
-                    </span>
-                    <p className="text-xs font-semibold text-ink mt-0.5 leading-snug">
-                      {topikJudul}
-                    </p>
-                  </div>
-                )}
-
-                {/* Ringkasan Materi */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-ink">
-                      Ringkasan Materi Konsultasi
-                    </span>
-                    <span className="text-[11px] font-mono text-muted">
-                      {detail.ringkasan ? `${detail.ringkasan.length.toLocaleString('id-ID')} karakter` : 'Kosong'}
-                    </span>
-                  </div>
-
-                  <div className="rounded-lg border border-slate-200/80 bg-slate-50/40 p-3.5 text-xs text-ink leading-relaxed whitespace-pre-wrap">
-                    {detail.ringkasan || (
-                      <span className="text-muted italic">Tidak ada catatan ringkasan materi.</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Berkas Lampiran PDF Terkini */}
-                {currentAttachments.length > 0 && (
-                  <div className="space-y-2 pt-3 border-t border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-ink">
-                        Berkas Lampiran ({currentAttachments.length})
-                      </span>
-                      <span className="text-[11px] text-muted">Format PDF</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {currentAttachments.map((file) => (
-                        <div
-                          key={file.id}
-                          className="flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200/80 bg-slate-50/30 hover:bg-slate-50 transition-colors text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <IconDocumentText className="size-4 text-rose-500 shrink-0" />
-                            <div className="min-w-0">
-                              <p
-                                className="truncate font-medium text-ink max-w-[160px] sm:max-w-[200px]"
-                                title={file.nama_file_asli}
-                              >
-                                {file.nama_file_asli}
-                              </p>
-                              <p className="text-[10px] text-muted font-mono">
-                                {formatFileSize(file.ukuran_bytes)}
-                              </p>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadAttachment(file)}
-                            disabled={downloadingId === file.id}
-                            title={`Unduh berkas ${file.nama_file_asli}`}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 px-2 py-1 text-xs font-medium text-secondary transition-colors disabled:opacity-50 cursor-pointer shrink-0"
-                          >
-                            {downloadingId === file.id ? (
-                              <IconSpinner className="size-3 animate-spin" />
-                            ) : (
-                              <IconArrowDownTray className="size-3" />
-                            )}
-                            <span className="hidden sm:inline">Unduh</span>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <BimbinganHistory items={detail.riwayat ?? []} downloadingId={downloadingId}
-                onDownload={handleDownloadAttachment} />
-            </>
+              <aside className="min-w-0 space-y-4 lg:sticky lg:top-0 lg:self-start">
+                <BimbinganSessionInfo
+                  mode={offline ? 'Tatap muka (offline)' : 'Daring (online)'}
+                  dateLabel={offline
+                    ? { label: 'Tanggal pertemuan', value: formatFullDate(detail.tanggal_bimbingan) }
+                    : { label: 'Waktu pengiriman', value: detail.diajukan_pertama_at ? formatDateTime(detail.diajukan_pertama_at) : '-' }}
+                  version={version} supervisorName={supervisorName} supervisorCode={supervisorCode} />
+                <BimbinganAttachmentList files={currentAttachments} downloadingId={downloadingId}
+                  onDownload={handleDownloadAttachment} />
+              </aside>
+            </div>
           ) : null}
         </div>
 
-        {/* ================= 3. FOOTER MODAL ================= */}
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3 bg-white border-t border-slate-200/80 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer"
-          >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-white px-5 py-3 sm:px-6">
+          <button type="button" onClick={onClose}
+            className="cursor-pointer rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold text-secondary transition-colors hover:bg-slate-50 hover:text-ink">
             Tutup
           </button>
-
-          {detail?.status_bimbingan === 'PERLU_PERBAIKAN' && onOpenRevision && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenRevision(detail);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 active:bg-amber-800 px-4 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
-            >
-              <IconArrowUpTray className="size-3.5" />
-              <span>Kirim Revisi</span>
+          {canRevise && (
+            <button type="button" onClick={reviseNow}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-pressed">
+              <IconArrowUpTray className="size-4" />
+              <span>Kirim revisi</span>
             </button>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+const NOTICE_TONE = {
+  TERVALIDASI: { icon: IconCheckCircle, box: 'border-emerald-200 bg-emerald-50/70', iconClass: 'text-emerald-700', title: 'text-emerald-950', sub: 'text-emerald-800' },
+  DITOLAK: { icon: IconClose, box: 'border-rose-200 bg-rose-50/70', iconClass: 'text-rose-700', title: 'text-rose-950', sub: 'text-rose-800' },
+  MENUNGGU_VALIDASI: { icon: IconClock, box: 'border-blue-200 bg-blue-50/60', iconClass: 'text-brand', title: 'text-ink', sub: 'text-secondary' },
+};
+
+/** Ringkasan status satu baris. Status "Perlu perbaikan" sengaja tanpa banner: arahan tampil di riwayat. */
+function StatusNotice({ detail, version }) {
+  const tone = NOTICE_TONE[detail.status_bimbingan];
+  if (!tone) return null;
+  const Icon = tone.icon;
+  const checkedAt = detail.diperiksa_at ? formatDateTime(detail.diperiksa_at) : null;
+  const copy = {
+    TERVALIDASI: ['Sesi bimbingan tervalidasi', checkedAt && `Divalidasi resmi oleh pembimbing pada ${checkedAt}`],
+    DITOLAK: ['Sesi bimbingan ditolak', checkedAt && `Ditolak pada ${checkedAt}`],
+    MENUNGGU_VALIDASI: ['Menunggu pemeriksaan Dosen Pembimbing',
+      `Catatan bimbingan kirim ke-${version} sedang menunggu telaah atau validasi pembimbing.`],
+  }[detail.status_bimbingan];
+  return (
+    <section className={`flex items-start gap-3 rounded-xl border p-4 ${tone.box}`}>
+      <Icon className={`mt-0.5 size-5 shrink-0 ${tone.iconClass}`} />
+      <div className="min-w-0">
+        <h3 className={`text-sm font-semibold ${tone.title}`}>{copy[0]}</h3>
+        {copy[1] && <p className={`mt-0.5 text-xs ${tone.sub}`}>{copy[1]}</p>}
+      </div>
+    </section>
   );
 }
