@@ -1,3 +1,4 @@
+import PageTitle from '../components/common/PageTitle.jsx';
 import { Link, useLocation } from 'react-router-dom';
 import { getBreadcrumb } from '../config/navigation.js';
 import { IconArrowRight, IconInformationCircle } from '../components/common/Icons.jsx';
@@ -39,9 +40,9 @@ export default function PlaceholderPage() {
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted">
             {parentCategory}
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
+          <PageTitle size="compact">
             {currentTitle}
-          </h1>
+          </PageTitle>
         </div>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           {portalName} — Sistem Informasi Pengelolaan KP, ISCP, dan Tugas Akhir (SIPKITA).

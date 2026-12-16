@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useAcademicStage } from '../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -59,9 +60,9 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
       {/* 1. Header Halaman */}
       {header ?? <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          <PageTitle>
             Antrean Validasi Bimbingan {stage === 'KP' ? 'Kerja Praktik (KP)' : stage}
-          </h1>
+          </PageTitle>
           <p className="mt-1 text-sm text-secondary">Tinjau dan validasi sesi dari seluruh mahasiswa bimbingan Anda.</p>
         </div>
         <BimbinganBackLink to={supervisorGuidancePath(stage) + search} />

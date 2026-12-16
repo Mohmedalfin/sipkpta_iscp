@@ -1,3 +1,4 @@
+import PageTitle from '../common/PageTitle.jsx';
 import { useLayoutEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -131,7 +132,7 @@ export default function LecturerAssignmentDetail({ settings }) {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 2xl:max-w-screen-2xl">
       <header>
-        <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">{settings.title}</h1>
+        <PageTitle>{settings.title}</PageTitle>
         <p className="mt-1 text-sm text-secondary">{settings.description}</p>
       </header>
       {!ready ? <ContentStatePanel error title={settings.invalidTitle} description="Buka detail dari daftar kuota dengan periode dan cakupan yang sesuai." />

@@ -1,3 +1,4 @@
+import PageTitle from '../../common/PageTitle.jsx';
 import { Link } from 'react-router-dom';
 import {
   IconCheckCircle,
@@ -46,12 +47,9 @@ export default function KpLockedState({ jadwal }) {
           <IconLockClosed className="size-8 sm:size-10" />
         </div>
 
-        <h1
-          id="locked-state-heading"
-          className="mt-5 text-xl font-bold text-ink sm:text-2xl"
-        >
+        <PageTitle size="compact" id="locked-state-heading" className="mt-5">
           Pengajuan Kerja Praktik Sedang Ditutup
-        </h1>
+        </PageTitle>
 
         <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-secondary sm:text-base">
           Saat ini portal pengajuan Kerja Praktik (KP) untuk Program Studi Sistem Informasi sedang tidak dibuka. Anda tidak dapat membuat draf baru maupun mengirimkan pengajuan di luar jadwal resmi.

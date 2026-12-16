@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
@@ -61,7 +62,7 @@ function StudentSessions({ student, backTo, reloadContext, contextError, refresh
   const header = <>
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{student.nama_lengkap}</h1>
+        <PageTitle>{student.nama_lengkap}</PageTitle>
         <p className="mt-1 text-xs font-medium text-secondary">NIM {student.nim}</p>
       </div>
       <BimbinganBackLink to={backTo} />

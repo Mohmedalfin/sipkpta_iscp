@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
@@ -126,9 +127,9 @@ export default function ProfilMahasiswaPage() {
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
         Profil Mahasiswa
       </span>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+      <PageTitle className="mt-1">
         Profil Saya
-      </h1>
+      </PageTitle>
       <p className="mt-1 text-xs sm:text-sm text-secondary">
         Kelola informasi kontak pribadi dan tinjau data identitas akademik resmi Anda.
       </p>

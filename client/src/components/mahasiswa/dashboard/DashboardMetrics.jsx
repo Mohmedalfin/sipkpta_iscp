@@ -2,84 +2,103 @@ import { Link } from 'react-router-dom';
 import ProgressBar from '../../common/ProgressBar.jsx';
 import { IconChevronRight, IconClipboardCheck, IconClock, IconDocumentText } from '../../common/Icons.jsx';
 import { APPLICATION_TYPE_LABEL, dashboardGuidancePath, dashboardGuidanceSessions,
-  GUIDANCE_COMPLETION_LABELS } from '../../../utils/studentDashboard.js';
+  STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
 import { dashboardPanelClass } from './DashboardOverview.jsx';
 
-function SessionProgress({ count, target }) {
+const NEEDS_ACTION_KINDS = ['identity', 'apply', 'schedule', 'revision'];
+
+function StatusPill({ tone, children }) {
+  const toneClass = tone === 'action' ? 'bg-amber-50 text-amber-800' : 'bg-brand-soft text-brand-pressed';
+  const dotClass = tone === 'action' ? 'bg-amber-500' : 'bg-brand';
   return (
-    <div className="flex items-center gap-3">
-      <ProgressBar value={count} max={target} label="Progres sesi tervalidasi"
-        valueText={`${count} dari ${target} sesi tervalidasi`} />
-      <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-secondary">{count} / {target} sesi</span>
-    </div>
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${toneClass}`}>
+      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dotClass}`} />
+      <span className="min-w-0 wrap-break-word">{children}</span>
+    </span>
   );
 }
 
-function MetricCard({ title, icon: Icon, value, destination, pending, children }) {
+/** Anatomi seragam: header (ikon, label, slot chevron), baris nilai, lalu keterangan di dasar kartu. */
+function MetricCard({ title, icon: Icon, destination, pending, value, empty, extra, hint }) {
   return (
-    <article className={dashboardPanelClass + ' flex min-h-32 flex-col justify-between gap-3.5' +
+    <article className={dashboardPanelClass + ' flex min-h-36 flex-col gap-3' +
       ' @min-[420px]/dashboard:last:col-span-2 @min-[660px]/dashboard:last:col-span-1'}>
-      <div className="flex min-w-0 items-start gap-2.5">
-        <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xs font-medium text-secondary">{title}</h2>
-          <div className="mt-1 wrap-break-word text-pretty text-lg font-extrabold leading-tight tracking-tight text-ink"
-            aria-busy={pending || undefined}>
-            {pending ? <span className="block h-5 w-20 max-w-full rounded bg-subtle motion-safe:animate-pulse" /> : value ?? '—'}
-          </div>
-        </div>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+          <Icon className="size-4.5" />
+        </span>
+        <h2 className="min-w-0 flex-1 text-sm font-semibold text-ink">{title}</h2>
         {destination && !pending && (
           <Link to={destination} aria-label={`Buka detail ${title.toLowerCase()}`}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-secondary
+            className="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-secondary
               hover:text-brand-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             <IconChevronRight aria-hidden="true" />
           </Link>
         )}
       </div>
-      {children && <div className="text-xs leading-relaxed text-secondary">{children}</div>}
+      <div className="flex min-h-8 min-w-0 flex-col justify-center gap-2" aria-busy={pending || undefined}>
+        {pending ? <span className="block h-6 w-24 max-w-full rounded bg-subtle motion-safe:animate-pulse" /> : (
+          <>
+            {typeof value === 'string' || empty
+              ? <p className={`wrap-break-word text-pretty leading-tight ${empty
+                ? 'text-base text-secondary' : 'text-2xl font-bold tabular-nums tracking-tight text-ink'}`}>{value}</p>
+              : value}
+            {extra}
+          </>
+        )}
+      </div>
+      {!pending && <p className="mt-auto text-xs leading-relaxed text-secondary">{hint}</p>}
     </article>
   );
 }
 
 export default function DashboardMetrics({ dashboard }) {
-  const { action, actionState, application, stage, guidance, guidanceId, progress, guidanceProof, rows, actionRefreshFailed } = dashboard;
+  const { action, actionState, application: activeSubmission, stage, guidance, guidanceId, progress, guidanceProof, rows, actionRefreshFailed } = dashboard;
   const { count, target } = dashboardGuidanceSessions(progress.data, guidanceProof.data);
   const row = rows.find((item) => item.stage === stage);
-  const activeApplication = application?.id && !['DRAFT', 'TIDAK_ACC'].includes(application.status_pengajuan) ? application : null;
+  const activeApplication = activeSubmission?.id && !['DRAFT', 'TIDAK_ACC'].includes(activeSubmission.status_pengajuan) ? activeSubmission : null;
   const hasActive = action?.kind !== 'completed' && Boolean(guidanceId || activeApplication);
   const type = guidanceId ? row?.type : APPLICATION_TYPE_LABEL[activeApplication?.jenis_pengajuan];
   const ready = actionState === 'ready' && Boolean(action);
   const loading = actionState === 'loading';
   const sessionsPending = loading || Boolean(guidance && progress.isPending && count === null);
   const guidanceDestination = ready && guidanceId ? dashboardGuidancePath(stage, guidanceId) : null;
-  const note = (text) => ready && !actionRefreshFailed ? text : 'Data belum tersedia';
-  const completionStatus = guidanceProof.isError ? undefined : guidanceProof.data?.status;
-  const statusSummary = guidance && ['SIAP_ACC', 'BELUM_MEMENUHI'].includes(completionStatus)
-    ? GUIDANCE_COMPLETION_LABELS[completionStatus] : action?.description;
+  const unavailable = !ready || actionRefreshFailed;
+  const noData = { value: 'Belum tersedia', empty: true, hint: 'Data belum tersedia' };
+  const hasSessions = ready && guidance && count !== null;
+
+  const sessions = unavailable ? noData : hasSessions
+    ? {
+      value: target !== null ? `${count} / ${target}` : String(count),
+      hint: target !== null ? 'Sesi bimbingan tervalidasi' : 'Target sesi belum tersedia',
+      extra: target !== null && (
+        <ProgressBar value={count} max={target} label="Progres sesi tervalidasi"
+          valueText={`${count} dari ${target} sesi tervalidasi`} className="h-1.5" />
+      ),
+    }
+    : guidance ? { value: 'Belum tersedia', empty: true, hint: 'Jumlah sesi belum tersedia' }
+      : { value: 'Belum dimulai', empty: true, hint: 'Belum ada bimbingan aktif' };
+
+  const application = unavailable ? noData : hasActive
+    ? { value: type ? `${stage} (${type})` : stage, hint: guidance ? 'Bimbingan aktif' : row?.status ?? 'Pengajuan aktif' }
+    : { value: 'Belum ada', empty: true, hint: 'Belum ada pengajuan aktif' };
+
+  const status = unavailable ? noData : {
+    value: <StatusPill tone={NEEDS_ACTION_KINDS.includes(action.kind) ? 'action' : 'info'}>
+      {action.statusLabel ?? action.title}
+    </StatusPill>,
+    hint: `Tahap ${STUDENT_STAGE_NAMES[stage]}`,
+  };
 
   return (
     <section aria-label="Ringkasan akademik"
       className="grid gap-3 @min-[420px]/dashboard:grid-cols-2 @min-[660px]/dashboard:grid-cols-3">
-      <MetricCard title="Sesi Tervalidasi" icon={IconClipboardCheck} destination={guidanceDestination} pending={sessionsPending}
-        value={ready && guidance && count !== null ? `${count} Sesi` : null}>
-        {!sessionsPending && (ready && guidance && count !== null && target !== null
-          ? <SessionProgress count={count} target={target} />
-          : ready && guidance && count !== null ? 'Target sesi belum tersedia'
-            : note(guidance ? 'Jumlah sesi belum tersedia' : 'Belum ada bimbingan aktif'))}
-      </MetricCard>
-      <MetricCard title="Pengajuan Aktif" icon={IconDocumentText} destination={ready && hasActive ? row?.to : null} pending={loading}
-        value={ready && hasActive ? (type ? `${stage} (${type})` : stage) : null}>
-        {!loading && (ready && hasActive && row?.status ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 font-semibold text-brand-pressed">
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />{guidance ? 'Bimbingan aktif' : row.status}
-          </span>
-        ) : note('Belum ada pengajuan aktif'))}
-      </MetricCard>
+      <MetricCard title="Sesi Tervalidasi" icon={IconClipboardCheck} destination={guidanceDestination}
+        pending={sessionsPending} {...sessions} />
+      <MetricCard title="Pengajuan Aktif" icon={IconDocumentText} destination={ready && hasActive ? row?.to : null}
+        pending={loading} {...application} />
       <MetricCard title="Status Saat Ini" icon={IconClock}
-        destination={ready && (!actionRefreshFailed || action.secondary) ? action.to : null} pending={loading}
-        value={ready ? action.statusLabel ?? action.title : null}>
-        {!loading && (ready ? statusSummary : note('Status belum tersedia'))}
-      </MetricCard>
+        destination={ready && (!actionRefreshFailed || action.secondary) ? action.to : null} pending={loading} {...status} />
     </section>
   );
 }

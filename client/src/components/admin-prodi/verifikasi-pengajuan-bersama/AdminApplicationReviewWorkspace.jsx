@@ -1,3 +1,4 @@
+import PageTitle from '../../common/PageTitle.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -134,9 +135,9 @@ export default function AdminApplicationReviewWorkspace({ stage, prerequisiteSta
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Administrasi Program Studi
         </span>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Verifikasi Pengajuan {stage}
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           {description}
         </p>

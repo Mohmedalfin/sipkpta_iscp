@@ -1,3 +1,4 @@
+import PageTitle from '../common/PageTitle.jsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { useOutlet, useSearchParams } from 'react-router-dom';
@@ -115,7 +116,7 @@ function QuotaList({ draftsByContext, setDraftsByContext, scroll, settings }) {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 2xl:max-w-screen-2xl">
       <header>
-        <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">{settings.title}</h1>
+        <PageTitle>{settings.title}</PageTitle>
         <p className="mt-1 text-sm text-secondary">{settings.description}</p>
       </header>
       {periods.isPending ? <p role="status" className="text-sm text-secondary">Memuat periode akademik…</p>

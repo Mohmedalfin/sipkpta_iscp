@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ContentStatePanel } from '../../components/common/ContentState.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
@@ -210,9 +211,9 @@ export default function DokumenMahasiswaPage() {
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
         Verifikasi Data Diri
       </span>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+      <PageTitle className="mt-1">
         Dokumen Data Diri
-      </h1>
+      </PageTitle>
       <p className="mt-1 text-xs sm:text-sm text-secondary">
         Unggah dan kelola 6 berkas identitas akademik wajib Anda untuk keperluan verifikasi resmi Admin Program Studi.
       </p>

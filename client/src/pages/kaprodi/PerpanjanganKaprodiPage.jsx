@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -69,7 +70,7 @@ export default function PerpanjanganKaprodiPage({ stage: propStage, stageNavigat
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
       <div className="border-b border-slate-900/[0.06] pb-5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Portal Ketua Program Studi</span>
-        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">Perpanjangan {stage}</h1>
+        <PageTitle className="mt-1">Perpanjangan {stage}</PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Periksa berkas, pantau review proposal, lalu putuskan permohonan perpanjangan {stage} mahasiswa.
         </p>

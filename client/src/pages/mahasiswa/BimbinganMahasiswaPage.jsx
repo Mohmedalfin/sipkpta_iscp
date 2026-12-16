@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useAcademicStage } from '../../context/AcademicStageContext.jsx';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -46,9 +47,9 @@ export default function BimbinganMahasiswaPage() {
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
           Portal Akademik Mahasiswa
         </span>
-        <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+        <PageTitle className="mt-1">
           Bimbingan {stage === 'KP' ? 'Kerja Praktik' : stage}
-        </h1>
+        </PageTitle>
         <p className="mt-1 text-xs sm:text-sm text-secondary">
           Catat sesi konsultasi tatap muka maupun daring, pantau pemenuhan target minimal bimbingan, dan tinjau arahan Dosen Pembimbing Anda.
         </p>

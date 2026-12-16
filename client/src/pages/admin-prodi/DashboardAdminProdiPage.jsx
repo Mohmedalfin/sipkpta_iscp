@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useState } from 'react';
 import CustomSelect from '../../components/common/CustomSelect.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
@@ -19,7 +20,7 @@ export default function DashboardAdminProdiPage() {
     <div className="@container/admin-dashboard mx-auto w-full max-w-screen-2xl">
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Dashboard Admin Prodi</h1>
+          <PageTitle>Dashboard Admin Prodi</PageTitle>
           <p className="mt-1 text-sm text-secondary">Pantau antrean verifikasi, progres penyelesaian, dan jadwal pengajuan akademik.</p>
         </div>
         <div className="flex items-center gap-2">

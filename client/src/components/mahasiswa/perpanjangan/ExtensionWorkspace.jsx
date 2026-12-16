@@ -1,3 +1,4 @@
+import PageTitle from '../../common/PageTitle.jsx';
 import { useState } from 'react';
 import { EXTENSION_STAGES } from '../../../services/perpanjangan.js';
 import ExtensionStagePanel from './ExtensionStagePanel.jsx';
@@ -9,7 +10,7 @@ export default function ExtensionWorkspace() {
     <div className="mx-auto w-full max-w-7xl space-y-6 2xl:max-w-screen-2xl">
       <header className="border-b border-line pb-5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Portal Akademik Mahasiswa</span>
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Perpanjangan Tahap Akademik</h1>
+        <PageTitle className="mt-1">Perpanjangan Tahap Akademik</PageTitle>
         <p className="mt-1 text-xs text-secondary sm:text-sm">
           Ajukan perpanjangan KP, Capstone Project, atau Tugas Akhir untuk semester berikutnya.
         </p>

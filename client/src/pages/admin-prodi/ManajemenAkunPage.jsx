@@ -1,3 +1,4 @@
+import PageTitle from '../../components/common/PageTitle.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AccountRoleModal from '../../components/admin-prodi/manajemen-akun/AccountRoleModal.jsx';
@@ -49,7 +50,7 @@ export default function ManajemenAkunPage() {
   return <div className="mx-auto w-full max-w-7xl 2xl:max-w-screen-2xl space-y-6">
     <header className="border-b border-slate-900/[0.06] pb-5">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Portal Administrasi</span>
-      <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Manajemen Akun</h1>
+      <PageTitle className="mt-1">Manajemen Akun</PageTitle>
       <p className="mt-1 text-xs text-secondary sm:text-sm">Kelola role Reviewer, Pembimbing, dan Kaprodi pada akun dosen.</p>
     </header>
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
