@@ -49,7 +49,7 @@ export default function AppShell({ children }) {
 
   const isMahasiswa = session?.user?.activeRole === 'MAHASISWA' || location.pathname.startsWith('/mahasiswa');
   const role = session?.user?.activeRole;
-  useRoleTypography(isMahasiswa ? 'student' : null);
+  useRoleTypography('app');
   const showDisposition = location.pathname.endsWith('/dashboard') &&
     ['REVIEWER', 'PEMBIMBING'].includes(role);
 
