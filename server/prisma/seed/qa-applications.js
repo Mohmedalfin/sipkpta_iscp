@@ -80,7 +80,7 @@ async function createAccount(db, { login, name, role, roleId, prodiId, passwordH
   return user;
 }
 
-async function createSettings(db, admin, kaprodi, reviewer, supervisor) {
+async function createSettings(db, admin, kaprodi, supervisor) {
   const stages = [];
   for (const [index, code] of qaStages.entries()) {
     stages.push(await db.tahapAkademik.create({ data: { kode_tahap: code, nama_tahap: stageNames[index], urutan: index + 1 } }));
@@ -128,8 +128,6 @@ async function createSettings(db, admin, kaprodi, reviewer, supervisor) {
       dibuat_oleh_user_id: process === 'PENGAJUAN_REGULER' ? admin.id : kaprodi.id,
     })) });
   }
-  await db.kuotaReviewer.create({ data: { periode_akademik_id: current.id, dosen_id: reviewer.profileId,
-    cakupan: 'GABUNGAN', batas_kuota: 30, diubah_oleh_user_id: kaprodi.id } });
   await db.kuotaBimbingan.create({ data: { periode_akademik_id: current.id, dosen_id: supervisor.profileId,
     batas_kuota: 30, diubah_oleh_user_id: kaprodi.id } });
   const theme = await db.temaPenelitian.create({ data: { kode_tema: 'QA_SI', nama_tema: 'Pengembangan Sistem Informasi' } });
@@ -397,8 +395,8 @@ export async function seedQaApplications(db) {
         await account('baru', 'Mahasiswa Baru QA', 'MAHASISWA', ++index);
       }
       const staff = await getQaStaff(tx, prodi.id);
-      const { admin, kaprodi, reviewer, supervisor } = staff;
-      const settings = existing ? await loadQaSettings(tx) : await createSettings(tx, admin, kaprodi, reviewer, supervisor);
+      const { admin, kaprodi, supervisor } = staff;
+      const settings = existing ? await loadQaSettings(tx) : await createSettings(tx, admin, kaprodi, supervisor);
       async function savePdf(namespace, owner, code) {
         const bytes = samplePdf(code);
         const key = namespace + '/' + randomUUID() + '.pdf';

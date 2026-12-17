@@ -191,16 +191,6 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
           dibuat_oleh_user_id: admin.id
         }
       });
-      // Explicit semester budgets for workflow fixtures. Missing budgets remain zero.
-      await db.kuotaReviewer.createMany({
-        data: [reviewer, secondReviewer, replacementReviewer].map(actor => ({
-          periode_akademik_id: id,
-          dosen_id: actor.profileId,
-          cakupan: 'GABUNGAN',
-          batas_kuota: 100,
-          diubah_oleh_user_id: kaprodi.id
-        }))
-      });
       await db.kuotaBimbingan.createMany({
         data: [previousMentor, completionMentor, newMentor].map(actor => ({
           periode_akademik_id: id,
@@ -874,29 +864,11 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       assert.equal((await batch(items)).status, 409);
       assert.equal((await mentors(a.id)).length, 1);
     });
-    await t.test('H08-H09: TA CHECK, illegal scope, reviewer zero quota and rollback publication', async () => {
-      const baseline = await db.kuotaReviewer.count();
-      await assert.rejects(db.kuotaReviewer.create({
-        data: {
-          periode_akademik_id: current,
-          dosen_id: completionMentor.profileId,
-          cakupan: 'INVALID',
-          batas_kuota: 1,
-          diubah_oleh_user_id: kaprodi.id
-        }
-      }));
-      assert.equal(await db.kuotaReviewer.count(), baseline);
-      const quota = WORKSPACE + '/kuota/' + current + '/' + replacementReviewer.profileId;
-      expect(await req(quota, kaprodi, 'PUT', {
-        cakupan: 'TA',
-        batas_kuota: 0
-      }), 200);
-      const read = expect(await req(WORKSPACE + '/kuota/' + current + '?cakupan=TA', kaprodi), 200);
-      assert.ok(read.items.some(r => r.id === replacementReviewer.profileId && r.sisa === 0));
-      expect(await req(quota, kaprodi, 'PUT', {
-        cakupan: 'INVALID',
-        batas_kuota: 1
-      }), 400);
+    await t.test('beban Reviewer mencakup TA dan memvalidasi filter', async () => {
+      const workload = WORKSPACE + '/beban/' + current;
+      const read = expect(await req(workload + '?cakupan=TA&q=' + tag, kaprodi), 200);
+      assert.ok(read.items.some(row => row.id === replacementReviewer.profileId && row.jumlah_penugasan_aktif === 0));
+      expect(await req(workload + '?cakupan=INVALID', kaprodi), 400);
     });
     await t.test('H10-H11: partial/stale/rejected reviews do not finalize and revision preserves history', async () => {
       const a = await preparedTarget('R');
@@ -1070,7 +1042,7 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
         expect(await adminChange(a.id, 'keputusan', {
           status: 'ACC'
         }), 200);
-        const load = await semesterQuota(db, 'PEMBIMBING', a.periode_akademik_id, completionMentor.profileId, 'TA');
+        const load = await semesterQuota(db, a.periode_akademik_id, completionMentor.profileId, 'TA');
         assert.equal(load.terpakai, 1);
         assert.equal(load.sisa, 0);
         assert.equal((await mentors(a.id)).length, 1);
@@ -1098,16 +1070,14 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
     });
 
 
-    await t.test('H09-H10: quota blocks publication atomically and ending a pending reviewer reconciles readiness', async () => {
+    await t.test('H09-H10: stale snapshot blocks publication and ending a pending reviewer reconciles readiness', async () => {
       const a = await preparedTarget('E');
-      const quota = WORKSPACE + '/kuota/' + a.periode_akademik_id + '/' + replacementReviewer.profileId;
-      expect(await req(quota, kaprodi, 'PUT', { cakupan: 'TA', batas_kuota: 0 }), 200);
       const detail = expect(await ws('/' + a.id), 200).item;
-      const saved = expect(await ws('/' + a.id + '/draf', kaprodi, 'PUT', {
+      expect(await ws('/' + a.id + '/draf', kaprodi, 'PUT', {
         snapshot: detail.draf_reviewer.snapshot, dosen_ids: [replacementReviewer.profileId],
       }), 200);
       expect(await ws('/tetapkan', kaprodi, 'POST', {
-        items: [{ id: a.id, snapshot: saved.snapshot }], alasan: 'Perubahan pemeriksa.',
+        items: [{ id: a.id, snapshot: detail.draf_reviewer.snapshot }], alasan: 'Perubahan pemeriksa.',
       }), 409);
       assert.equal(await db.penugasanDosen.count({ where: { pengajuan_id: a.id, jenis_penugasan: 'REVIEWER', status_penugasan: 'AKTIF' } }), 2);
       expect(await adminChange(a.id, 'keputusan', { status: 'ACC' }), 200);
@@ -1360,7 +1330,7 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
       for (const member of cohort1) await advance(member, p3, 'TA', false);
       for (const [period, kpCount, iscpCount, taCount] of [[p1, 10, 0, 0], [p2, 15, 10, 0], [p3, 12, 15, 10]]) {
         for (const [stage, count] of [['KP', kpCount], ['ISCP', iscpCount], ['TA', taCount]]) {
-          const load = await semesterQuota(db, 'PEMBIMBING', period, completionMentor.profileId, stage);
+          const load = await semesterQuota(db, period, completionMentor.profileId, stage);
           assert.equal(load.terpakai, count);
           if (stage === 'KP') {
             assert.equal(load.batas_kuota, kpCount);
@@ -1488,9 +1458,6 @@ test('TA PRD 03B melalui HTTP dan PostgreSQL TEST', {
           }
         };
         await db.kuotaBimbingan.deleteMany({
-          where: periodScope
-        });
-        await db.kuotaReviewer.deleteMany({
           where: periodScope
         });
         await db.persyaratanPengajuan.deleteMany({

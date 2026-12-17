@@ -8,7 +8,7 @@ export class SemesterQuotaError extends Error {
 
 const namespaces = { REVIEWER: 20261127, PEMBIMBING: 20261126 };
 
-export async function lockSemesterQuota(db, kind, lecturerId) {
+export async function lockLecturerAssignment(db, kind, lecturerId) {
   await db.$queryRaw`SELECT pg_advisory_xact_lock(${namespaces[kind]}::int, ${lecturerId}::int) IS NULL AS locked`;
 }
 
@@ -49,55 +49,37 @@ export async function supervisorSemesterLoad(db, periodId, lecturerIds, stage = 
   return load;
 }
 
-// Count each application once, including completed and historical assignments.
-export async function semesterUsage(db, kind, periodId, lecturerIds, stage = null) {
-  if (!lecturerIds.length) return new Map();
-  if (kind === 'PEMBIMBING') {
-    const load = await supervisorSemesterLoad(db, periodId, lecturerIds, stage);
-    return new Map([...load].map(([id, entries]) => [id, new Set(entries.keys())]));
-  }
-  const scope = applicationScope(periodId, stage);
-  const assignments = await db.penugasanDosen.findMany({
-    where: { jenis_penugasan: kind, dosen_id: { in: lecturerIds }, pengajuan: scope },
-    distinct: ['dosen_id', 'pengajuan_id'], select: { dosen_id: true, pengajuan_id: true },
-  });
-  const usage = new Map(lecturerIds.map((id) => [id, new Set()]));
-  for (const row of assignments) usage.get(row.dosen_id).add(row.pengajuan_id);
-  return usage;
+// Count completed and historical supervision once per application.
+async function semesterUsage(db, periodId, lecturerIds, stage = null) {
+  const load = await supervisorSemesterLoad(db, periodId, lecturerIds, stage);
+  return new Map([...load].map(([id, entries]) => [id, new Set(entries.keys())]));
 }
 
-function quotaRows(db, kind, periodId, lecturerIds, stage) {
-  const where = { periode_akademik_id: periodId, dosen_id: { in: lecturerIds } };
-  return kind === 'REVIEWER'
-    ? db.kuotaReviewer.findMany({ where: { ...where, cakupan: { in: [stage, 'GABUNGAN'] } } })
-    : db.kuotaBimbingan.findMany({ where: { ...where,
-      OR: [{ tahap_akademik_id: null }, { tahap_akademik: { kode_tahap: stage } }] } });
-}
-
-function combinedQuota(kind, quota) {
-  return kind === 'REVIEWER' ? quota?.cakupan === 'GABUNGAN' : quota?.tahap_akademik_id === null;
+function quotaRows(db, periodId, lecturerIds, stage) {
+  return db.kuotaBimbingan.findMany({ where: { periode_akademik_id: periodId, dosen_id: { in: lecturerIds },
+    OR: [{ tahap_akademik_id: null }, { tahap_akademik: { kode_tahap: stage } }] } });
 }
 
 export async function supervisorQuotaOptions(db, periodId, lecturers, stage) {
   const ids = lecturers.map((row) => row.id);
   const [quotas, separate, combined] = await Promise.all([
-    quotaRows(db, 'PEMBIMBING', periodId, ids, stage),
-    semesterUsage(db, 'PEMBIMBING', periodId, ids, stage),
-    semesterUsage(db, 'PEMBIMBING', periodId, ids),
+    quotaRows(db, periodId, ids, stage),
+    semesterUsage(db, periodId, ids, stage),
+    semesterUsage(db, periodId, ids),
   ]);
   const byLecturer = new Map(quotas.map((row) => [row.dosen_id, row]));
   return lecturers.map((lecturer) => {
     const quota = byLecturer.get(lecturer.id);
-    const used = (combinedQuota('PEMBIMBING', quota) ? combined : separate).get(lecturer.id)?.size ?? 0;
+    const used = (quota?.tahap_akademik_id === null ? combined : separate).get(lecturer.id)?.size ?? 0;
     return { ...lecturer, batas_kuota: quota?.batas_kuota ?? 0,
       sisa_kuota: Math.max(0, (quota?.batas_kuota ?? 0) - used) };
   });
 }
 
-export async function semesterQuota(db, kind, periodId, lecturerId, stage) {
-  const [quota] = await quotaRows(db, kind, periodId, [lecturerId], stage);
-  const combined = combinedQuota(kind, quota);
-  const usage = await semesterUsage(db, kind, periodId, [lecturerId], combined ? null : stage);
+export async function semesterQuota(db, periodId, lecturerId, stage) {
+  const [quota] = await quotaRows(db, periodId, [lecturerId], stage);
+  const combined = quota?.tahap_akademik_id === null;
+  const usage = await semesterUsage(db, periodId, [lecturerId], combined ? null : stage);
   const used = usage.get(lecturerId);
   return { batas_kuota: quota?.batas_kuota ?? 0, terpakai: used.size, applications: used,
     sisa: Math.max(0, (quota?.batas_kuota ?? 0) - used.size) };
@@ -117,20 +99,20 @@ export async function requireAssignmentPeriod(db, periodId) {
   }
 }
 
-export async function requireSemesterQuota(db, kind, periodId, lecturerId, stage, applicationId = null) {
-  await lockSemesterQuota(db, kind, lecturerId);
+export async function requireSemesterQuota(db, periodId, lecturerId, stage, applicationId = null) {
+  await lockLecturerAssignment(db, 'PEMBIMBING', lecturerId);
   await requireAssignmentPeriod(db, periodId);
-  const quota = await semesterQuota(db, kind, periodId, lecturerId, stage);
+  const quota = await semesterQuota(db, periodId, lecturerId, stage);
   const projected = quota.terpakai + (quota.applications.has(applicationId) ? 0 : 1);
   if (projected > quota.batas_kuota) {
-    throw new SemesterQuotaError(kind === 'REVIEWER' ? 'REVIEWER_QUOTA_EXCEEDED' : 'SUPERVISOR_QUOTA_EXCEEDED',
+    throw new SemesterQuotaError('SUPERVISOR_QUOTA_EXCEEDED',
       'Kuota dosen pada semester ini tidak mencukupi.');
   }
 }
 
-export async function requireAssignmentQuota(db, kind, applicationId, lecturerId) {
+export async function requireAssignmentQuota(db, applicationId, lecturerId) {
   const application = await db.pengajuan.findUniqueOrThrow({ where: { id: applicationId },
     select: { periode_akademik_id: true, tahap_akademik: { select: { kode_tahap: true } } } });
-  return requireSemesterQuota(db, kind, application.periode_akademik_id, lecturerId,
+  return requireSemesterQuota(db, application.periode_akademik_id, lecturerId,
     application.tahap_akademik.kode_tahap, applicationId);
 }

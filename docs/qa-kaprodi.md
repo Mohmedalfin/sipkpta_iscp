@@ -10,9 +10,9 @@ Masuk sebagai `qa.kaprodi` dan pilih periode **2026/2027 GANJIL** serta tab **KP
 
 | Akun dosen | Peran dan kondisi awal |
 | --- | --- |
-| `qa.reviewer` | Reviewer dengan kuota gabungan yang sudah dipakai oleh skenario sebelumnya. |
-| `qa.reviewer.cadangan` | Reviewer cadangan dengan kuota gabungan 30. Bisa dipilih sebagai Reviewer tambahan atau pengganti. |
-| `qa.reviewer.slot` | Reviewer dengan kuota satu pengajuan per tahap. Dua draf massal memperebutkan satu slot pada tiap tahap. |
+| `qa.reviewer` | Reviewer utama untuk skenario review proposal. |
+| `qa.reviewer.cadangan` | Reviewer yang dapat dipilih sebagai tambahan atau pengganti. |
+| `qa.reviewer.slot` | Akun Reviewer untuk kedua draf skenario massal. |
 | `qa.pembimbing` | Pembimbing resmi awal pada skenario penggantian dan penguncian. |
 | `qa.pembimbing.cadangan` | Kandidat pengganti atau penetapan manual dengan kuota gabungan 30. |
 | `qa.pembimbing.waris` | Pembimbing sumber untuk ISCP dan TA tanpa batas kuota manual yang dikonfigurasi. |
@@ -27,12 +27,12 @@ Jalankan pada KP, ISCP, dan TA. Mulai dari tab dan periode yang sesuai, lalu buk
 
 | Nama yang dicari | Langkah uji | Hasil yang diharapkan |
 | --- | --- | --- |
-| `kaprodi reviewer satuan` | Buka PDF, pilih `Reviewer Cadangan QA`, lalu tutup dan buka detail. Klik **Tetapkan Reviewer** di footer modal. Untuk uji beberapa Reviewer, tambahkan dosen yang masih punya sisa kuota. Simpan slot `Reviewer Satu Slot QA` pada tahap yang akan dipakai untuk uji massal. | Draf tersimpan sebelum penetapan. Setelah ditetapkan, Reviewer terpilih melihat proposal dari akun masing-masing. Pemeriksaan Admin tetap menunggu. Header dan tombol tetap terlihat saat isi modal digulir. |
-| `kaprodi reviewer massal` | Pilih baris A dan B, lalu tetapkan keduanya. Setelah batch ditolak, pilih A saja dan tetapkan. Lalu coba B. | Batch pertama batal utuh, dua draf masih ada, dan pemakaian kuota tetap nol. A berhasil saat dipilih sendiri. B ditolak karena sisa kuota tahap itu nol. Tahap lain masih memiliki satu slot. |
+| `kaprodi reviewer satuan` | Buka PDF, pilih Reviewer Cadangan QA, lalu tutup dan buka detail. Tambahkan Reviewer lain jika diperlukan, lalu klik **Tetapkan Reviewer**. | Draf tersimpan sebelum penetapan. Setelah ditetapkan, Reviewer terpilih melihat proposal dari akun masing-masing. |
+| `kaprodi reviewer massal` | Pilih baris A dan B, tetapkan keduanya, lalu buka **Beban Review** pada tahap tersebut. | Satu dosen menerima dua penugasan. Jumlah pada daftar dan detail bertambah dua. |
 | `kaprodi reviewer ganti` | Buka hasil `TIDAK_LAYAK`, ubah pilihan aktif ke `Reviewer Cadangan QA`, lalu isi alasan saat publikasi. | Reviewer lama berstatus nonaktif dan hasil sebelumnya masih ada di detail. Reviewer baru melihat tugas sesuai penugasannya. Hasil lamanya tetap melekat pada Reviewer asal. |
 | Akun berakhiran `.draf`, `.admin.tolak`, dan `.acc` | Cari mahasiswa pada tahap yang sesuai. | Draf mahasiswa tidak masuk antrean. Pengajuan yang ditolak Admin tidak dapat ditugaskan. Reviewer pada pengajuan dengan Pembimbing resmi terkunci. |
 
-**Jadwal dan dua tab.** Untuk uji jadwal, simpan dulu rentang asli dan ubah jadwal review tahap terpilih agar belum dibuka. Bandingkan daftar tugas dari akun Reviewer sebelum dan sesudah jadwal ditutup. Publikasi oleh Kaprodi mengikuti periode aktif, kuota, dan status pengajuan. Akses pengerjaan oleh Reviewer mengikuti jadwal review. Kembalikan jadwal awal setelah pemeriksaan. Untuk uji draf kedaluwarsa, buka proposal yang sama di dua tab, simpan pilihan berbeda dari satu tab, lalu kirim operasi dari tab yang masih menampilkan pilihan lama. Server harus meminta pemuatan ulang jika data lama itu masih dikirim.
+**Jadwal dan dua tab.** Untuk uji jadwal, simpan dulu rentang asli dan ubah jadwal review tahap terpilih agar belum dibuka. Bandingkan daftar tugas dari akun Reviewer sebelum dan sesudah jadwal ditutup. Publikasi oleh Kaprodi mengikuti periode aktif dan status pengajuan. Akses pengerjaan oleh Reviewer mengikuti jadwal review. Kembalikan jadwal awal setelah pemeriksaan. Untuk uji draf kedaluwarsa, buka proposal yang sama di dua tab, simpan pilihan berbeda dari satu tab, lalu kirim operasi dari tab yang masih menampilkan pilihan lama. Server harus meminta pemuatan ulang jika data lama itu masih dikirim.
 
 ## Manajemen Bimbingan
 
@@ -51,7 +51,7 @@ Jalankan pada KP, ISCP, dan TA. Mulai dari tab dan periode yang sesuai, lalu buk
 ## Pemeriksaan UI dan bukti
 
 1. Coba filter tahap, periode, status, pencarian nama dan NIM, serta pagination. Bandingkan baris, jumlah hasil, dan KPI setelah berganti filter. Saat berpindah tahap, pastikan pilihan massal dari tahap sebelumnya tidak terbawa.
-2. Setelah menetapkan atau mengganti dosen, periksa daftar, detail pengajuan, **Kuota Reviewer** atau **Kuota bimbingan**, serta detail dosen. Angka kuota dapat mencakup penugasan historis, sedangkan daftar detail dosen menampilkan penugasan aktif.
+2. Setelah menetapkan atau mengganti dosen, periksa daftar, detail pengajuan, serta **Beban Review** atau **Kuota bimbingan**. Jumlah Beban Review memakai penugasan aktif pada tahap dan periode yang dipilih.
 3. Buka menu yang sama pada tab kedua. Setelah mutasi di tab pertama, periksa pembaruan status dan nama dosen pada tab kedua. Periksa juga kasus modal ditutup sebelum data detail selesai dimuat.
 4. Saat melaporkan hasil, catat tahap, periode, nama mahasiswa, aksi, hasil yang terlihat, dan tangkapan layar bila perlu. Untuk publikasi yang ditolak, cek baris yang dipilih dan jumlah kuota sebelum dan sesudah.
 

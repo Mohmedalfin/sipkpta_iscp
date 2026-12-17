@@ -41,9 +41,11 @@ async function verifyReviewer(db, { read, request, kaprodi }, stage) {
   }
   const replacement = await draft('reviewer.ganti');
   assert.equal(replacement.reviewer[0]?.hasil_versi_terkini, 'TIDAK_LAYAK', stage);
-  const quotas = await read(`${REVIEWER}/kuota/${period}?cakupan=${stage}&q=qa.reviewer.slot`, kaprodi);
-  assert.equal(quotas.items[0]?.kuota?.batas_kuota, 1, stage);
-  assert.equal(quotas.items[0]?.sisa, 1, stage);
+  const workload = await read(REVIEWER + '/beban/' + period + '?cakupan=' + stage + '&q=qa.reviewer.slot', kaprodi);
+  const batchReviewer = workload.items.find(({ kode_dosen }) => kode_dosen === 'qa.reviewer.slot');
+  assert.ok(batchReviewer, stage);
+  const detail = await read(REVIEWER + '/beban/' + period + '/dosen/' + batchReviewer.id + '/penugasan?cakupan=' + stage, kaprodi);
+  assert.equal(batchReviewer.jumlah_penugasan_aktif, detail.pagination.total, stage);
   const candidates = await read(`${REVIEWER}/kandidat?${stageQuery}&pengajuan_id=${id}`, kaprodi);
   assert.ok(candidates.items.some(({ kode_dosen }) => kode_dosen === 'qa.reviewer.cadangan'), stage);
 }
@@ -93,6 +95,6 @@ export async function verifyQaKaprodi(db, { read, request, login }) {
   for (const stage of ['KP', 'ISCP', 'TA']) {
     await verifyReviewer(db, { read, request, kaprodi }, stage);
     await verifySupervisor(db, { read, kaprodi }, stage);
-    console.log(`${stage} lulus: antrean, PDF, draf dan kuota Reviewer, status Pembimbing serta pembatasan akses.`);
+    console.log(`${stage} lulus: antrean, PDF, draf dan beban Reviewer, status Pembimbing serta pembatasan akses.`);
   }
 }

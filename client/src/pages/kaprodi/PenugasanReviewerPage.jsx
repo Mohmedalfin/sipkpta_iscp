@@ -30,8 +30,8 @@ const scheduleSettings = {
   description: 'Tentukan periode dan waktu review proposal.',
   processLabel: 'review',
   successMessage: 'Jadwal review tersimpan.',
-  quotaLabel: 'Kuota Reviewer',
-  quotaPath: '/kaprodi/penugasan-reviewer/kuota',
+  relatedLabel: 'Beban Review',
+  relatedPath: '/kaprodi/penugasan-reviewer/beban',
   saveSchedule: saveReviewSchedule,
   errorMessage: kaprodiReviewerKpErrorMessage,
 };

@@ -7,7 +7,7 @@ import { serializable, transactionWithRetry } from './pengajuan-kp.service.js';
 import { afterApplicationChange } from './realtime.service.js';
 import { lockApplication } from './pengajuan-lock.service.js';
 import { ensureReviewerPrivateStorage, extensionReviewerScope, reviewerApplicationScope, reviewerCandidateWhere, reviewerStageEnabled, reviewProposalIds } from './reviewer-stage.service.js';
-import { requireAssignmentQuota } from './semester-quota.service.js';
+import { lockLecturerAssignment, requireAssignmentPeriod } from './semester-quota.service.js';
 import { resolveFinalisasiKpProdi } from './finalisasi-kp.service.js';
 import { EXTENSION_APPLICATION, EXTENSION_STAGES } from './shared/perpanjangan-rules.service.js';
 
@@ -244,8 +244,9 @@ async function requireReviewerMutable(tx, id) {
 }
 
 async function createAssignment(tx, id, dosen, actorUserId, stage, previous = null, reason = null, extension = false) {
-  await requireAssignmentQuota(tx, 'REVIEWER', id, dosen.id);
-  // Kuota mengambil lock yang juga digunakan saat role Reviewer diubah.
+  const application = await tx.pengajuan.findUniqueOrThrow({ where: { id }, select: { periode_akademik_id: true } });
+  await lockLecturerAssignment(tx, JENIS, dosen.id);
+  await requireAssignmentPeriod(tx, application.periode_akademik_id);
   await candidate(tx, dosen.id, dosen.program_studi_id);
   const created = await tx.penugasanDosen.create({ data: {
     pengajuan_id: id, dosen_id: dosen.id, jenis_penugasan: JENIS,

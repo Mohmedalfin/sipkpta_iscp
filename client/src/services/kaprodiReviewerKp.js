@@ -4,19 +4,15 @@ import { requireDetail } from '../utils/detailQuery.js';
 
 const reviewerWorkspacePath = '/api/kaprodi/akademik/penugasan-reviewer';
 const reviewSchedulePath = reviewerWorkspacePath + '/jadwal';
-const reviewQuotaPath = reviewerWorkspacePath + '/kuota';
+const reviewerWorkloadPath = reviewerWorkspacePath + '/beban';
 
-export async function fetchReviewerQuotas(periodId, params, signal) {
-  return (await api.get(reviewQuotaPath + '/' + periodId, { params, signal })).data.data;
+export async function fetchReviewerWorkload(periodId, params, signal) {
+  return (await api.get(reviewerWorkloadPath + '/' + periodId, { params, signal })).data.data;
 }
 
-export async function fetchReviewerQuotaAssignments(periodId, lecturerId, params, signal) {
-  const detail = `${reviewQuotaPath}/${periodId}/dosen/${lecturerId}/penugasan`;
+export async function fetchReviewerWorkloadAssignments(periodId, lecturerId, params, signal) {
+  const detail = `${reviewerWorkloadPath}/${periodId}/dosen/${lecturerId}/penugasan`;
   return (await api.get(detail, { params, signal })).data.data;
-}
-
-export async function saveReviewerQuota(periodId, lecturerId, body) {
-  return (await api.put(`${reviewQuotaPath}/${periodId}/${lecturerId}`, body)).data.data;
 }
 
 export const canPublishReviewerDraft = (item) =>

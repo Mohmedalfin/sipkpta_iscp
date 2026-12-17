@@ -330,7 +330,7 @@ export async function createKpDraft(prisma, userId, input) {
     const lockedStudent = await ownStudent(tx, userId);
     const context = await configuredContext(tx, { requireOpen: true });
     const { themeId, supervisorId } = await validateThemeAndSupervisor(tx, lockedStudent, input);
-    if (supervisorId) await requireSemesterQuota(tx, 'PEMBIMBING', context.schedule.periode_akademik.id, supervisorId, 'KP');
+    if (supervisorId) await requireSemesterQuota(tx, context.schedule.periode_akademik.id, supervisorId, 'KP');
     const attempts = regularDraftAttempts(await tx.pengajuan.findMany({
       where: {
         mahasiswa_id: lockedStudent.id,
@@ -513,7 +513,7 @@ export async function updateKpDraft(prisma, userId, id, input) {
       tema_penelitian_id: current.topik_penelitian.tema_penelitian_id,
       usulan_pembimbing_id: current.usulan_pembimbing_id,
     });
-    if (supervisorId) await requireSemesterQuota(tx, 'PEMBIMBING', current.periode_akademik_id, supervisorId, 'KP', id);
+    if (supervisorId) await requireSemesterQuota(tx, current.periode_akademik_id, supervisorId, 'KP', id);
     let topicId = current.topik_penelitian_id;
     let versionId = current.versi_topik.id;
     const versionValues = {

@@ -27,8 +27,8 @@ const scheduleSettings = {
   description: 'Tentukan periode dan waktu disposisi pembimbing.',
   processLabel: 'disposisi',
   successMessage: 'Jadwal disposisi tersimpan.',
-  quotaLabel: 'Kuota bimbingan',
-  quotaPath: '/kaprodi/manajemen-pembimbing/kuota',
+  relatedLabel: 'Kuota bimbingan',
+  relatedPath: '/kaprodi/manajemen-pembimbing/kuota',
   saveSchedule: saveDispositionSchedule,
   errorMessage: kaprodiFinalisasiKpErrorMessage,
 };

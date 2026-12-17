@@ -37,7 +37,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/admin-prodi', '/accounts/:userId/roles/:roleCode/revoke', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/role-history', 'get'],
     ['/api/kaprodi', '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan', 'get'],
-    ['/api/kaprodi', '/akademik/penugasan-reviewer/kuota/:periodeId/dosen/:dosenId/penugasan', 'get'],
+    ['/api/kaprodi', '/akademik/penugasan-reviewer/beban/:periodeId/dosen/:dosenId/penugasan', 'get'],
     ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
     ...['pengajuan', 'pengajuan-iscp', 'pengajuan-ta'].map((path) => ['/api/admin-prodi/' + path, '/acc-terpilih', 'post']),
     ['/api/mahasiswa/pengajuan-ta', '/bimbingan/konteks', 'get'],
@@ -77,7 +77,16 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     assert.deepEqual({ ...matches[0].methods }, { [method]: true });
     addedRoutes.add(matches[0]);
   }
-  const existing = routes.filter((route) => !addedRoutes.has(route));
+  const reviewerRoot = '/akademik/penugasan-reviewer';
+  const addedWorkload = routes.find((route) => route.path === reviewerRoot + '/beban/:periodeId' && route.methods.get);
+  assert.ok(addedWorkload);
+  assert.equal(routes.some(({ path }) => typeof path === 'string' && path.startsWith(reviewerRoot + '/kuota/')), false);
+  addedRoutes.add(addedWorkload);
+  // Model the two retired baseline routes so the hash still guards every unrelated route.
+  const existing = routes.filter((route) => !addedRoutes.has(route)).concat([
+    { scope: addedWorkload.scope, path: reviewerRoot + '/kuota/:periodeId', methods: { get: true } },
+    { scope: addedWorkload.scope, path: reviewerRoot + '/kuota/:periodeId/:dosenId', methods: { put: true } },
+  ]);
   assert.equal(existing.length, baseline.routeCount);
   assert.equal(hash(existing.map(row => JSON.stringify(row)).sort()), baseline.routeHash);
 });

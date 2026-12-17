@@ -1,12 +1,12 @@
 const candidates = [
   ['reviewer.cadangan', 'Reviewer Cadangan QA', 'REVIEWER', 21],
-  ['reviewer.slot', 'Reviewer Satu Slot QA', 'REVIEWER', 22],
+  ['reviewer.slot', 'Reviewer Massal QA', 'REVIEWER', 22],
   ['pembimbing.cadangan', 'Pembimbing Cadangan QA', 'PEMBIMBING', 23],
   ['pembimbing.waris', 'Pembimbing Warisan QA', 'PEMBIMBING', 24],
   ['pembimbing.purna', 'Pembimbing Purna QA', 'PEMBIMBING', 25],
 ];
 
-async function seedCandidates(db, { account, stages, period, kaprodi }) {
+async function seedCandidates(db, { account, period, kaprodi }) {
   const profiles = new Map();
   let created = 0;
   for (const [login, name, role, index] of candidates) {
@@ -20,14 +20,6 @@ async function seedCandidates(db, { account, stages, period, kaprodi }) {
     profiles.set(login, lecturer);
     created++;
     const scope = { dosen_id: lecturer.profileId, periode_akademik_id: period.id, diubah_oleh_user_id: kaprodi.id };
-    if (login === 'reviewer.cadangan') {
-      await db.kuotaReviewer.create({ data: { ...scope, cakupan: 'GABUNGAN', batas_kuota: 30 } });
-    }
-    if (login === 'reviewer.slot') {
-      await db.kuotaReviewer.createMany({ data: stages.map(({ kode_tahap }) => ({
-        ...scope, cakupan: kode_tahap, batas_kuota: 1,
-      })) });
-    }
     if (login === 'pembimbing.cadangan') {
       await db.kuotaBimbingan.create({ data: { ...scope, batas_kuota: 30 } });
     }
@@ -39,9 +31,8 @@ async function seedCandidates(db, { account, stages, period, kaprodi }) {
 }
 
 export async function seedQaKaprodi(db, { account, seed, settings, kaprodi }) {
-  const { profiles, created } = await seedCandidates(db, { account, stages: settings.stages,
-    period: settings.current, kaprodi });
-  const slotReviewer = profiles.get('reviewer.slot');
+  const { profiles, created } = await seedCandidates(db, { account, period: settings.current, kaprodi });
+  const batchReviewer = profiles.get('reviewer.slot');
   const reserveSupervisor = profiles.get('pembimbing.cadangan');
   const inheritedSupervisor = profiles.get('pembimbing.waris');
   const formerSupervisor = profiles.get('pembimbing.purna');
@@ -55,7 +46,7 @@ export async function seedQaKaprodi(db, { account, seed, settings, kaprodi }) {
     const add = (key, index, scenario) => seed(order, stage, 'kaprodi.' + key, scenario, 300 + order * 30 + index);
     await add('reviewer.satuan', 1, { status: 'DIAJUKAN' });
     for (const [suffix, index] of [['a', 2], ['b', 3]]) {
-      await draft(await add('reviewer.massal.' + suffix, index, { status: 'DIAJUKAN' }), slotReviewer, 'REVIEWER');
+      await draft(await add('reviewer.massal.' + suffix, index, { status: 'DIAJUKAN' }), batchReviewer, 'REVIEWER');
     }
     await add('reviewer.ganti', 4, { status: 'DIAJUKAN', revision: true });
 

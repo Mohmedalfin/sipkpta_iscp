@@ -1,6 +1,6 @@
 # Aturan Bisnis Penugasan Reviewer dan Review Proposal — SIPKITA
 
-Dokumen ini mengatur **penunjukan Dosen Reviewer oleh Kaprodi, pemeriksaan proposal, komunikasi catatan revisi kepada mahasiswa, unggah versi perbaikan, pencatatan hasil review, dan penggunaan hasilnya pada ACC akhir pengajuan**. Aturan berlaku pada seluruh pengajuan reguler KP, ISCP, dan TA, termasuk `LANJUT`; perpanjangan tidak melibatkan Reviewer.
+Dokumen ini mengatur **penunjukan Dosen Reviewer oleh Kaprodi, pemeriksaan proposal, komunikasi catatan revisi kepada mahasiswa, unggah versi perbaikan, pencatatan hasil review, dan penggunaan hasilnya pada ACC akhir pengajuan**. Aturan berlaku pada seluruh pengajuan reguler KP, ISCP, dan TA, termasuk `LANJUT`; perpanjangan jalur `BARU` mengikuti proses review yang berlaku pada modul Perpanjangan.
 
 **Ruang lingkup semester ISCP sekarang:** penugasan reviewer, daftar tugas dosen, pembacaan proposal, catatan koreksi, revisi mahasiswa, putaran pemeriksaan ulang, hasil akhir `LAYAK`, lembar review opsional, dan kesiapan hasil untuk keputusan Kaprodi. Implementasi sistem lain seperti bimbingan dan penyelesaian tahap tidak dibahas di sini.
 
@@ -22,6 +22,7 @@ Dokumen ini mengatur **penunjukan Dosen Reviewer oleh Kaprodi, pemeriksaan propo
 | **BR-REV-08** | Pada ISCP `BARU`, reviewer KP sebelumnya dapat dijadikan **rekomendasi**, tetapi Kaprodi tetap menetapkan penugasan final. | Disepakati |
 | **BR-REV-09** | Seluruh pengajuan reguler, termasuk ISCP/TA `LANJUT`, wajib memakai proposal terbaru dan menjalani review. | Disepakati |
 | **BR-REV-10** | Semua Reviewer aktif yang ditugaskan wajib memberi hasil `LAYAK` pada proposal terbaru agar prasyarat review terpenuhi. Hasil ini tidak otomatis menjadi ACC; Kaprodi tetap memutuskan. | Disepakati |
+| **BR-REV-11** | Penetapan Reviewer pada KP, ISCP, TA, dan perpanjangan jalur `BARU` tidak dibatasi kuota dosen. Kaprodi dapat melihat jumlah penugasan aktif per dosen, periode, dan tahap di **Beban Review**. | Disepakati |
 
 ## 2. Aktor dan kewenangan pada proses review
 

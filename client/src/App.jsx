@@ -23,7 +23,7 @@ const PerpanjanganKaprodiPage = lazy(() => import('./pages/kaprodi/PerpanjanganK
 const PenugasanReviewerPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerPage.jsx'));
 const ManajemenPembimbingPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingPage.jsx'));
 const KuotaBimbinganPage = lazy(() => import('./pages/kaprodi/KuotaBimbinganPage.jsx'));
-const KuotaReviewerPage = lazy(() => import('./pages/kaprodi/KuotaReviewerPage.jsx'));
+const BebanReviewerPage = lazy(() => import('./pages/kaprodi/BebanReviewerPage.jsx'));
 const DetailPenugasanReviewerPage = lazy(() => import('./pages/kaprodi/DetailPenugasanReviewerPage.jsx'));
 const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbinganDosenPage.jsx'));
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
@@ -169,7 +169,7 @@ export default function App() {
         <Route index element={<Navigate to="/kaprodi/dashboard" replace />} />
         <Route path="dashboard" element={<PlaceholderPage />} />
         <Route path="penugasan-reviewer" element={<AcademicWorkspace component={PenugasanReviewerPage} />} />
-        <Route path="penugasan-reviewer/kuota" element={<KuotaReviewerPage />}>
+        <Route path="penugasan-reviewer/beban" element={<BebanReviewerPage />}>
           <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />
         </Route>
         <Route path="manajemen-pembimbing" element={<AcademicWorkspace component={ManajemenPembimbingPage} />} />
