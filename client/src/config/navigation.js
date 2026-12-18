@@ -101,18 +101,6 @@ export const MAHASISWA_NAVIGATION = [
     items: [
       {
         type: 'link',
-        label: 'Status Pengajuan',
-        to: '/mahasiswa/status-pengajuan',
-        icon: IconClipboardCheck,
-      },
-      {
-        type: 'link',
-        label: 'Hasil Review Proposal',
-        to: '/mahasiswa/review-proposal',
-        icon: IconDocumentSearch,
-      },
-      {
-        type: 'link',
         label: 'Riwayat Akademik',
         to: '/mahasiswa/riwayat',
         icon: IconChartBar,
@@ -390,6 +378,12 @@ export const PEMBIMBING_NAVIGATION = [
         to: '/pembimbing/acc-penyelesaian',
         icon: IconClipboardCheck,
       },
+      {
+        type: 'link',
+        label: 'Jadwal Seminar',
+        to: '/pembimbing/seminar',
+        icon: IconCalendarClock,
+      },
     ],
   },
 ];
@@ -460,14 +454,6 @@ export const ROUTE_BREADCRUMBS = {
   '/mahasiswa/perubahan-judul': [
     { label: 'Pengajuan' },
     { label: 'Perubahan Judul' },
-  ],
-  '/mahasiswa/status-pengajuan': [
-    { label: 'Monitoring' },
-    { label: 'Status Pengajuan' },
-  ],
-  '/mahasiswa/review-proposal': [
-    { label: 'Monitoring' },
-    { label: 'Hasil Review Proposal' },
   ],
   '/mahasiswa/riwayat': [
     { label: 'Monitoring' },
@@ -552,6 +538,10 @@ export const ROUTE_BREADCRUMBS = {
   '/pembimbing/acc-penyelesaian': [
     { label: 'Penyelesaian Tahap' },
     { label: 'Validasi & ACC Tahap' },
+  ],
+  '/pembimbing/seminar': [
+    { label: 'Penyelesaian Tahap' },
+    { label: 'Jadwal Seminar' },
   ],
 };
 

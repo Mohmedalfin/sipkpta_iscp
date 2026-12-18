@@ -15,6 +15,7 @@ import DokumenMahasiswaPage from './pages/mahasiswa/DokumenMahasiswaPage.jsx';
 import ProfilMahasiswaPage from './pages/mahasiswa/ProfilMahasiswaPage.jsx';
 import PengajuanKpPage from './pages/mahasiswa/PengajuanKpPage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
+import RunningPeriodStrip from './components/common/RunningPeriodStrip.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RoleUnavailablePage from './pages/RoleUnavailablePage.jsx';
 
@@ -36,6 +37,7 @@ const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/Verifik
 const ManajemenAkunPage = lazy(() => import('./pages/admin-prodi/ManajemenAkunPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
+const DashboardPembimbingPage = lazy(() => import('./pages/pembimbing/DashboardPembimbingPage.jsx'));
 const PenyelesaianPembimbingPage = lazy(() => import('./pages/pembimbing/PenyelesaianPembimbingPage.jsx'));
 const ReviewProposalPage = lazy(() => import('./pages/reviewer/ReviewProposalPage.jsx'));
 const BimbinganMahasiswaPage = lazy(() => import('./pages/mahasiswa/BimbinganMahasiswaPage.jsx'));
@@ -125,8 +127,6 @@ export default function App() {
         <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
         <Route path="perpanjangan" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat perpanjangan" />}><PerpanjanganPage /></LoadedPage>} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
-        <Route path="status-pengajuan" element={<PlaceholderPage />} />
-        <Route path="review-proposal" element={<PlaceholderPage />} />
         <Route path="riwayat" element={<PlaceholderPage />} />
         <Route path="bimbingan" element={<Navigate to="/mahasiswa/bimbingan/kp" replace />} />
         <Route path="bimbingan/kp" element={
@@ -187,7 +187,7 @@ export default function App() {
       {/* Rute Ruang Kerja Dosen Reviewer */}
       <Route path="/reviewer" element={<ProtectedRoute role="REVIEWER"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/reviewer/dashboard" replace />} />
-        <Route path="dashboard" element={<PlaceholderPage />} />
+        <Route path="dashboard" element={<><div className="mx-auto mb-4 max-w-7xl"><RunningPeriodStrip /></div><PlaceholderPage /></>} />
         <Route path="review-kp" element={<ReviewerProposalRoute stage="KP" />} />
         <Route path="review-iscp" element={<ReviewerProposalRoute stage="ISCP" />} />
         <Route path="review-ta" element={<ReviewerProposalRoute stage="TA" />} />
@@ -198,7 +198,7 @@ export default function App() {
       {/* Rute Ruang Kerja Dosen Pembimbing */}
       <Route path="/pembimbing" element={<ProtectedRoute role="PEMBIMBING"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/pembimbing/dashboard" replace />} />
-        <Route path="dashboard" element={<PlaceholderPage />} />
+        <Route path="dashboard" element={<LoadedPage><DashboardPembimbingPage /></LoadedPage>} />
         {SUPERVISOR_GUIDANCE_STAGES.map((stage) => {
           const path = 'bimbingan-' + stage.toLowerCase();
           return <Fragment key={stage}>
@@ -208,6 +208,7 @@ export default function App() {
           </Fragment>;
         })}
         <Route path="acc-penyelesaian" element={<LoadedPage><PenyelesaianPembimbingPage /></LoadedPage>} />
+        <Route path="seminar" element={<PlaceholderPage />} />
         <Route path="*" element={<Navigate to="/pembimbing/dashboard" replace />} />
       </Route>
 

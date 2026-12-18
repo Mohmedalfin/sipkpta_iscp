@@ -4,6 +4,10 @@ export async function fetchSupervisorDispositionNotice(signal) {
   return (await api.get('/api/konfigurasi/akademik/jadwal-disposisi-pembimbing', { signal })).data.data;
 }
 
+export async function fetchRunningPeriod(signal) {
+  return (await api.get('/api/konfigurasi/akademik/periode-berjalan', { signal })).data.data;
+}
+
 export async function fetchAcademicAvailability(stage, { signal } = {}) {
   const { data } = await api.get('/api/konfigurasi/akademik/ketersediaan', {
     params: { tahap: stage, jenis_proses: 'PENGAJUAN_REGULER' }, signal,

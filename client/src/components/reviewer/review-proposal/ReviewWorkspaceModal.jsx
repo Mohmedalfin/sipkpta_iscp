@@ -9,14 +9,16 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconExclamationCircle,
-  IconInformationCircle,
   IconSpinner,
 } from '../../common/Icons.jsx';
 import { saveReviewerBlob } from '../../../services/reviewerProposal.js';
 import ReviewDecisionForm from './ReviewDecisionForm.jsx';
 import ReviewHistory from './ReviewHistory.jsx';
+import ReviewTeamProgress from './ReviewTeamProgress.jsx';
 
 const PdfPreview = lazy(() => import('../../common/PdfPreview.jsx'));
+// Salinan pdfToolbarClass agar pdf.js tetap dimuat malas (lazy) lewat PdfPreview.
+const pdfToolbarClass = 'flex min-h-12 items-center gap-2 border-b border-line bg-white px-3 py-2';
 
 /**
  * Format ukuran file ke satuan yang terbaca
@@ -102,6 +104,27 @@ export default function ReviewWorkspaceModal({
     ? `${initialItem.periode.tahun_ajaran} (${initialItem.periode.semester})`
     : '';
 
+  const documentTitle = (
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-semibold text-ink">{state.detail?.judul || `Proposal ${stage}`}</p>
+      <p className="truncate text-xs text-muted">
+        Versi v{state.detail?.versi_proposal?.nomor_versi || 1}
+        {state.detail?.proposal?.ukuran_bytes ? ` • ${formatFileSize(state.detail.proposal.ukuran_bytes)}` : ''}
+      </p>
+    </div>
+  );
+  const downloadButton = state.blob ? (
+    <button
+      type="button"
+      onClick={() => saveReviewerBlob(state.blob, state.detail?.proposal?.nama_file_asli || `Proposal_${stage}.pdf`)}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-secondary hover:text-ink"
+      title="Unduh berkas PDF proposal"
+    >
+      <IconArrowDownTray className="size-3.5" />
+      <span>Unduh PDF</span>
+    </button>
+  ) : null;
+
   return createPortal(
     <div
       role="dialog"
@@ -131,12 +154,7 @@ export default function ReviewWorkspaceModal({
               <span className="truncate">{mahasiswaNama}</span>
             </span>
           }
-          subtitle={
-            <span>
-              NIM: <span className="font-mono font-semibold text-white">{mahasiswaNim}</span>
-              {periode ? ` • Periode ${periode}` : ''}
-            </span>
-          }
+          subtitle={[`NIM ${mahasiswaNim}`, stage, periode && `Periode ${periode}`, state.detail?.versi_proposal && `Versi proposal v${state.detail.versi_proposal.nomor_versi}`].filter(Boolean).join(' • ')}
           actions={
             queueTotal > 1 ? (
               <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-xs">
@@ -197,7 +215,7 @@ export default function ReviewWorkspaceModal({
         </div>
 
         {/* ================= 3. MAIN WORKSPACE CONTENT ================= */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden bg-white">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden bg-canvas">
           {/* Loading State: Mengisi penuh tinggi workspace tanpa mengecilkan layout */}
           {state.loading ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 bg-slate-50/50">
@@ -226,109 +244,67 @@ export default function ReviewWorkspaceModal({
             <>
               {/* ------------ LEFT PANE: PENAMPIL DOKUMEN PDF ------------ */}
               <section
-                className={`flex-1 lg:flex-none min-h-0 h-full w-full lg:w-[58%] xl:w-[62%] flex flex-col border-b lg:border-b-0 lg:border-r border-slate-900/[0.08] bg-slate-100/60 overflow-hidden ${
-                  mobileTab === 'review' ? 'hidden lg:flex' : 'flex'
-                }`}
+                className={`min-h-0 h-full w-full min-w-0 flex-1 flex-col p-3 sm:p-4 ${mobileTab === 'review' ? 'hidden lg:flex' : 'flex'}`}
               >
-                {/* Subheader Dokumen */}
-                <div className="px-5 py-3 border-b border-slate-900/[0.08] bg-white flex items-center justify-between gap-3 shrink-0">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-xs sm:text-sm font-bold text-ink truncate leading-tight">
-                      {state.detail?.judul || `Proposal ${stage}`}
-                    </h3>
-                    <p className="text-[11px] text-muted truncate mt-0.5">
-                      Versi <span className="font-semibold text-ink">v{state.detail?.versi_proposal?.nomor_versi || 1}</span>
-                      {state.detail?.proposal?.ukuran_bytes
-                        ? ` • ${formatFileSize(state.detail.proposal.ukuran_bytes)}`
-                        : ''}
-                    </p>
-                  </div>
-
-                  {state.blob && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        saveReviewerBlob(
-                          state.blob,
-                          state.detail?.proposal?.nama_file_asli || `Proposal_${stage}.pdf`
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer shadow-2xs shrink-0"
-                      title="Unduh berkas PDF proposal"
-                    >
-                      <IconArrowDownTray className="size-3.5" />
-                      <span>Unduh PDF</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* PDF Viewer Canvas */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white">
                   {state.pdfLoading ? (
-                    <div role="status" className="flex h-full min-h-64 items-center justify-center gap-2 text-xs text-muted">
-                      <IconSpinner className="size-5 motion-safe:animate-spin text-brand" />
-                      Memuat proposal PDF?
-                    </div>
+                    <>
+                      <div className={pdfToolbarClass}>{documentTitle}</div>
+                      <div role="status" className="flex flex-1 items-center justify-center gap-2 text-xs text-muted">
+                        <IconSpinner className="size-5 motion-safe:animate-spin text-brand" />
+                        Memuat proposal PDF…
+                      </div>
+                    </>
                   ) : state.pdfError ? (
-                    <div className="h-full flex flex-col items-center justify-center p-8 text-center rounded-xl border border-slate-900/10 bg-white">
-                      <IconExclamationCircle className="size-8 text-rose-500 mb-2" />
-                      <p className="text-xs font-bold text-ink">Pratinjau PDF Tidak Dapat Dimuat</p>
-                      <p className="text-[11px] text-muted mt-1 max-w-sm">{state.pdfError}</p>
-                      <button
-                        type="button"
-                        onClick={retryPdf}
-                        className="mt-3 text-xs text-brand font-semibold hover:underline cursor-pointer"
-                      >
-                        Coba muat ulang berkas
-                      </button>
-                    </div>
+                    <>
+                      <div className={pdfToolbarClass}>{documentTitle}</div>
+                      <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                        <IconExclamationCircle className="mb-2 size-8 text-rose-500" />
+                        <p className="text-xs font-bold text-ink">Pratinjau PDF tidak dapat dimuat</p>
+                        <p className="mt-1 max-w-sm text-[11px] text-muted">{state.pdfError}</p>
+                        <button type="button" onClick={retryPdf} className="mt-3 cursor-pointer text-xs font-semibold text-brand hover:underline">
+                          Coba muat ulang berkas
+                        </button>
+                      </div>
+                    </>
                   ) : (
                     <Suspense
                       fallback={
-                        <div className="h-full min-h-[400px] flex flex-col items-center justify-center text-xs text-muted">
-                          <IconSpinner className="size-6 animate-spin text-brand mb-2" />
-                          <span>Menyiapkan pratinjau dokumen PDF…</span>
-                        </div>
+                        <>
+                          <div className={pdfToolbarClass}>{documentTitle}</div>
+                          <div className="flex flex-1 flex-col items-center justify-center text-xs text-muted">
+                            <IconSpinner className="mb-2 size-6 animate-spin text-brand" />
+                            <span>Menyiapkan pratinjau dokumen PDF…</span>
+                          </div>
+                        </>
                       }
                     >
-                      <PdfPreview url={state.url} title={`Proposal ${stage}`} />
+                      <PdfPreview url={state.url} title={`Proposal ${stage}`} toolbarStart={documentTitle} toolbarEnd={downloadButton} />
                     </Suspense>
                   )}
                 </div>
               </section>
 
-              {/* ------------ RIGHT PANE: FORM KEPUTUSAN & HISTORI ------------ */}
+              {/* ------------ RIGHT PANE: TIM, KEPUTUSAN, RIWAYAT ------------ */}
               <aside
-                className={`flex-1 min-h-0 h-full overflow-y-auto [scrollbar-gutter:stable] p-5 sm:p-6 space-y-5 bg-slate-50/40 ${
-                  mobileTab === 'preview' ? 'hidden lg:block' : 'block'
-                }`}
+                className={`min-h-0 h-full w-full shrink-0 flex-col gap-3 overflow-y-auto border-t border-line bg-white p-4 [scrollbar-gutter:stable]
+                  lg:w-[400px] lg:border-t-0 lg:border-l xl:w-[440px] ${mobileTab === 'preview' ? 'hidden lg:flex' : 'flex'}`}
               >
-                {/* Catatan Perbaikan dari Mahasiswa (jika proposal revisi) */}
+                <ReviewTeamProgress
+                  layak={state.detail?.rekap?.jumlah_layak_versi_terkini ?? 0}
+                  total={state.detail?.rekap?.jumlah_reviewer_aktif ?? 1}
+                />
+
                 {state.detail?.proposal?.catatan_perbaikan && (
-                  <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                      <IconInformationCircle className="size-4 text-amber-600 shrink-0" />
-                      <span>Catatan Perbaikan dari Mahasiswa</span>
-                    </div>
-                    <p className="text-xs text-amber-800 leading-relaxed whitespace-pre-wrap break-words pl-5.5">
+                  <div className="shrink-0 rounded-xl border border-amber-300 bg-amber-50/50 px-3.5 py-2.5">
+                    <p className="text-xs font-semibold text-amber-800">Catatan perbaikan dari mahasiswa</p>
+                    <p className="mt-0.5 text-xs leading-relaxed whitespace-pre-wrap break-words text-secondary">
                       {state.detail.proposal.catatan_perbaikan}
                     </p>
                   </div>
                 )}
 
-                {/* Status Progres Tim Reviewer */}
-                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-900/[0.08] bg-white text-xs shadow-2xs">
-                  <span className="text-muted font-medium">Tim Reviewer Aktif</span>
-                  <span className="font-semibold text-ink">
-                    <strong className="text-brand font-bold">
-                      {state.detail?.rekap?.jumlah_layak_versi_terkini ?? 0}
-                    </strong>{' '}
-                    dari {state.detail?.rekap?.jumlah_reviewer_aktif ?? 1} reviewer menyatakan Layak
-                  </span>
-                </div>
-
-                {/* Formulir Keputusan Telaah */}
-                {versionNotice && <p role="status" className="rounded-xl border border-line bg-white p-3 text-xs text-secondary">{versionNotice}</p>}
+                {versionNotice && <p role="status" className="shrink-0 rounded-xl border border-line bg-white p-3 text-xs text-secondary">{versionNotice}</p>}
                 <ReviewDecisionForm
                   key={state.detail.versi_proposal?.id}
                   detail={state.detail}
@@ -337,7 +313,6 @@ export default function ReviewWorkspaceModal({
                   onStale={refreshStaleProposal}
                 />
 
-                {/* Histori Putaran Telaah Terdahulu */}
                 <ReviewHistory items={state.detail?.riwayat_saya || []} />
               </aside>
             </>

@@ -21,7 +21,7 @@ export default function ReviewStatus({ value }) {
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-rose-200/80 bg-rose-50/80 text-rose-700 text-[11px] font-semibold whitespace-nowrap">
         <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
-        <span>Perlu Revisi</span>
+        <span>Perlu revisi</span>
       </span>
     );
   }
