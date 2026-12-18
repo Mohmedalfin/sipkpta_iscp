@@ -36,6 +36,7 @@ const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/Verifik
 const ManajemenAkunPage = lazy(() => import('./pages/admin-prodi/ManajemenAkunPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
+const DashboardPembimbingPage = lazy(() => import('./pages/pembimbing/DashboardPembimbingPage.jsx'));
 const PenyelesaianPembimbingPage = lazy(() => import('./pages/pembimbing/PenyelesaianPembimbingPage.jsx'));
 const ReviewProposalPage = lazy(() => import('./pages/reviewer/ReviewProposalPage.jsx'));
 const BimbinganMahasiswaPage = lazy(() => import('./pages/mahasiswa/BimbinganMahasiswaPage.jsx'));
@@ -196,7 +197,7 @@ export default function App() {
       {/* Rute Ruang Kerja Dosen Pembimbing */}
       <Route path="/pembimbing" element={<ProtectedRoute role="PEMBIMBING"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/pembimbing/dashboard" replace />} />
-        <Route path="dashboard" element={<PlaceholderPage />} />
+        <Route path="dashboard" element={<LoadedPage><DashboardPembimbingPage /></LoadedPage>} />
         {SUPERVISOR_GUIDANCE_STAGES.map((stage) => {
           const path = 'bimbingan-' + stage.toLowerCase();
           return <Fragment key={stage}>
