@@ -6,7 +6,7 @@ import {
   IconSpinner,
 } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import AssignmentDraftActions from '../AssignmentDraftActions.jsx';
+import AssignmentDraftActions from '../../common/AssignmentDraftActions.jsx';
 
 const STATUS_FINALISASI_OPTIONS_KP = [
   { value: '', label: 'Semua Status Finalisasi' },

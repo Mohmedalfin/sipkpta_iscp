@@ -11,6 +11,8 @@ const { outputFiles: [bundle] } = buildSync({
     contents: `
       export { default as ReviewerSummaryCards } from './ReviewerSummaryCards.jsx';
       export { default as ReviewerTable } from './ReviewerTable.jsx';
+      export { AssignmentPublicationFooter } from '../AssignmentPublicationControls.jsx';
+      export { reviewerDraftNeedsReason } from '../../../services/kaprodiReviewerKp.js';
     `,
     resolveDir: 'client/src/components/kaprodi/penugasan-reviewer',
   },
@@ -24,7 +26,7 @@ const { outputFiles: [bundle] } = buildSync({
 });
 const module = { exports: {} };
 new Function('module', 'exports', 'require', bundle.text)(module, module.exports, require);
-const { ReviewerSummaryCards, ReviewerTable } = module.exports;
+const { ReviewerSummaryCards, ReviewerTable, AssignmentPublicationFooter, reviewerDraftNeedsReason } = module.exports;
 
 for (const stage of ['KP', 'ISCP', 'TA']) {
   test(`Kaprodi Reviewer renders summary and empty queue for ${stage}`, () => {
@@ -34,4 +36,27 @@ for (const stage of ['KP', 'ISCP', 'TA']) {
     assert.match(empty, new RegExp(`Belum ada antrean pengajuan ${stage}`));
   });
 }
+
+for (const label of ['Reviewer', 'Pembimbing']) {
+  test(`tombol penetapan ${label} hanya aktif untuk draf yang siap, serta terkunci saat publikasi`, () => {
+    const render = (canAssign, publication) => renderToStaticMarkup(createElement(AssignmentPublicationFooter, {
+      label, canAssign, publication: { busy: false, publishing: false, ...publication },
+    }));
+    const action = (markup) => markup.match(/<button[^>]*aria-busy[^>]*>/)?.[0];
+    assert.doesNotMatch(render(false), new RegExp(`Tetapkan ${label}`));
+    assert.match(action(render(true, { canPublish: false })), / disabled=""/);
+    assert.doesNotMatch(action(render(true, { canPublish: true })), / disabled=""/);
+    const pending = render(true, { canPublish: true, busy: true, publishing: true });
+    assert.match(action(pending), /aria-busy="true"/);
+    assert.match(action(pending), / disabled=""/);
+  });
+}
+
+test('draf Reviewer hanya memerlukan alasan ketika mengakhiri penugasan aktif', () => {
+  const active = [{ dosen_id: 1 }];
+  const draft = (ids) => ({ draf_reviewer: { aktif: active, pilihan: ids.map((dosen_id) => ({ dosen_id })) } });
+  assert.equal(reviewerDraftNeedsReason(draft([])), false);
+  assert.equal(reviewerDraftNeedsReason(draft([1, 2])), false);
+  assert.equal(reviewerDraftNeedsReason(draft([2])), true);
+});
 

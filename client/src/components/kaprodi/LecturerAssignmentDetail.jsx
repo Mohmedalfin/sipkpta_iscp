@@ -135,7 +135,7 @@ export default function LecturerAssignmentDetail({ settings }) {
         <PageTitle>{settings.title}</PageTitle>
         <p className="mt-1 text-sm text-secondary">{settings.description}</p>
       </header>
-      {!ready ? <ContentStatePanel error title={settings.invalidTitle} description="Buka detail dari daftar kuota dengan periode dan cakupan yang sesuai." />
+      {!ready ? <ContentStatePanel error title={settings.invalidTitle} description="Buka detail dari daftar dosen dengan periode dan cakupan yang sesuai." />
         : <>
           {assignments.data && <LecturerIdentity data={assignments.data} unit={settings.unit} countLabel={settings.countLabel} />}
           <AssignmentStudents query={assignments} search={search} onSearch={updateSearch}

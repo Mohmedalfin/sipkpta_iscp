@@ -1,4 +1,8 @@
-import { BIMBINGAN_STATUS } from '../services/bimbinganPembimbing.js';
+import { SUBMITTED_BIMBINGAN_STATUS as BIMBINGAN_STATUS } from './bimbinganStatus.js';
+
+export function isBimbinganInScope(item, applications) {
+  return !applications || Boolean(applications.get(item.pengajuan_id)?.boleh_validasi);
+}
 
 export function canSelectBimbingan(item) {
   return item.boleh_validasi !== false && item.status_bimbingan === BIMBINGAN_STATUS.MENUNGGU &&

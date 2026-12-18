@@ -27,8 +27,8 @@ const scheduleSettings = {
   description: 'Tentukan periode dan waktu disposisi pembimbing.',
   processLabel: 'disposisi',
   successMessage: 'Jadwal disposisi tersimpan.',
-  quotaLabel: 'Kuota bimbingan',
-  quotaPath: '/kaprodi/manajemen-pembimbing/kuota',
+  relatedLabel: 'Kuota bimbingan',
+  relatedPath: '/kaprodi/manajemen-pembimbing/kuota',
   saveSchedule: saveDispositionSchedule,
   errorMessage: kaprodiFinalisasiKpErrorMessage,
 };
@@ -193,11 +193,13 @@ export default function ManajemenPembimbingPage({ stage: propStage, stageNavigat
 
       {/* Workspace Modal Review Kelayakan, Penetapan & Penggantian Pembimbing (Tahap 2) */}
       <FinalisasiWorkspaceModal
+        key={`${stage}-${selectedPengajuanId}`}
         open={workspaceModalOpen}
         onClose={handleCloseWorkspace}
         pengajuanId={selectedPengajuanId}
         previewMahasiswa={list.items[currentIndex]?.mahasiswa}
         onDraftSaved={selection.draftSaved}
+        onDraftPublished={selection.draftPublished}
         queueIndex={queueIndex}
         queueTotal={queueTotal}
         onPrevStudent={handlePrevStudent}

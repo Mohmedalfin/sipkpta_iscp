@@ -1,10 +1,8 @@
 import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
 import RefreshButton from '../../common/RefreshButton.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import {
-  IconCheckCircle,
-  IconClose,
-} from '../../common/Icons.jsx';
+import AssignmentDraftActions from '../../common/AssignmentDraftActions.jsx';
+import { IconClose } from '../../common/Icons.jsx';
 import BimbinganSearchField from './BimbinganSearchField.jsx';
 import { guidanceButtonClass } from './BimbinganNavigation.jsx';
 import { BIMBINGAN_JENIS, BIMBINGAN_STATUS } from '../../../services/bimbinganPembimbing.js';
@@ -38,6 +36,9 @@ const JENIS_OPTIONS = [
  * @param {Function} props.onReset - Handler reset filter
  * @param {boolean} [props.hasActiveFilter] - Penanda filter aktif
  * @param {number} [props.selectedCount] - Jumlah baris terpilih untuk aksi massal
+ * @param {boolean} [props.loading] - Data atau filter sedang dimuat
+ * @param {boolean} [props.selectingReady] - Pilihan siap validasi sedang dimuat
+ * @param {Function} props.onSelectReady - Handler memilih sesi siap validasi
  * @param {Function} [props.onOpenBulk] - Handler klik aksi massal
  */
 export default function BimbinganToolbar({
@@ -52,6 +53,9 @@ export default function BimbinganToolbar({
   onReset,
   hasActiveFilter = false,
   selectedCount = 0,
+  loading = false,
+  selectingReady = false,
+  onSelectReady,
   onOpenBulk,
   applicationFilter,
 }) {
@@ -73,14 +77,17 @@ export default function BimbinganToolbar({
             </button>
           )}
 
-          {selectedCount > 0 && onOpenBulk && (
-            <button type="button" onClick={onOpenBulk}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-              title="Validasi seluruh sesi yang dipilih">
-              <IconCheckCircle className="size-4 shrink-0" />
-              Validasi Terpilih ({selectedCount})
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <AssignmentDraftActions
+              selectedCount={selectedCount}
+              selectingReady={selectingReady}
+              loading={loading}
+              onSelectReady={onSelectReady}
+              onOpenPublish={onOpenBulk}
+              publishLabel="Validasi Terpilih"
+              selectingLabel="Memuat sesi…"
+            />
+          </div>
 
           <RefreshButton onRefresh={onRefresh} refreshing={refreshing} title="Segarkan data bimbingan mahasiswa" />
         </div>

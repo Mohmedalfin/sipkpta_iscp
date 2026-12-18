@@ -4,7 +4,7 @@ import { serializable } from './pengajuan-kp.service.js';
 import { lockApplication, lockStudentApplications } from './pengajuan-lock.service.js';
 import { activeReviewerResults, HASIL_REVIEW } from './review-proposal.service.js';
 import { reviewProposalIds } from './reviewer-stage.service.js';
-import { lockSemesterQuota } from './semester-quota.service.js';
+import { lockLecturerAssignment } from './semester-quota.service.js';
 import { EXTENSION_APPLICATION, EXTENSION_STAGES, findHistoricalProposal } from './shared/perpanjangan-rules.service.js';
 import {
   ExtensionApplicationError, extensionRequirementsForApplication, validateExtensionForDecision,
@@ -181,7 +181,7 @@ async function activateExtension(tx, row, userId, prodiId, now) {
     fail(409, 'SUPERVISOR_NOT_AVAILABLE', 'Pembimbing aktif dari pengajuan asal belum tersedia.');
   }
   const [previous] = source.penugasan_dosen;
-  await lockSemesterQuota(tx, 'PEMBIMBING', previous.dosen_id);
+  await lockLecturerAssignment(tx, 'PEMBIMBING', previous.dosen_id);
   try { await requireSupervisorCandidate(tx, previous.dosen_id, prodiId); }
   catch (error) {
     if (error.code === 'INVALID_SUPERVISOR') fail(409, 'SUPERVISOR_NOT_AVAILABLE', 'Pembimbing asal perlu diganti sebelum ACC.');

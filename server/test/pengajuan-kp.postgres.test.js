@@ -322,9 +322,6 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
       await prisma.kuotaBimbingan.createMany({ data: fixtureLecturers.map((id) => ({
         periode_akademik_id: period.id, dosen_id: id, batas_kuota: 100, diubah_oleh_user_id: kaprodiUser.id,
       })) });
-      await prisma.kuotaReviewer.createMany({ data: fixtureLecturers.map((id) => ({
-        periode_akademik_id: period.id, dosen_id: id, cakupan: 'KP', batas_kuota: 100, diubah_oleh_user_id: kaprodiUser.id,
-      })) });
       ids.createdProcessSchedules = [];
       for (const jenis_proses of ['REVIEW_PROPOSAL', 'DISPOSISI_PEMBIMBING']) {
         const criteria = { periode_akademik_id: period.id, tahap_akademik_id: stage.id, jenis_proses };
@@ -1682,7 +1679,6 @@ test('D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST teris
         if (ids.theme) await prisma.temaPenelitian.deleteMany({ where: { id: ids.theme } });
         const fixtureLecturers = [ids.dosen, ...ids.extraDosen].filter(Boolean);
         await prisma.kuotaBimbingan.deleteMany({ where: { dosen_id: { in: fixtureLecturers } } });
-        await prisma.kuotaReviewer.deleteMany({ where: { dosen_id: { in: fixtureLecturers } } });
         if (ids.dosen) await prisma.dosen.deleteMany({ where: { id: ids.dosen } });
         if (ids.extraDosen.length) await prisma.dosen.deleteMany({ where: {
           id: { in: ids.extraDosen },

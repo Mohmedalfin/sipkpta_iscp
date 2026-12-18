@@ -575,11 +575,11 @@ export function getBreadcrumb(pathname, search = '') {
   const supervisorPath = '/kaprodi/manajemen-pembimbing';
   const reviewerPath = '/kaprodi/penugasan-reviewer';
   const supervisorQuota = supervisorPath + '/kuota';
-  const reviewerQuota = reviewerPath + '/kuota';
-  const isReviewerQuota = cleanPath === reviewerQuota || cleanPath.startsWith(reviewerQuota + '/');
-  if (isReviewerQuota || cleanPath === supervisorQuota || cleanPath.startsWith(supervisorQuota + '/')) {
-    const parentPath = isReviewerQuota ? reviewerPath : supervisorPath;
-    const quotaPath = isReviewerQuota ? reviewerQuota : supervisorQuota;
+  const reviewerWorkload = reviewerPath + '/beban';
+  const isReviewerWorkload = cleanPath === reviewerWorkload || cleanPath.startsWith(reviewerWorkload + '/');
+  if (isReviewerWorkload || cleanPath === supervisorQuota || cleanPath.startsWith(supervisorQuota + '/')) {
+    const parentPath = isReviewerWorkload ? reviewerPath : supervisorPath;
+    const quotaPath = isReviewerWorkload ? reviewerWorkload : supervisorQuota;
     const isDetail = cleanPath !== quotaPath;
     const quotaParams = new URLSearchParams(search);
     const mainParams = new URLSearchParams();
@@ -591,9 +591,9 @@ export function getBreadcrumb(pathname, search = '') {
     const to = (path, params) => params.size ? path + '?' + params : path;
     return [
       { label: 'Penugasan Dosen' },
-      { label: isReviewerQuota ? 'Penugasan Reviewer' : 'Manajemen Pembimbing', to: to(parentPath, mainParams) },
-      { label: isReviewerQuota ? 'Kuota Reviewer' : 'Kuota bimbingan', ...(isDetail && { to: to(quotaPath, quotaParams) }) },
-      ...(isDetail ? [{ label: isReviewerQuota ? 'Detail penugasan' : 'Detail bimbingan' }] : []),
+      { label: isReviewerWorkload ? 'Penugasan Reviewer' : 'Manajemen Pembimbing', to: to(parentPath, mainParams) },
+      { label: isReviewerWorkload ? 'Beban Review' : 'Kuota bimbingan', ...(isDetail && { to: to(quotaPath, quotaParams) }) },
+      ...(isDetail ? [{ label: isReviewerWorkload ? 'Detail penugasan' : 'Detail bimbingan' }] : []),
     ];
   }
 

@@ -1,4 +1,4 @@
-import { supervisorSemesterLoad, lockSemesterQuota } from './semester-quota.service.js';
+import { supervisorSemesterLoad, lockLecturerAssignment } from './semester-quota.service.js';
 import {
   FinalisasiKpError, requireSupervisorCandidate, resolveFinalisasiKpProdi, supervisorCandidateWhere,
 } from './finalisasi-kp.service.js';
@@ -120,7 +120,7 @@ export async function listSupervisorQuotas(db, actorId, { periodId, scope, page,
 export function saveSupervisorQuota(db, actorId, { periodId, lecturerId, scope, limit }) {
   return db.$transaction(async (tx) => {
     const prodiId = await resolveFinalisasiKpProdi(tx, actorId);
-    await lockSemesterQuota(tx, 'PEMBIMBING', lecturerId);
+    await lockLecturerAssignment(tx, 'PEMBIMBING', lecturerId);
     await requireSupervisorCandidate(tx, lecturerId, prodiId);
     const fields = await quotaScope(tx, periodId, scope);
     const where = { ...fields, dosen_id: lecturerId };

@@ -1,5 +1,5 @@
 import { authorizedProdiId } from './dosen.service.js';
-import { lockSemesterQuota } from './semester-quota.service.js';
+import { lockLecturerAssignment } from './semester-quota.service.js';
 
 const REVIEWER = 'REVIEWER';
 const PEMBIMBING = 'PEMBIMBING';
@@ -124,7 +124,7 @@ export function changeDosenRole(db, { actorUserId, userId, roleCode, reason, rev
       await tx.$queryRaw`SELECT id FROM program_studi WHERE id = ${prodiId} FOR NO KEY UPDATE`;
     } else {
       // Pakai lock yang sama dengan penugasan akademik agar pencabutan tidak berlomba dengan penugasan baru.
-      await lockSemesterQuota(tx, roleCode, dosenId);
+      await lockLecturerAssignment(tx, roleCode, dosenId);
     }
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
     const account = presentAccount(await findAccount(tx, prodiId, userId));

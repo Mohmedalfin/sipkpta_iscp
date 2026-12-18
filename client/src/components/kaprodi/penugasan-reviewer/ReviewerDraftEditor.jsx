@@ -2,19 +2,18 @@ import { useRef, useState } from 'react';
 import CustomSelect from '../../common/CustomSelect.jsx';
 import { kaprodiReviewerKpErrorMessage, saveReviewerDraft } from '../../../services/kaprodiReviewerKp.js';
 
-export default function ReviewerDraftEditor({ detail, candidates, unavailable, stage, onSaved, onBusyChange }) {
+export default function ReviewerDraftEditor({ detail, candidates, unavailable, stage, onSaved, onBusyChange, modalRef }) {
   const draft = detail.draf_reviewer;
   const recommendation = detail.reviewer_rekomendasi;
   const assigned = draft.aktif.map((row) => row.dosen);
-  const initial = draft.pilihan.length ? draft.pilihan.map((row) => row.dosen)
+  const selection = draft.pilihan.length ? draft.pilihan.map((row) => row.dosen)
     : assigned.length ? assigned : recommendation ? [recommendation] : [];
-  const [selection, setSelection] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
   const known = new Map([...candidates, ...selection, ...assigned].map((row) => [row.id, row]));
 
-  async function save(next, discard = false) {
+  async function save(next) {
     if (pending.current) return;
     pending.current = true;
     onBusyChange(true);
@@ -22,7 +21,6 @@ export default function ReviewerDraftEditor({ detail, candidates, unavailable, s
     setError('');
     try {
       const saved = await saveReviewerDraft(stage, detail.id, next.map((row) => row.id), draft.snapshot);
-      setSelection(discard ? assigned.length ? assigned : recommendation ? [recommendation] : [] : next);
       onSaved(saved);
     } catch (err) {
       setError(kaprodiReviewerKpErrorMessage(err, 'Draf reviewer gagal disimpan.'));
@@ -51,7 +49,7 @@ export default function ReviewerDraftEditor({ detail, candidates, unavailable, s
     <section className="space-y-3 rounded-xl border border-line bg-white p-4">
       <h3 className="text-sm font-semibold text-ink">Susun draf reviewer</h3>
       <p className="text-xs text-secondary">
-        {saving ? 'Menyimpan draf…' : draft.pilihan.length ? 'Draf tersimpan dan siap ditetapkan dari antrean.'
+        {saving ? 'Menyimpan draf…' : draft.pilihan.length ? 'Draf tersimpan.'
           : 'Pilih dosen untuk menyimpan draf.'}
       </p>
       <fieldset className="space-y-3" disabled={saving || unavailable}>
@@ -65,7 +63,7 @@ export default function ReviewerDraftEditor({ detail, candidates, unavailable, s
                 <CustomSelect id={`reviewer-draft-${detail.id}-${index}`}
                   value={row ? String(row.id) : ''} options={options(index)}
                   onChange={(value) => choose(value, index)} placeholder="Pilih dosen" searchable
-                  disabled={saving || unavailable} />
+                  disabled={saving || unavailable} portalContainerRef={modalRef} />
               </div>
               {row && selection.length > 1 && (
                 <button type="button" className="text-xs text-secondary underline"
@@ -81,7 +79,7 @@ export default function ReviewerDraftEditor({ detail, candidates, unavailable, s
             className="text-sm font-semibold text-brand underline">Simpan dosen rekomendasi</button>
         )}
         {draft.pilihan.length > 0 && (
-          <button type="button" onClick={() => save([], true)}
+          <button type="button" onClick={() => save([])}
             className="text-sm text-secondary underline">Batalkan draf</button>
         )}
       </fieldset>
