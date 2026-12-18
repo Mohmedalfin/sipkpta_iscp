@@ -3,6 +3,7 @@ import { REQUIRED_DOCUMENT_CODES, removePrivateDocument, writePrivateDocument } 
 import { hashPassword } from '../../src/security/password.js';
 import { createRegularTopicVersion } from '../../src/services/shared/pengajuan-reguler-core.service.js';
 import { seedQaKaprodi } from './qa-kaprodi.js';
+import { seedQaGuidance } from './qa-bimbingan.js';
 
 const birthDate = '2002-02-15';
 export const qaPassword = birthDate.split('-').reverse().join('');
@@ -428,6 +429,7 @@ export async function seedQaApplications(db) {
         }
       }
       const candidates = await seedQaKaprodi(tx, { account, seed, settings, kaprodi });
+      await seedQaGuidance(tx, { seed, settings, supervisor, savePdf });
       const created = count + candidates;
       return created === 0 ? 'Fixture QA sudah tersedia. Data dipertahankan.' : 'Akun QA ditambahkan: ' + created;
     }, { timeout: 60000 });

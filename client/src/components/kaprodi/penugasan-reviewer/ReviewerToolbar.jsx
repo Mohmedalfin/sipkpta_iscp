@@ -5,7 +5,7 @@ import {
   IconSpinner,
 } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import AssignmentDraftActions from '../AssignmentDraftActions.jsx';
+import AssignmentDraftActions from '../../common/AssignmentDraftActions.jsx';
 
 const STATUS_PENUGASAN_OPTIONS = [
   { value: '', label: 'Semua Status Penugasan' },

@@ -1,8 +1,9 @@
 ﻿import assert from 'node:assert/strict';
 import { qaContinuationScenarios, qaExtensionRejection, qaPassword, qaReviewScenarios, qaStages, qaStates } from './qa-applications.js';
 import { verifyQaKaprodi } from './qa-kaprodi.verify.js';
+import { verifyQaGuidance } from './qa-bimbingan.verify.js';
 
-export async function verifyQaApplications(db, base, { continuationOnly = false, kaprodiOnly = false } = {}) {
+export async function verifyQaApplications(db, base, { continuationOnly = false, kaprodiOnly = false, guidanceOnly = false } = {}) {
   async function request(path, token, options) {
     return fetch(base + path, {
       ...options,
@@ -52,6 +53,7 @@ export async function verifyQaApplications(db, base, { continuationOnly = false,
   }
 
   if (kaprodiOnly) return verifyQaKaprodi(db, { request, read, login });
+  if (guidanceOnly) return verifyQaGuidance(db, { request, read, login });
 
   const admin = await login('qa.admin', 'ADMIN_PRODI');
   const kaprodi = await login('qa.kaprodi', 'KAPRODI');

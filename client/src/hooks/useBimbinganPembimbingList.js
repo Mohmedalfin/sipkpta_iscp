@@ -7,6 +7,7 @@ import {
   fetchSupervisorBimbinganSummary,
 } from '../services/bimbinganPembimbing.js';
 import { BIMBINGAN_SUPERVISOR_QUERY } from '../services/realtimeQueries.js';
+import { isBimbinganInScope } from '../utils/bimbinganSelection.js';
 
 const LIMIT = 10;
 const emptyPagination = { page: 1, limit: LIMIT, total: 0, total_pages: 1 };
@@ -38,7 +39,7 @@ export default function useBimbinganPembimbingList(scope) {
   const scopedItems = scope
     ? items.filter((item) => scope.applications.has(item.pengajuan_id)).map((item) => ({
         ...item,
-        boleh_validasi: item.boleh_validasi !== false && scope.applications.get(item.pengajuan_id).boleh_validasi,
+        boleh_validasi: item.boleh_validasi !== false && isBimbinganInScope(item, scope.applications),
       }))
     : items;
 
@@ -52,6 +53,7 @@ export default function useBimbinganPembimbingList(scope) {
     refreshing: list.isFetching || (!scope && summary.isFetching),
     error: error ? bimbinganSupervisorErrorMessage(error) : '',
     tableError: list.isLoadingError ? bimbinganSupervisorErrorMessage(list.error) : '',
+    filters,
     ...filterControls,
     reload: () => Promise.all([
       list.refetch({ cancelRefetch: false }),

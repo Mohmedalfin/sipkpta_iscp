@@ -4,6 +4,8 @@ Gunakan frontend QA di http://127.0.0.1:5174 dan API QA di http://127.0.0.1:5002
 
 ## Menjalankan
 
+Simulasi sesi, progres, dan ACC penyelesaian tersedia di [panduan QA Bimbingan](qa-bimbingan.md).
+
 Dari root repository, siapkan database dan jalankan API pada terminal pertama.
 
 ~~~powershell
