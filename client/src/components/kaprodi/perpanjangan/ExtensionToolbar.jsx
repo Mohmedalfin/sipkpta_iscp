@@ -1,7 +1,7 @@
 import RefreshButton from '../../common/RefreshButton.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
 import { IconClose, IconSearch, IconSpinner } from '../../common/Icons.jsx';
-import AssignmentDraftActions from '../AssignmentDraftActions.jsx';
+import AssignmentDraftActions from '../../common/AssignmentDraftActions.jsx';
 import {
   DECISION_STATUS_OPTIONS, FILE_STATUS_OPTIONS, SORT_OPTIONS, TOPIC_OPTIONS,
 } from '../../../utils/kaprodiPerpanjangan.js';

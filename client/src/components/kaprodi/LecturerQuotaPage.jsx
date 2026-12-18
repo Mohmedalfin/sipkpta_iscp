@@ -4,53 +4,12 @@ import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { useOutlet, useSearchParams } from 'react-router-dom';
 import ConfirmDialog from '../common/ConfirmDialog.jsx';
 import { ContentStatePanel } from '../common/ContentState.jsx';
-import CustomSelect from '../common/CustomSelect.jsx';
-import { IconInformationCircle } from '../common/Icons.jsx';
-import AssignmentListSearch from './AssignmentListSearch.jsx';
+import LecturerAssignmentFilters from './LecturerAssignmentFilters.jsx';
 import LecturerQuotaTable from './LecturerQuotaTable.jsx';
 import { readKaprodiWorkspaceStage } from '../../services/academicStage.js';
 import { fetchQuotaPeriods } from '../../services/kaprodiFinalisasiKp.js';
 
 const getScroller = () => document.getElementById('main-content');
-
-function QuotaFilters({ periods, periodId, scope, stage, q, disabled, onFilterChange, settings }) {
-  const periodOptions = [
-    { value: '', label: 'Pilih periode', disabled: true },
-    ...periods.map((period) => ({ value: String(period.id), label: period.tahun_ajaran + ' · ' + period.semester })),
-  ];
-  const searchId = settings.id + '-quota-search';
-  const scopeOptions = [
-    { value: '', label: 'Pilih cakupan', disabled: true },
-    { value: stage, label: 'Khusus ' + stage },
-    { value: 'GABUNGAN', label: 'Gabungan KP, ISCP, dan TA' },
-  ];
-
-  return (
-    <div className="rounded-[18px] border border-slate-900/[0.08] bg-white p-4 sm:p-5">
-      <fieldset disabled={disabled} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-        <div className="min-w-0 space-y-1.5">
-          <label htmlFor="quota-period" className="block text-xs font-semibold text-secondary">Periode akademik</label>
-          <CustomSelect id="quota-period" value={String(periodId)} options={periodOptions} disabled={disabled}
-            onChange={(periode) => onFilterChange({ periode })} />
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <label htmlFor="quota-scope" className="block text-xs font-semibold text-secondary">Cakupan kuota</label>
-          <CustomSelect id="quota-scope" value={scope} options={scopeOptions} searchable={false} disabled={disabled}
-            onChange={(cakupan) => onFilterChange({ cakupan })} />
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <label htmlFor={searchId} className="block text-xs font-semibold text-secondary">Cari dosen</label>
-          <AssignmentListSearch key={q} id={searchId} value={q} label="Cari dosen"
-            placeholder="Nama atau kode dosen…" onSearch={(value) => onFilterChange({ q: value })} />
-        </div>
-      </fieldset>
-      <p className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-xs text-secondary">
-        <IconInformationCircle className="size-4 shrink-0" aria-hidden="true" />
-        {settings.scopeNote(scope)}
-      </p>
-    </div>
-  );
-}
 
 function QuotaList({ draftsByContext, setDraftsByContext, scroll, settings }) {
   const [params, setParams] = useSearchParams();
@@ -124,8 +83,9 @@ function QuotaList({ draftsByContext, setDraftsByContext, scroll, settings }) {
           description={settings.errorMessage(periods.error, 'Gagal memuat periode.')} onAction={periods.refetch} />
           : !periodId ? <ContentStatePanel title="Periode akademik belum tersedia" />
             : <>
-              <QuotaFilters periods={rows} periodId={periodId} scope={scope} stage={stage} q={q}
-                disabled={saving} onFilterChange={changeFilter} settings={settings} />
+              <LecturerAssignmentFilters periods={rows} periodId={periodId} scope={scope} stages={[stage]} q={q}
+                disabled={saving} onFilterChange={changeFilter} id={settings.id + '-quota'}
+                scopeLabel="Cakupan kuota" scopeNote={settings.scopeNote(scope)} />
               <LecturerQuotaTable query={quotas} periodId={periodId} scope={scope} drafts={drafts}
                 settings={settings} setDraft={setDraft} searched={Boolean(q)} detailPath={settings.detailBase && detailPath}
                 onOpenDetail={() => { scroll.current = getScroller()?.scrollTop ?? 0; }}

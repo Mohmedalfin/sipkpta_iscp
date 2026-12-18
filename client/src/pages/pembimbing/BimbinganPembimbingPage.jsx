@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { BimbinganBackLink } from '../../components/pembimbing/bimbingan/BimbinganNavigation.jsx';
 import { supervisorGuidancePath } from '../../services/academicStage.js';
 import useBimbinganPembimbingList from '../../hooks/useBimbinganPembimbingList.js';
+import useBimbinganValidationSelection from '../../hooks/useBimbinganValidationSelection.js';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import {
   BimbinganBulkModal,
@@ -14,7 +15,6 @@ import {
   BimbinganToolbar,
 } from '../../components/pembimbing/bimbingan/index.js';
 import { useRealtimeChanges } from '../../context/ServerDataProvider.jsx';
-import { toggleBimbinganSelection } from '../../utils/bimbinganSelection.js';
 
 export default function BimbinganPembimbingPage({ scope, header, applicationFilter }) {
   const stage = useAcademicStage();
@@ -22,22 +22,17 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
   const list = useBimbinganPembimbingList(scope);
 
   const enqueueChange = useRealtimeChanges();
-  const [selection, setSelection] = useState(() => new Map());
+  const selection = useBimbinganValidationSelection(stage, list.filters, scope);
   const [bulkSelection, setBulkSelection] = useState(null);
   const [reviewTarget, setReviewTarget] = useState(null);
-  const selectedSessions = [...selection.values()].filter((item) =>
-    !scope || scope.applications.get(item.pengajuan_id)?.boleh_validasi);
+  const selectedSessions = selection.sessions;
   const selectedIds = selectedSessions.map(({ id }) => id);
 
   function handleToggleSelect(id) {
     const item = list.items.find((row) => row.id === id);
     if (!item) return;
-    setSelection((previous) => {
-      if (!previous.has(id)) return toggleBimbinganSelection(previous, [item]);
-      const next = new Map(previous);
-      next.delete(id);
-      return next;
-    });
+    if (selectedIds.includes(id)) selection.remove(id);
+    else selection.toggle([item]);
   }
 
   function refreshSessions(sessions) {
@@ -47,12 +42,7 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
 
   function handleDecisionSuccess() {
     refreshSessions([reviewTarget]);
-    setSelection((previous) => {
-      if (!previous.has(reviewTarget.id)) return previous;
-      const next = new Map(previous);
-      next.delete(reviewTarget.id);
-      return next;
-    });
+    selection.remove(reviewTarget.id);
   }
 
   return (
@@ -101,6 +91,9 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
         onReset={list.resetFilters}
         hasActiveFilter={list.hasActiveFilter}
         selectedCount={selectedIds.length}
+        loading={list.loading || list.search.trim() !== list.filters.q}
+        selectingReady={selection.selectingReady}
+        onSelectReady={selection.selectReady}
         onOpenBulk={() => setBulkSelection(selectedSessions)}
       />
 
@@ -117,7 +110,7 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
         onPageChange={list.setPage}
         selectedIds={selectedIds}
         onToggleSelect={handleToggleSelect}
-        onToggleSelectAll={() => setSelection((previous) => toggleBimbinganSelection(previous, list.items))}
+        onToggleSelectAll={() => selection.toggle(list.items)}
         onOpenReview={setReviewTarget}
       />
 
@@ -138,11 +131,11 @@ export default function BimbinganPembimbingPage({ scope, header, applicationFilt
           selectedSessions={bulkSelection}
           onSuccess={() => {
             refreshSessions(bulkSelection);
-            setSelection(new Map());
+            selection.clear();
           }}
           onClearSelection={() => {
             refreshSessions(bulkSelection);
-            setSelection(new Map());
+            selection.clear();
             setBulkSelection(null);
           }}
         />

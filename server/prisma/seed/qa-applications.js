@@ -2,6 +2,8 @@
 import { REQUIRED_DOCUMENT_CODES, removePrivateDocument, writePrivateDocument } from '../../src/services/data-diri.service.js';
 import { hashPassword } from '../../src/security/password.js';
 import { createRegularTopicVersion } from '../../src/services/shared/pengajuan-reguler-core.service.js';
+import { seedQaKaprodi } from './qa-kaprodi.js';
+import { seedQaGuidance } from './qa-bimbingan.js';
 
 const birthDate = '2002-02-15';
 export const qaPassword = birthDate.split('-').reverse().join('');
@@ -79,7 +81,7 @@ async function createAccount(db, { login, name, role, roleId, prodiId, passwordH
   return user;
 }
 
-async function createSettings(db, admin, kaprodi, reviewer, supervisor) {
+async function createSettings(db, admin, kaprodi, supervisor) {
   const stages = [];
   for (const [index, code] of qaStages.entries()) {
     stages.push(await db.tahapAkademik.create({ data: { kode_tahap: code, nama_tahap: stageNames[index], urutan: index + 1 } }));
@@ -127,8 +129,6 @@ async function createSettings(db, admin, kaprodi, reviewer, supervisor) {
       dibuat_oleh_user_id: process === 'PENGAJUAN_REGULER' ? admin.id : kaprodi.id,
     })) });
   }
-  await db.kuotaReviewer.create({ data: { periode_akademik_id: current.id, dosen_id: reviewer.profileId,
-    cakupan: 'GABUNGAN', batas_kuota: 30, diubah_oleh_user_id: kaprodi.id } });
   await db.kuotaBimbingan.create({ data: { periode_akademik_id: current.id, dosen_id: supervisor.profileId,
     batas_kuota: 30, diubah_oleh_user_id: kaprodi.id } });
   const theme = await db.temaPenelitian.create({ data: { kode_tema: 'QA_SI', nama_tema: 'Pengembangan Sistem Informasi' } });
@@ -151,7 +151,7 @@ async function seedIdentity(db, owner, admin, settings, savePdf) {
 
 async function seedApplication(db, context, input) {
   const { owner, admin, reviewer, supervisor, settings, savePdf } = context;
-  const { stage, period, status, previous, completed, revision, adminRevision, reviewerPending, submittedAt,
+  const { stage, period, status, previous, completed, revision, adminRevision, reviewerPending, supervisorPending, submittedAt,
     path = applicationOptions.pilihan_topik } = input;
   const code = stage.kode_tahap;
   const timestamp = submittedAt ?? (completed ? new Date(period.tanggal_selesai.getTime() - 2 * 86400000) : minusMinutes(60));
@@ -229,7 +229,7 @@ async function seedApplication(db, context, input) {
       } });
     }
   }
-  if (approved && !reviewerPending) {
+  if (approved && !reviewerPending && !supervisorPending) {
     const source = previous ? await db.penugasanDosen.findFirstOrThrow({ where: {
       pengajuan_id: previous.id, jenis_penugasan: 'PEMBIMBING', status_penugasan: 'AKTIF',
     } }) : null;
@@ -338,14 +338,15 @@ async function seedStageScenario(db, context, order, stage, scenario) {
   let previous;
   for (let index = 0; index < order; index++) {
     const completed = !scenario.prerequisitePending || index < order - 1;
-    previous = await seedApplication(db, context, { stage: settings.stages[index], period: settings.periods[index],
+    const source = scenario.sourceSupervisor ? { ...context, supervisor: scenario.sourceSupervisor } : context;
+    previous = await seedApplication(db, source, { stage: settings.stages[index], period: settings.periods[index],
       status: 'ACC', previous, completed, ...(scenario.path === 'LANJUT' && index > 0 && { path: 'LANJUT' }) });
   }
   if (scenario.noApplication) return;
   if (scenario.extensionRejected) {
     await seedRejectedExtension(db, context, stage, previous);
   } else {
-    await seedApplication(db, context, { stage, period: settings.current, previous, ...scenario });
+    return seedApplication(db, context, { stage, period: settings.current, previous, ...scenario });
   }
 }
 
@@ -395,8 +396,8 @@ export async function seedQaApplications(db) {
         await account('baru', 'Mahasiswa Baru QA', 'MAHASISWA', ++index);
       }
       const staff = await getQaStaff(tx, prodi.id);
-      const { admin, kaprodi, reviewer, supervisor } = staff;
-      const settings = existing ? await loadQaSettings(tx) : await createSettings(tx, admin, kaprodi, reviewer, supervisor);
+      const { admin, kaprodi, supervisor } = staff;
+      const settings = existing ? await loadQaSettings(tx) : await createSettings(tx, admin, kaprodi, supervisor);
       async function savePdf(namespace, owner, code) {
         const bytes = samplePdf(code);
         const key = namespace + '/' + randomUUID() + '.pdf';
@@ -410,24 +411,27 @@ export async function seedQaApplications(db) {
       const additional = [...Object.entries(qaReviewScenarios), [qaExtensionRejection, { extensionRejected: true }]];
       let count = 0;
       let baseIndex = 5;
+      async function seed(order, stage, key, scenario, index) {
+        const login = stage.kode_tahap.toLowerCase() + '.' + key;
+        if (await tx.user.findUnique({ where: { login_id: 'qa.' + login }, select: { id: true } })) return;
+        const owner = await account(login, 'QA ' + stage.kode_tahap + ' ' + key.replaceAll('.', ' '), 'MAHASISWA', index);
+        const row = await seedStageScenario(tx, { ...staff, owner, settings, savePdf }, order, stage, scenario);
+        count++;
+        return row;
+      }
       for (const [order, stage] of settings.stages.entries()) {
-        const stageCode = stage.kode_tahap.toLowerCase();
-        const seed = async (key, scenario, index) => {
-          const login = stageCode + '.' + key;
-          if (await tx.user.findUnique({ where: { login_id: 'qa.' + login }, select: { id: true } })) return;
-          const owner = await account(login, 'QA ' + stage.kode_tahap + ' ' + key.replaceAll('.', ' '), 'MAHASISWA', index);
-          await seedStageScenario(tx, { ...staff, owner, settings, savePdf }, order, stage, scenario);
-          count++;
-        };
-        for (const [key, scenario] of baseline) await seed(key, scenario, ++baseIndex);
-        for (const [index, [key, scenario]] of additional.entries()) await seed(key, scenario, 100 + order * 10 + index);
-        if (stageCode !== 'kp') {
+        for (const [key, scenario] of baseline) await seed(order, stage, key, scenario, ++baseIndex);
+        for (const [index, [key, scenario]] of additional.entries()) await seed(order, stage, key, scenario, 100 + order * 10 + index);
+        if (stage.kode_tahap !== 'KP') {
           for (const [index, [key, scenario]] of Object.entries(qaContinuationScenarios).entries()) {
-            await seed('lanjut.' + key, { ...scenario, path: 'LANJUT' }, 200 + order * 20 + index);
+            await seed(order, stage, 'lanjut.' + key, { ...scenario, path: 'LANJUT' }, 200 + order * 20 + index);
           }
         }
       }
-      return count === 0 ? 'Fixture QA sudah tersedia. Data dipertahankan.' : 'Akun skenario QA ditambahkan: ' + count;
+      const candidates = await seedQaKaprodi(tx, { account, seed, settings, kaprodi });
+      await seedQaGuidance(tx, { seed, settings, supervisor, savePdf });
+      const created = count + candidates;
+      return created === 0 ? 'Fixture QA sudah tersedia. Data dipertahankan.' : 'Akun QA ditambahkan: ' + created;
     }, { timeout: 60000 });
   } catch (error) {
     await Promise.allSettled(files.map((key) => removePrivateDocument(key)));

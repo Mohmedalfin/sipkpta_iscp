@@ -1,12 +1,12 @@
-import { IconArrowRight } from '../../common/Icons.jsx';
-import { BIMBINGAN_STATUS_LABEL } from '../../../utils/bimbinganStatus.js';
+import { IconArrowRight } from './Icons.jsx';
+import { BIMBINGAN_STATUS_LABEL } from '../../utils/bimbinganStatus.js';
 
 export const detailCardClass = 'rounded-xl border border-line bg-white p-4';
 
 /** Kartu detail dengan judul berikon polos dan penanda jumlah/keterangan opsional di kanan. */
-export function DetailCard({ icon: Icon, title, meta, children, className = '' }) {
+export function DetailCard({ icon: Icon, title, meta, children, className = '', bare = false }) {
   return (
-    <section className={`${detailCardClass} ${className}`}>
+    <section className={`${bare ? '' : detailCardClass} ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
           <Icon className="size-4.5 shrink-0 text-brand" />

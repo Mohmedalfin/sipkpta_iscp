@@ -1,6 +1,8 @@
 import api from './api.js';
 import { supervisorGuidanceBase } from './academicStage.js';
 import { apiErrorMessage } from './apiError.js';
+import { MAX_GUIDANCE_BULK_SESSIONS } from '../utils/bimbinganLimits.js';
+import { canSelectBimbingan, isBimbinganInScope } from '../utils/bimbinganSelection.js';
 
 import { BIMBINGAN_JENIS, SUBMITTED_BIMBINGAN_STATUS as BIMBINGAN_STATUS } from '../utils/bimbinganStatus.js';
 
@@ -115,6 +117,34 @@ export async function fetchSupervisorBimbinganList(params = {}, { signal, stage 
       total_pages: 1,
     },
   };
+}
+
+export async function fetchSupervisorReadyBimbingan(params, { signal, stage, applications }) {
+  const items = [];
+  if (params.status_bimbingan && params.status_bimbingan !== BIMBINGAN_STATUS.MENUNGGU) {
+    return items;
+  }
+  if (applications && ![...applications.values()].some((item) => item.boleh_validasi)) {
+    return items;
+  }
+
+  let page = 1;
+  let totalPages;
+  do {
+    const result = await fetchSupervisorBimbinganList({
+      ...params,
+      page,
+      limit: 100,
+      status_bimbingan: BIMBINGAN_STATUS.MENUNGGU,
+    }, { signal, stage });
+    signal?.throwIfAborted();
+    items.push(...result.items.filter((item) =>
+      canSelectBimbingan(item) && isBimbinganInScope(item, applications)));
+    totalPages = result.pagination.total_pages;
+    page += 1;
+  } while (page <= totalPages && items.length <= MAX_GUIDANCE_BULK_SESSIONS);
+
+  return items;
 }
 
 export async function fetchSupervisorStudents(stage, params, signal) {

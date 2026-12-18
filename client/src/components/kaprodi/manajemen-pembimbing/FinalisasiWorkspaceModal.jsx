@@ -1,8 +1,10 @@
 import { isContinuationStage, supervisorSourceStage } from '../../../services/academicStage.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
+import useAssignmentDraftPublication from '../../../hooks/useAssignmentDraftPublication.js';
 import useModalCandidates from '../../../hooks/useModalCandidates.js';
 import useDetailQuery from '../../../hooks/useDetailQuery.js';
 import { getAssignmentInitials } from '../assignmentDisplay.js';
+import { AssignmentPublicationFooter, AssignmentPublicationReason } from '../AssignmentPublicationControls.jsx';
 import { useRef, useState } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
 import {
@@ -22,12 +24,20 @@ import KelayakanChecklist from './KelayakanChecklist.jsx';
 import SupervisorDraftEditor from './SupervisorDraftEditor.jsx';
 import SupervisorManagementCard from './SupervisorManagementCard.jsx';
 import {
+  canPublishSupervisorDraft,
   downloadProposalDocument,
   kaprodiFinalisasiDetailQuery,
   kaprodiFinalisasiKpErrorMessage,
+  publishSupervisorDrafts,
 } from '../../../services/kaprodiFinalisasiKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { SplitModalSkeleton } from '../../common/ModalSkeleton.jsx';
+
+const publicationOptions = {
+  label: 'Pembimbing', publishRows: publishSupervisorDrafts, errorMessage: kaprodiFinalisasiKpErrorMessage,
+  refreshOn: ['STALE_SUPERVISOR_DRAFT', 'STALE_PROPOSAL', 'DRAFT_NOT_READY', 'APPLICATION_NOT_READY',
+    'SUPERVISION_STARTED', 'SUPERVISOR_DISPOSITION_CLOSED', 'QUOTA_PERIOD_CLOSED', 'INHERITANCE_AVAILABLE'],
+};
 
 /**
  * Format tanggal ringkas Indonesia
@@ -57,6 +67,7 @@ function formatShortDate(isoString) {
  * @param {number|string} props.pengajuanId - ID pengajuan yang ditinjau
  * @param {{ nama_lengkap?: string, nim?: string }} [props.previewMahasiswa] - Mahasiswa dari baris antrean, ditampilkan selama detail dimuat
  * @param {Function} [props.onDraftSaved] - Callback saat draf tersimpan
+ * @param {Function} [props.onDraftPublished] - Callback saat Pembimbing resmi ditetapkan
  * @param {number} [props.queueIndex] - Urutan index antrean saat ini (1-based)
  * @param {number} [props.queueTotal] - Total jumlah pengajuan dalam antrean
  * @param {Function} [props.onPrevStudent] - Navigasi ke pengajuan sebelumnya
@@ -69,6 +80,7 @@ export default function FinalisasiWorkspaceModal({
   pengajuanId,
   previewMahasiswa,
   onDraftSaved,
+  onDraftPublished,
   queueIndex = 1,
   queueTotal = 1,
   onPrevStudent,
@@ -77,20 +89,31 @@ export default function FinalisasiWorkspaceModal({
   const toast = useToast();
   const hasInheritance = isContinuationStage(stage);
   const modalRef = useRef(null);
-  useFocusTrap(modalRef, open, () => { if (!mutationInFlight.current) onClose(); });
-  const mutationInFlight = useRef(false);
 
   const { data: detail, loading, error, replace: setDetail, refetch: loadDetail } = useDetailQuery(kaprodiFinalisasiDetailQuery(pengajuanId, stage), {
     enabled: open && pengajuanId != null,
     errorMessage: (reason) => kaprodiFinalisasiKpErrorMessage(reason, 'Gagal memuat rincian kelayakan atau daftar kandidat pembimbing.'),
   });
-  const candidateQuery = useModalCandidates('supervisor', open && (!hasInheritance ||
-    Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing)), pengajuanId, stage);
+  const needsCandidates = open && (!hasInheritance || Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing));
+  const candidateQuery = useModalCandidates('supervisor', needsCandidates, pengajuanId, stage);
   const candidates = candidateQuery.data?.items ?? [];
   const candidatesUnavailable = candidateQuery.isPending || candidateQuery.isError;
+  const canEditDraft = Boolean(detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing || detail?.can_retry_inheritance);
+  const ready = canEditDraft && !error && canPublishSupervisorDraft(detail);
+  const requiresReason = ready && Boolean(detail.pembimbing);
+  const publication = useAssignmentDraftPublication({
+    stage, detail, snapshot: detail?.draf_pembimbing?.snapshot, ready, requiresReason, onPublished: onDraftPublished,
+    refresh: () => Promise.all([loadDetail(), needsCandidates && candidateQuery.refetch({ cancelRefetch: false })]),
+  }, publicationOptions);
+  const { busy: mutating, publishing } = publication;
 
-  const [mutating, setMutating] = useState(false);
   const [downloadingDoc, setDownloadingDoc] = useState(false);
+
+  function closeModal() {
+    if (!publication.inFlight.current) onClose();
+  }
+
+  useFocusTrap(modalRef, open, closeModal);
 
   if (!open) return null;
 
@@ -140,18 +163,16 @@ export default function FinalisasiWorkspaceModal({
     }
   };
 
-  const canEditDraft = detail?.can_assign_pembimbing_manually || detail?.can_replace_pembimbing ||
-    detail?.can_retry_inheritance;
-
   return (
     <>
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-finalisasi-workspace-title"
         className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
       >
-        <div ref={modalRef} className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-[22px] bg-white shadow-2xl overflow-hidden">
+        <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-[22px] bg-white shadow-2xl sm:max-h-[90dvh]">
           {/* 1. Modal Header */}
           <ModalHeader
             titleId="modal-finalisasi-workspace-title"
@@ -200,24 +221,25 @@ export default function FinalisasiWorkspaceModal({
                 </div>
               ) : null
             }
-            onClose={() => { if (!mutationInFlight.current) onClose(); }}
+            onClose={closeModal}
             disabled={mutating}
           />
 
           {/* 2. Modal Body (Scrollable 2-Kolom) */}
-          <div className="p-5 overflow-y-auto [scrollbar-gutter:stable] space-y-5 flex-1 bg-slate-50/40">
-            {candidateQuery.isPending && <p role="status" className="text-xs text-muted">Memuat kandidat dosen?</p>}
-            {candidateQuery.isError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p>{kaprodiFinalisasiKpErrorMessage(candidateQuery.error, 'Kandidat dosen belum dapat dimuat.')}</p>
-              <button type="button" className="mt-1 font-semibold underline" onClick={() => candidateQuery.refetch()}>Coba lagi</button>
-            </div>}
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-slate-50/40 p-3 scrollbar-thin [scrollbar-gutter:stable] sm:p-5">
+            {needsCandidates && candidateQuery.isPending && <p role="status" className="text-xs text-muted">Memuat kandidat dosen…</p>}
             {error && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800"
               >
                 <IconExclamationCircle className="size-4 text-rose-600 shrink-0 mt-0.5" />
-                <div className="flex-1 leading-relaxed">{error}</div>
+                <div className="flex-1 leading-relaxed">
+                  <p>{error}</p>
+                  <button type="button" onClick={loadDetail} disabled={mutating} className="mt-1 font-semibold underline">
+                    Muat ulang rincian
+                  </button>
+                </div>
               </div>
             )}
 
@@ -331,16 +353,19 @@ export default function FinalisasiWorkspaceModal({
                   {(canEditDraft || detail.draf_pembimbing?.pilihan) ? (
                     <SupervisorDraftEditor key={detail.id} detail={detail} candidates={candidates}
                       unavailable={candidatesUnavailable} stage={stage} canEdit={canEditDraft}
+                      publishing={publishing} modalRef={modalRef}
                       candidatesError={candidateQuery.error ? kaprodiFinalisasiKpErrorMessage(candidateQuery.error) : ''}
                       onRetryCandidates={candidateQuery.refetch}
                       onInherited={async () => {
-                        onDraftSaved({ ...detail, draf_pembimbing: null });
+                        publication.clearFeedback();
+                        onDraftPublished(detail.id);
                         await loadDetail();
                       }}
-                      onBusyChange={(busy) => { mutationInFlight.current = busy; setMutating(busy); }}
+                      onBusyChange={publication.setMutationBusy}
                       onSaved={(draf_pembimbing) => {
                         const updated = { ...detail, draf_pembimbing };
                         setDetail(updated);
+                        publication.clearFeedback();
                         onDraftSaved(updated);
                       }} />
                   ) : !detail.pembimbing && (
@@ -357,6 +382,10 @@ export default function FinalisasiWorkspaceModal({
                           : 'Sesuai prosedur operasional akademik, Dosen Pembimbing hanya dapat ditetapkan setelah seluruh 7 gerbang kelayakan di bawah ini terpenuhi.'}
                       </p>
                     </div>
+                  )}
+                  {requiresReason && (
+                    <AssignmentPublicationReason label="Pembimbing" publication={publication}
+                      placeholder="Tuliskan alasan pergantian Pembimbing" />
                   )}
 
                   {hasInheritance && (
@@ -410,6 +439,9 @@ export default function FinalisasiWorkspaceModal({
               </div>
             )}
           </div>
+          <AssignmentPublicationFooter label="Pembimbing" assigned={Boolean(detail?.pembimbing)} canAssign={canEditDraft}
+            status={detail?.pembimbing ? 'Pembimbing resmi tersedia' : 'Belum ada Pembimbing resmi'}
+            publication={publication} onClose={closeModal} />
         </div>
       </div>
 

@@ -1,120 +1,112 @@
 import { useState } from 'react';
 import useSupervisorBimbinganAttachment from '../../../hooks/useSupervisorBimbinganAttachment.js';
 import { triggerBlobDownload } from '../../../services/bimbinganPembimbing.js';
-import PdfPreview from '../../common/PdfPreview.jsx';
-import { IconArrowDownTray, IconDocumentText, IconExclamationTriangle, IconPaperClip, IconSpinner } from '../../common/Icons.jsx';
+import { DetailCard } from '../../common/BimbinganDetailParts.jsx';
+import PdfPreview, { pdfToolbarClass } from '../../common/PdfPreview.jsx';
+import {
+  IconArrowDownTray, IconBookOpen, IconChatBubble, IconDocumentText, IconExclamationTriangle, IconPaperClip, IconSpinner,
+} from '../../common/Icons.jsx';
 import { formatFileSize } from '../../../utils/bimbinganFormat.js';
+
+function AttachmentTabs({ attachments, selectedId, onSelect }) {
+  return (
+    <div role="tablist" aria-label="Berkas lampiran" className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+      {attachments.map((file) => {
+        const active = file.id === selectedId;
+        return (
+          <button key={file.id} type="button" role="tab" aria-selected={active} onClick={() => onSelect(file.id)}
+            className={`inline-flex min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              active ? 'bg-brand-soft text-brand-pressed' : 'text-secondary hover:bg-subtle hover:text-ink'}`}>
+            <IconDocumentText className="size-4 shrink-0" />
+            <span className="max-w-48 truncate">{file.nama_file_asli}</span>
+            <span className="tabular-nums opacity-70">{formatFileSize(file.ukuran_bytes)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function DownloadButton({ blob, filename }) {
+  return (
+    <button type="button" onClick={() => triggerBlobDownload(blob, filename)} title="Unduh berkas PDF ini" aria-label="Unduh PDF"
+      className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-line text-secondary hover:text-ink">
+      <IconArrowDownTray className="size-4" />
+    </button>
+  );
+}
+
+function DocumentMessage({ icon: Icon, tone = 'text-muted', title, children }) {
+  return (
+    <div className="grid h-full min-h-56 place-items-center p-6 text-center">
+      <div className="max-w-sm">
+        <Icon className={`mx-auto size-6 ${tone}`} />
+        <p className="mt-2 text-sm font-semibold text-ink">{title}</p>
+        <p className="mt-1 text-xs leading-relaxed text-secondary">{children}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function GuidanceReviewMaterial({ bimbinganId, attachments, stage, topicTitle, summary, hidden }) {
   const [preferredAttachmentId, setPreferredAttachmentId] = useState(null);
   const selectedAttachmentId = attachments.find((attachment) => attachment.id === preferredAttachmentId)?.id ??
     attachments[0]?.id;
   const pdfState = useSupervisorBimbinganAttachment(bimbinganId, selectedAttachmentId, stage);
+  const tabs = <AttachmentTabs attachments={attachments} selectedId={selectedAttachmentId} onSelect={setPreferredAttachmentId} />;
+  const download = pdfState.blob ? <DownloadButton blob={pdfState.blob} filename={pdfState.filename} /> : null;
 
-  return (
-    <section
-      className={`flex-1 lg:flex-none min-h-0 h-full w-full lg:w-[56%] xl:w-[58%] flex flex-col border-b lg:border-b-0 lg:border-r border-slate-900/[0.08] bg-white overflow-hidden ${
-        hidden ? 'hidden lg:flex' : 'flex'
-      }`}
-    >
-      {/* Topik dan ringkasan materi */}
-      <div className="p-4 border-b border-slate-900/[0.08] bg-slate-50/50 shrink-0 space-y-2.5">
-        {topicTitle && (
-          <div className="flex items-start gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted shrink-0 mt-0.5">
-              Topik {stage}:
-            </span>
-            <p className="text-xs font-semibold text-ink leading-relaxed">
-              {topicTitle}
-            </p>
-          </div>
-        )}
-
-        <div className="bg-white rounded-xl p-3 border border-slate-900/[0.06] shadow-2xs">
-          <div className="flex items-center justify-between gap-2 mb-1 text-[11px]">
-            <span className="font-semibold text-secondary flex items-center gap-1.5">
-              <IconDocumentText className="size-3.5 text-muted" />
-              Ringkasan Materi Konsultasi
-            </span>
-            <span className="text-[10px] text-muted">
-              {summary?.length || 0} karakter
-            </span>
-          </div>
-          <p className="text-xs text-ink/90 whitespace-pre-wrap leading-relaxed max-h-24 overflow-y-auto">
-            {summary || (
-              <span className="italic text-muted">Tidak ada catatan ringkasan materi.</span>
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* Subheader Berkas Lampiran PDF */}
-      <div className="px-4 py-2 border-b border-slate-900/[0.08] bg-white flex items-center justify-between gap-3 shrink-0 flex-wrap min-h-[42px]">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold text-secondary flex items-center gap-1">
-            <IconPaperClip className="size-3.5 text-muted shrink-0" />
-            Lampiran ({attachments.length}):
-          </span>
-          {attachments.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto max-w-md py-0.5">
-              {attachments.map((att, idx) => (
-                <button
-                  key={att.id}
-                  type="button"
-                  onClick={() => setPreferredAttachmentId(att.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1 border ${
-                    selectedAttachmentId === att.id
-                      ? 'bg-slate-900 text-white border-slate-900 font-semibold shadow-2xs'
-                      : 'bg-slate-100 hover:bg-slate-200/80 text-secondary border-slate-200 font-medium'
-                  }`}
-                >
-                  <span>Berkas #{idx + 1}</span>
-                  <span className="text-[10px] opacity-75">({formatFileSize(att.ukuran_bytes)})</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {pdfState.blob && (
-          <button
-            type="button"
-            onClick={() => triggerBlobDownload(pdfState.blob, pdfState.filename)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer shadow-2xs shrink-0"
-            title="Unduh berkas PDF ini"
-          >
-            <IconArrowDownTray className="size-3 text-muted" />
-            <span>Unduh PDF</span>
-          </button>
-        )}
-      </div>
-
-      {/* Penampil PDF Canvas Previewer */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 bg-slate-100/60">
-        {attachments.length === 0 ? (
-          <div className="h-full min-h-56 flex flex-col items-center justify-center p-6 text-center rounded-xl border border-dashed border-slate-200 bg-white">
-            <div className="size-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-              <IconPaperClip className="size-5" />
-            </div>
-            <p className="text-xs font-bold text-ink">Tidak Ada Berkas Lampiran</p>
-            <p className="text-[11px] text-muted max-w-sm mt-1">
-              Sesi konsultasi ini tidak menyertakan dokumen PDF. Telaah dapat dilakukan berdasarkan catatan materi di atas.
-            </p>
-          </div>
-        ) : pdfState.loading ? (
-          <div className="flex h-full min-h-56 items-center justify-center gap-2 text-xs text-muted">
+  let document;
+  if (attachments.length === 0) {
+    document = (
+      <DocumentMessage icon={IconPaperClip} title="Tidak ada berkas lampiran">
+        Sesi ini tidak menyertakan dokumen PDF. Telaah dapat dilakukan berdasarkan ringkasan materi di atas.
+      </DocumentMessage>
+    );
+  } else if (pdfState.url && !pdfState.loading && !pdfState.error) {
+    document = <PdfPreview url={pdfState.url} title={pdfState.filename} toolbarStart={tabs} toolbarEnd={download} />;
+  } else {
+    document = (
+      <>
+        <div className={pdfToolbarClass}>{tabs}</div>
+        {pdfState.loading ? (
+          <div className="flex min-h-56 flex-1 items-center justify-center gap-2 text-xs text-muted" role="status">
             <IconSpinner className="size-5 animate-spin text-brand" />
             <span>Memuat pratinjau dokumen…</span>
           </div>
-        ) : pdfState.error ? (
-          <div className="h-full min-h-56 flex flex-col items-center justify-center p-6 text-center rounded-xl border border-slate-200 bg-white">
-            <IconExclamationTriangle className="size-7 text-amber-500 mb-2" />
-            <p className="text-xs font-bold text-ink">Pratinjau PDF Gagal Dimuat</p>
-            <p className="text-[11px] text-muted mt-1 max-w-sm">{pdfState.error}</p>
+        ) : (
+          <DocumentMessage icon={IconExclamationTriangle} tone="text-amber-500" title="Pratinjau PDF gagal dimuat">
+            {pdfState.error || 'Pratinjau belum tersedia.'}
+          </DocumentMessage>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <section
+      className={`flex-1 lg:flex-none min-h-0 h-full w-full lg:w-[56%] xl:w-[58%] flex-col gap-3 overflow-hidden bg-canvas p-3 sm:p-4 ${
+        hidden ? 'hidden lg:flex' : 'flex'
+      }`}
+    >
+      <DetailCard icon={IconChatBubble} title="Materi konsultasi" className="shrink-0"
+        meta={`${(summary?.length || 0).toLocaleString('id-ID')} karakter`}>
+        {topicTitle && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-lg bg-subtle/70 px-3 py-2">
+            <IconBookOpen className="mt-0.5 size-4 shrink-0 text-brand" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-secondary">Topik {stage}</p>
+              <p className="text-sm font-semibold leading-snug text-ink">{topicTitle}</p>
+            </div>
           </div>
-        ) : pdfState.url ? (
-          <PdfPreview url={pdfState.url} title={pdfState.filename} />
-        ) : null}
+        )}
+        <p className="mt-3 max-h-28 overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap text-ink">
+          {summary || <span className="italic text-muted">Tidak ada catatan ringkasan materi.</span>}
+        </p>
+      </DetailCard>
+
+      <div className="flex min-h-72 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-slate-100/60">{document}</div>
       </div>
     </section>
   );

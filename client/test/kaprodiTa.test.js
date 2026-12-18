@@ -12,7 +12,7 @@ import {
 } from '../src/services/kaprodiFinalisasiKp.js';
 import {
   fetchKaprodiKpApplications, fetchKaprodiKpDetail, fetchReviewerCandidates,
-  fetchReviewerQuotaAssignments, publishReviewerDrafts, saveReviewerDraft,
+  fetchReviewerWorkloadAssignments, publishReviewerDrafts, saveReviewerDraft,
 } from '../src/services/kaprodiReviewerKp.js';
 import { isRealtimeQuery } from '../src/services/realtimeQueries.js';
 import { getTaSupervisorReadiness } from '../src/components/kaprodi/manajemen-pembimbing/taSupervisorReadiness.js';
@@ -75,7 +75,7 @@ test('Kaprodi TA sends the correct stage, snapshots and quota scope for both wor
   await publishSupervisorDrafts('TA', [{ id: 8, draf_pembimbing: { snapshot: 'supervisor-publish' } }], 'Penggantian pembimbing.');
   await downloadProposalDocument(8, 3, { stage: 'TA' });
   await fetchSupervisorGuidance(4, 5, { cakupan: 'TA' });
-  await fetchReviewerQuotaAssignments(4, 5, { cakupan: 'TA' });
+  await fetchReviewerWorkloadAssignments(4, 5, { cakupan: 'TA' });
 
   assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
     ['get', reviewer], ['get', reviewer + '/8'], ['get', reviewer + '/kandidat'],
@@ -85,7 +85,7 @@ test('Kaprodi TA sends the correct stage, snapshots and quota scope for both wor
     ['put', supervisor + '/8/draf'], ['post', supervisor + '/tetapkan'],
     ['get', reviewer + '/8/dokumen/3/file'],
     ['get', supervisor + '/kuota/4/dosen/5/bimbingan'],
-    ['get', reviewer + '/kuota/4/dosen/5/penugasan'],
+    ['get', reviewer + '/beban/4/dosen/5/penugasan'],
   ]);
   for (const call of calls.slice(0, 13)) assert.equal(call.params.tahap, 'TA');
   for (const call of calls.slice(13)) assert.equal(call.params.cakupan, 'TA');

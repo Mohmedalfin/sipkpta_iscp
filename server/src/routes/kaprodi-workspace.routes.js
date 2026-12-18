@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { iscpSupervisorAssign, iscpSupervisorCandidates, iscpSupervisorReplace, iscpSupervisorRetry,
   workspaceDetail, workspaceList, quotaPeriods, supervisorQuotas, supervisorQuotaSave, supervisorGuidance,
   supervisorDraftSave, supervisorDraftPublish,
-  reviewerQuotas, reviewerQuotaSave, reviewerQuotaAssignments,
+  reviewerWorkload, reviewerWorkloadAssignments,
 } from '../controllers/kaprodi-workspace.controller.js';
 import {
   assignReviewerBulkController, assignApplicationReviewersController, deactivateReviewerAssignmentController,
@@ -20,9 +20,8 @@ export function createKaprodiWorkspaceRoutes({ prisma }) {
   const reviewer = '/akademik/penugasan-reviewer';
   router.get(reviewer, ...auth, workspaceList('reviewer'));
   router.get(reviewer + '/kandidat', ...auth, listReviewerCandidatesController(prisma, true));
-  router.get(reviewer + '/kuota/:periodeId', ...auth, reviewerQuotas);
-  router.get(reviewer + '/kuota/:periodeId/dosen/:dosenId/penugasan', ...auth, reviewerQuotaAssignments);
-  router.put(reviewer + '/kuota/:periodeId/:dosenId', ...auth, reviewerQuotaSave);
+  router.get(reviewer + '/beban/:periodeId', ...auth, reviewerWorkload);
+  router.get(reviewer + '/beban/:periodeId/dosen/:dosenId/penugasan', ...auth, reviewerWorkloadAssignments);
   router.get(reviewer + '/jadwal', ...auth, listProcessSchedulesController(prisma));
   router.put(reviewer + '/jadwal/:periodeId', ...auth, saveProcessScheduleController(prisma));
   router.put(reviewer + '/:id/draf', ...auth, saveReviewerDraftController(prisma));

@@ -183,8 +183,8 @@ export default function ProcessScheduleSettings({ stage, periodId, query, queryK
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
   const period = selectSchedulePeriod(query.data ?? [], periodId);
-  const quotaParams = new URLSearchParams({ tahap: stage });
-  if (periodId) quotaParams.set('periode', periodId);
+  const relatedParams = new URLSearchParams({ tahap: stage });
+  if (periodId) relatedParams.set('periode', periodId);
 
   function closeSchedule() {
     setOpen(false);
@@ -198,9 +198,9 @@ export default function ProcessScheduleSettings({ stage, periodId, query, queryK
           className={settingsButton + ' bg-brand text-white hover:bg-brand-hover'}>
           <IconCalendar className="size-3.5" aria-hidden="true" /> {settings.actionLabel}
         </button>
-        <Link to={settings.quotaPath + '?' + quotaParams}
+        <Link to={settings.relatedPath + '?' + relatedParams}
           className={settingsButton + ' bg-subtle text-ink hover:bg-slate-200'}>
-          <IconUsers className="size-3.5" aria-hidden="true" /> {settings.quotaLabel}
+          <IconUsers className="size-3.5" aria-hidden="true" /> {settings.relatedLabel}
         </Link>
       </ScheduleSummary>
       {open && <ScheduleModal stage={stage} initialPeriod={period?.id} query={query} queryKey={queryKey}

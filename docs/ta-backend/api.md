@@ -46,10 +46,11 @@ Semua operasi berikut memakai query tahap=TA, selain endpoint kuota yang memakai
 | GET | /api/kaprodi/akademik/penugasan-reviewer/:pengajuanId | KAPRODI | Detail, histori dan draf_reviewer.snapshot |
 | GET | /api/kaprodi/akademik/penugasan-reviewer/kandidat | KAPRODI | Kandidat eligible dengan filter existing |
 | GET/PUT | /api/kaprodi/akademik/penugasan-reviewer/jadwal[/:periodeId] | KAPRODI | tanggal_buka,tanggal_tutup,is_aktif |
-| GET/PUT | /api/kaprodi/akademik/penugasan-reviewer/kuota/:periodeId[/:dosenId] | KAPRODI | cakupan=TA/GABUNGAN,batas_kuota |
+| GET | /api/kaprodi/akademik/penugasan-reviewer/beban/:periodeId | KAPRODI | cakupan=TA/GABUNGAN, jumlah penugasan aktif |
+| GET | /api/kaprodi/akademik/penugasan-reviewer/beban/:periodeId/dosen/:dosenId/penugasan | KAPRODI | Detail penugasan aktif |
 | PUT | /api/kaprodi/akademik/penugasan-reviewer/:id/draf | KAPRODI | snapshot,dosen_ids |
 | POST | /api/kaprodi/akademik/penugasan-reviewer/tetapkan | KAPRODI | items berisi id,snapshot; alasan=null atau teks |
-| POST | /api/kaprodi/akademik/penugasan-reviewer/:id/reviewer | KAPRODI | dosen_ids, guard kuota dan jadwal |
+| POST | /api/kaprodi/akademik/penugasan-reviewer/:id/reviewer | KAPRODI | dosen_ids, validasi periode dan kelayakan dosen |
 | POST | /api/kaprodi/akademik/penugasan-reviewer/bulk | KAPRODI | pengajuan_ids,dosen_id, atomik/idempotent |
 | PATCH/POST ganti | /api/kaprodi/akademik/penugasan-reviewer/penugasan/:id[/ganti] | KAPRODI | alasan,dosen_id_baru pada penggantian |
 | GET | /api/kaprodi/akademik/penugasan-reviewer/:id/dokumen/:dokumenId/file | KAPRODI | Proposal privat terkini |

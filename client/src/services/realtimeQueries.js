@@ -68,18 +68,18 @@ export function isRealtimeQuery(key, events = null, data) {
   if (key[0] === ACADEMIC_SETTINGS_QUERY) {
     return !events || events.some((event) => academicSettingsQueryAffected(key, event));
   }
-  if (key[0] === 'kaprodi-supervisor-guidance' || key[0] === 'kaprodi-reviewer-quota-assignments') {
+  if (key[0] === 'kaprodi-supervisor-guidance' || key[0] === 'kaprodi-reviewer-workload') {
     return !events || events.some((event) =>
       event.type === 'pengajuan.assignment.updated' &&
       event.periode_akademik_id === Number(key[1]) &&
       (key[2] === 'GABUNGAN' || key[2] === (event.tahap ?? 'KP')));
   }
-  if (key[0] === 'kaprodi-lecturer-quotas' && ['bimbingan', 'Reviewer'].includes(key[1])) {
+  if (key[0] === 'kaprodi-lecturer-quotas' && key[1] === 'bimbingan') {
     return !events || events.some((event) =>
       event.periode_akademik_id === Number(key[2]) &&
       (key[3] === 'GABUNGAN' || key[3] === (event.tahap ?? 'KP')) &&
       (event.type === 'pengajuan.assignment.updated' ||
-        key[1] === 'bimbingan' && ['ISCP', 'TA'].includes(event.tahap) && applicationChanges.includes(event.type)));
+        ['ISCP', 'TA'].includes(event.tahap) && applicationChanges.includes(event.type)));
   }
   if (key[0] === ADMIN_TA_LIST_QUERY) {
     return !events || events.some((event) => event.tahap === 'TA' && event.type === 'pengajuan.administration.updated');

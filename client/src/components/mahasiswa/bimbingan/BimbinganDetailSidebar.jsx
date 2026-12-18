@@ -2,7 +2,7 @@ import {
   IconArrowDownTray, IconCalendar, IconDocumentText, IconMapPin, IconPaperClip, IconSpinner, IconSquaresStack, IconUser,
 } from '../../common/Icons.jsx';
 import { formatFileSize } from '../../../utils/bimbinganFormat.js';
-import { DetailCard } from './BimbinganDetailParts.jsx';
+import { DetailCard } from '../../common/BimbinganDetailParts.jsx';
 
 function InfoRow({ icon: Icon, label, children, hint }) {
   return (

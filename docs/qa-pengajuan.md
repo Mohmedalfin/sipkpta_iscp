@@ -4,6 +4,8 @@ Gunakan frontend QA di http://127.0.0.1:5174 dan API QA di http://127.0.0.1:5002
 
 ## Menjalankan
 
+Simulasi sesi, progres, dan ACC penyelesaian tersedia di [panduan QA Bimbingan](qa-bimbingan.md).
+
 Dari root repository, siapkan database dan jalankan API pada terminal pertama.
 
 ~~~powershell
@@ -90,3 +92,5 @@ node prisma/qa-pengajuan.js verify
 Verifikasi memeriksa login dan akses pengajuan dasar serta kondisi awal akun perbaikan dan penolakan. Setelah mengubah akun skenario lewat UI, statusnya dapat berbeda. Setup ulang tetap mempertahankan data uji tersebut.
 
 Untuk memeriksa hanya akun reguler jalur Lanjut, jalankan `node prisma/qa-pengajuan.js verify lanjut`.
+
+Untuk simulasi Penugasan Reviewer dan Manajemen Bimbingan, gunakan [panduan QA Kaprodi](qa-kaprodi.md). Perintah `node prisma/qa-pengajuan.js verify kaprodi` memeriksa kondisi awal skenario Kaprodi.

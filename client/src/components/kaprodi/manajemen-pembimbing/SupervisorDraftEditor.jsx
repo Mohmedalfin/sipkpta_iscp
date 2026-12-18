@@ -12,12 +12,14 @@ const inheritanceMessages = {
 
 export default function SupervisorDraftEditor({
   detail, candidates, unavailable, candidatesError, onRetryCandidates, stage, canEdit, onSaved, onInherited, onBusyChange,
+  publishing, modalRef,
 }) {
   const draft = detail.draf_pembimbing;
   const inherited = detail.pembimbing_warisan;
   const current = draft.pilihan?.dosen;
   const [processing, setProcessing] = useState(null);
   const saving = processing !== null;
+  const disabled = saving || publishing;
   const [error, setError] = useState('');
   const pending = useRef(false);
   const options = new Map(candidates.filter((row) => row.id !== detail.pembimbing?.dosen_id)
@@ -25,7 +27,7 @@ export default function SupervisorDraftEditor({
   if (current) options.set(current.id, current.nama_lengkap);
 
   async function runAction(action, execute, fallback) {
-    if (pending.current) return;
+    if (pending.current || publishing) return;
     pending.current = true;
     onBusyChange(true);
     setProcessing(action);
@@ -64,7 +66,7 @@ export default function SupervisorDraftEditor({
     <section className="space-y-3 rounded-xl border border-line bg-white p-4">
       <h3 className="text-sm font-semibold text-ink">Draf pembimbing</h3>
       <p role="status" className="text-xs text-secondary">
-        {processing === 'inheritance' ? 'Memproses pewarisan…' : saving ? 'Menyimpan draf…' : draft.siap_ditetapkan ? 'Draf siap ditetapkan dari antrean.'
+        {processing === 'inheritance' ? 'Memproses pewarisan…' : saving ? 'Menyimpan draf…' : draft.siap_ditetapkan ? 'Draf siap ditetapkan.'
           : draft.pilihan ? `Draf tersimpan · ${current.nama_lengkap}`
             : draft.jadwal_disposisi === 'DIBUKA' ? 'Pilih dosen untuk menyimpan draf.'
               : 'Draf dapat disiapkan sebelum masa disposisi dibuka.'}
@@ -77,9 +79,9 @@ export default function SupervisorDraftEditor({
             {inheritanceMessages[draft.alasan_warisan_tertunda] ?? 'Pewarisan belum dapat diproses.'}
           </p>}
           {detail.can_retry_inheritance && !current && !draft.alasan_warisan_tertunda && draft.jadwal_disposisi === 'DIBUKA' &&
-            <button type="button" disabled={saving} onClick={retryInheritance}
+            <button type="button" disabled={disabled} onClick={retryInheritance}
               className="text-sm font-semibold text-brand underline disabled:opacity-50">Wariskan Ulang</button>}
-          {!current && draft.jadwal_disposisi !== 'DIBUKA' && <button type="button" disabled={saving} onClick={() => save(inherited.id)}
+          {!current && <button type="button" disabled={disabled} onClick={() => save(inherited.id)}
             className="text-sm font-semibold text-brand underline disabled:opacity-50">Simpan draf pembimbing warisan</button>}
         </div>
       ) : (
@@ -90,17 +92,17 @@ export default function SupervisorDraftEditor({
           <CustomSelect id={`supervisor-draft-${detail.id}`} value={current ? String(current.id) : ''}
             options={[...options].map(([id, label]) => ({ value: String(id), label }))}
             onChange={(value) => { if (value) void save(Number(value)); }}
-            disabled={unavailable || saving} searchable />
+            disabled={unavailable || disabled} searchable portalContainerRef={modalRef} />
           {candidatesError ? (
             <p role="alert" className="text-xs text-danger">{candidatesError}{' '}
-              <button type="button" className="font-semibold underline" disabled={saving} onClick={() => onRetryCandidates()}>Coba lagi</button>
+              <button type="button" className="font-semibold underline" disabled={disabled} onClick={() => onRetryCandidates()}>Coba lagi</button>
             </p>
           ) : !unavailable && !options.size && (
             <p className="text-xs text-secondary">Belum ada kandidat pembimbing yang memenuhi syarat.</p>
           )}
         </div>
       ))}
-      {current && <button type="button" onClick={() => save(null)} disabled={saving}
+      {current && <button type="button" onClick={() => save(null)} disabled={disabled}
         className="text-xs text-secondary underline disabled:opacity-50">Batalkan draf</button>}
       {!inherited && draft.jadwal_disposisi !== 'DIBUKA' && <p className="text-xs text-secondary">Penetapan tersedia saat jadwal disposisi dibuka.</p>}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}

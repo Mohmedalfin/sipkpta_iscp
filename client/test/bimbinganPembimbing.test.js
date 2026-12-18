@@ -10,6 +10,7 @@ import {
   DECISION_STATUS,
   bimbinganSupervisorErrorMessage,
   fetchSupervisorBimbinganList,
+  fetchSupervisorReadyBimbingan,
   fetchSupervisorBimbinganSummary,
   fetchSupervisorBimbinganDetail,
   fetchSupervisorStudents,
@@ -523,4 +524,37 @@ test('sesi menunggu tanpa versi sah tidak tersedia untuk seleksi massal', () => 
   assert.equal(canSelectBimbingan(reviewed), false);
   assert.equal(canSelectBimbingan(valid), true);
   assert.deepEqual([...toggleBimbinganSelection(new Map(), [pending, valid, reviewed]).keys()], [9]);
+});
+
+test('Pilih Draf mengikuti filter dan hanya mengambil sesi yang dapat divalidasi lintas halaman', async (t) => {
+  const pending = {
+    id: 1, pengajuan_id: 12, status_bimbingan: BIMBINGAN_STATUS.MENUNGGU, versi_pengiriman_terakhir: 2,
+  };
+  const get = t.mock.method(api, 'get', async (_, { params }) => ({ data: { data: {
+    items: params.page === 1 ? [
+      pending,
+      { ...pending, id: 2, pengajuan_id: 13 },
+      { ...pending, id: 3, boleh_validasi: false },
+      { ...pending, id: 4, versi_pengiriman_terakhir: null },
+    ] : [{ ...pending, id: 5 }],
+    pagination: { total_pages: 2 },
+  } } }));
+  const filters = { page: 5, q: '5220', jenis_bimbingan: 'ONLINE', mahasiswa_id: 5, periode_id: 2 };
+  const options = {
+    stage: 'ISCP',
+    applications: new Map([[12, { boleh_validasi: true }], [13, { boleh_validasi: false }]]),
+    signal: new AbortController().signal,
+  };
+
+  const ready = await fetchSupervisorReadyBimbingan(filters, options);
+
+  assert.deepEqual(ready.map(({ id }) => id), [1, 5]);
+  assert.deepEqual(get.mock.calls.map(({ arguments: args }) => args), [1, 2].map((page) => [
+    '/api/pembimbing/bimbingan-iscp',
+    { params: { ...filters, page, limit: 100, status_bimbingan: 'MENUNGGU_VALIDASI' }, signal: options.signal },
+  ]));
+  assert.deepEqual(await fetchSupervisorReadyBimbingan({
+    ...filters, status_bimbingan: BIMBINGAN_STATUS.VALID,
+  }, options), []);
+  assert.equal(get.mock.callCount(), 2);
 });

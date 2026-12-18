@@ -87,8 +87,8 @@ test('detail dosen disegarkan hanya untuk perubahan penugasan pada konteks yang 
   assert.equal(isRealtimeQuery(detail('ISCP'), [{ ...assignment, type: 'pengajuan.review.updated' }]), false);
 });
 
-test('kuota Reviewer disegarkan untuk penugasan pada cakupan dan periode yang sama', () => {
-  const key = (period, scope) => ['kaprodi-lecturer-quotas', 'Reviewer', period, scope];
+test('beban Reviewer disegarkan untuk penugasan pada cakupan dan periode yang sama', () => {
+  const key = (period, scope) => ['kaprodi-reviewer-workload', period, scope];
   const event = { type: 'pengajuan.assignment.updated', tahap: 'ISCP', periode_akademik_id: 8 };
   assert.equal(isRealtimeQuery(key(8, 'ISCP'), [event]), true);
   assert.equal(isRealtimeQuery(key(8, 'GABUNGAN'), [event]), true);

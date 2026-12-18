@@ -1,4 +1,4 @@
-import { lockSemesterQuota, requireAssignmentPeriod, requireAssignmentQuota } from '../semester-quota.service.js';
+import { lockLecturerAssignment, requireAssignmentPeriod, requireAssignmentQuota } from '../semester-quota.service.js';
 import { requireSupervisorDisposition, supervisorDispositionOpen } from '../konfigurasi-akademik.service.js';
 import { PENUGASAN_PEMBIMBING_KP, assertNoSupervisorGuidance, requireSupervisorCandidate, resolveFinalisasiKpProdi, supervisorCandidateWhere } from '../finalisasi-kp.service.js';
 import { REGULAR_SUPERVISOR_SOURCE, presentRegularFinalization, readRegularFinalization } from './finalisasi-readiness-core.service.js';
@@ -124,7 +124,7 @@ async function inheritIfReady(tx, row, actorUserId, publishedDraft = false, stag
     };
   }
   // The lecturer lock also orders this write against manual quota checks.
-  await lockSemesterQuota(tx, 'PEMBIMBING', row.dosen_warisan_id);
+  await lockLecturerAssignment(tx, 'PEMBIMBING', row.dosen_warisan_id);
   let eligibleLecturer;
   try {
     // Transaksi pemeriksaan dapat memakai Serializable. Kunci membership untuk mendeteksi snapshot yang sudah usang.
@@ -214,7 +214,7 @@ export async function assignRegularSupervisorInTransaction(tx, row, prodi, actor
   }
   await requireSupervisorDisposition(tx, stage, row.periode_akademik_id);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
-  await requireAssignmentQuota(tx, 'PEMBIMBING', id, input.dosenId);
+  await requireAssignmentQuota(tx, id, input.dosenId);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
   await createSupervisor(tx, {
     id,
@@ -245,7 +245,7 @@ export async function replaceRegularSupervisorInTransaction(tx, row, prodi, acto
   });
   await requireSupervisorDisposition(tx, stage, row.periode_akademik_id);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
-  await requireAssignmentQuota(tx, 'PEMBIMBING', id, input.dosenId);
+  await requireAssignmentQuota(tx, id, input.dosenId);
   await requireSupervisorCandidate(tx, input.dosenId, prodi);
   const now = new Date();
   await tx.penugasanDosen.update({

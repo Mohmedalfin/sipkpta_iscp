@@ -4,23 +4,24 @@ import { requireDetail } from '../utils/detailQuery.js';
 
 const reviewerWorkspacePath = '/api/kaprodi/akademik/penugasan-reviewer';
 const reviewSchedulePath = reviewerWorkspacePath + '/jadwal';
-const reviewQuotaPath = reviewerWorkspacePath + '/kuota';
+const reviewerWorkloadPath = reviewerWorkspacePath + '/beban';
 
-export async function fetchReviewerQuotas(periodId, params, signal) {
-  return (await api.get(reviewQuotaPath + '/' + periodId, { params, signal })).data.data;
+export async function fetchReviewerWorkload(periodId, params, signal) {
+  return (await api.get(reviewerWorkloadPath + '/' + periodId, { params, signal })).data.data;
 }
 
-export async function fetchReviewerQuotaAssignments(periodId, lecturerId, params, signal) {
-  const detail = `${reviewQuotaPath}/${periodId}/dosen/${lecturerId}/penugasan`;
+export async function fetchReviewerWorkloadAssignments(periodId, lecturerId, params, signal) {
+  const detail = `${reviewerWorkloadPath}/${periodId}/dosen/${lecturerId}/penugasan`;
   return (await api.get(detail, { params, signal })).data.data;
-}
-
-export async function saveReviewerQuota(periodId, lecturerId, body) {
-  return (await api.put(`${reviewQuotaPath}/${periodId}/${lecturerId}`, body)).data.data;
 }
 
 export const canPublishReviewerDraft = (item) =>
   canAssignReviewer(item) && Boolean(item.proposal_terkini_id && item.draf_reviewer?.pilihan.length);
+
+export function reviewerDraftNeedsReason({ draf_reviewer: draft }) {
+  return Boolean(draft?.pilihan.length && draft.aktif.some((active) =>
+    !draft.pilihan.some((choice) => choice.dosen_id === active.dosen_id)));
+}
 
 export async function saveReviewerDraft(stage, id, dosenIds, snapshot) {
   return (await api.put(`${reviewerWorkspacePath}/${id}/draf`, { dosen_ids: dosenIds, snapshot },

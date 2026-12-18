@@ -698,12 +698,6 @@ test('Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan Postgr
         const mentor = await lecturer('PEMBIMBING', 'mentor');
         const reviewerA = await lecturer('REVIEWER', 'reviewer-a');
         const reviewerB = await lecturer('REVIEWER', 'reviewer-b');
-        for (const reviewer of [reviewerA, reviewerB]) {
-          await create('kuotaReviewer', { periode_akademik_id: nextPeriod.id, dosen_id: reviewer.dosen.id,
-            cakupan: 'KP', batas_kuota: 1, diubah_oleh_user_id: kaprodi.user.id });
-        }
-        for (const { stage } of stageRules) await create('kuotaReviewer', { periode_akademik_id: nextPeriod.id,
-          dosen_id: reviewerA.dosen.id, cakupan: stage.kode_tahap, batas_kuota: 1, diubah_oleh_user_id: kaprodi.user.id });
         const outsideProdi = await create('programStudi', { kode_prodi: `EXT_${tag.toUpperCase()}`,
           nama_prodi: 'Prodi eksternal uji', jenjang: 'S1', nama_fakultas: 'Test', nama_perguruan_tinggi: 'Test' });
         const outsideKaprodi = await lecturer('KAPRODI', 'outside', outsideProdi.id);
