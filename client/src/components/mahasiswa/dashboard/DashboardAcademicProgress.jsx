@@ -6,9 +6,9 @@ import { dashboardGuidanceSessions, GUIDANCE_COMPLETION_LABELS, STUDENT_STAGE_NA
 import { DashboardHeading, dashboardPanelClass } from './DashboardOverview.jsx';
 
 const stepTone = {
-  completed: 'border-brand bg-brand text-white',
-  current: 'border-brand bg-brand text-white',
-  pending: 'border-line bg-white text-muted',
+  completed: 'bg-brand text-white',
+  current: 'border-2 border-brand bg-white',
+  pending: 'border-2 border-line bg-white',
 };
 
 const stepStatusTone = {
@@ -18,11 +18,7 @@ const stepStatusTone = {
 };
 
 const stepIcons = { KP: IconBriefcase, ISCP: IconCube, TA: IconAcademicCap };
-const stepRail = {
-  completed: 'after:bg-brand',
-  current: 'after:bg-[linear-gradient(to_bottom,var(--color-brand)_55%,var(--color-line)_55%)] @min-[600px]/journey:after:bg-[linear-gradient(to_right,var(--color-brand)_55%,var(--color-line)_55%)]',
-  pending: 'after:bg-line',
-};
+const stepRail = { completed: 'after:bg-brand', current: 'after:bg-line', pending: 'after:bg-line' };
 
 export function DashboardAcademicSteps({ steps, loading }) {
   const currentIndex = steps.findIndex(({ state }) => state === 'current');
@@ -38,13 +34,14 @@ export function DashboardAcademicSteps({ steps, loading }) {
           return (
           <li key={code} aria-current={state === 'current' ? 'step' : undefined}
             className={`relative flex min-w-0 gap-2.5 @min-[600px]/journey:flex-col @min-[600px]/journey:gap-3.5
-              after:absolute after:top-4.5 after:left-4.5 after:h-[calc(100%+var(--journey-gap))] after:w-0.5
-              after:-translate-x-1/2 last:after:hidden @min-[600px]/journey:after:left-1/2 @min-[600px]/journey:after:h-0.5
+              after:absolute after:top-2.5 after:left-2.5 after:h-[calc(100%+var(--journey-gap))] after:w-0.5
+              after:-translate-x-1/2 last:after:hidden @min-[600px]/journey:after:top-[9px] @min-[600px]/journey:after:h-0.5
               @min-[600px]/journey:after:w-[calc(100%+var(--journey-gap))] @min-[600px]/journey:after:translate-x-0 ${stepRail[state]}`}>
             <span aria-hidden="true"
-              className={`relative z-10 grid size-9 shrink-0 place-items-center self-start rounded-full border-2
-                text-sm font-bold ring-4 ring-white @min-[600px]/journey:self-center ${stepTone[state]}`}>
-              {state === 'completed' ? <IconCheck /> : index + 1}
+              className={`relative z-10 grid size-5 shrink-0 place-items-center self-start rounded-full
+                ring-4 ring-white ${stepTone[state]}`}>
+              {state === 'completed' ? <IconCheck className="size-3" />
+                : state === 'current' && <span className="size-2 rounded-full bg-brand" />}
             </span>
             <div className={`flex min-w-0 flex-1 flex-col items-start gap-3 rounded-xl border p-2.5
               @min-[600px]/journey:px-2 @min-[740px]/journey:p-4 ${state === 'current' ? 'border-brand/25 bg-brand-soft' : 'border-line bg-white'}`}>
