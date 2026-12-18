@@ -3,7 +3,7 @@ import {
   listPeriods, listSchedules, setPeriodActive, setScheduleActive, updatePeriod, updateSchedule,
   listStages, getStage, listDocumentTypes, createDocumentType, updateDocumentType,
   listRequirements, createRequirement, updateRequirement,
-  getAvailability, publicSupervisorDispositionSchedules,
+  getAvailability, getRunningPeriod, publicSupervisorDispositionSchedules,
   REQUIREMENT_APPLICATION_TYPES, updateStageExtensionLimit,
 } from '../services/konfigurasi-akademik.service.js';
 import { publishAcademicSettingsChange } from '../services/realtime.service.js';
@@ -148,6 +148,8 @@ export const updateRequirementController = (prisma) => sendChange('requirements'
   'petunjuk', 'is_wajib', 'boleh_gunakan_dokumen_sebelumnya', 'urutan_tampil', 'is_aktif',
 ], (request) =>
   updateRequirement(prisma, id(request.params.id), request.body))));
+
+export const getRunningPeriodController = (prisma) => send(() => getRunningPeriod(prisma));
 
 export const listDispositionScheduleNoticesController = (prisma) => send(() => publicSupervisorDispositionSchedules(prisma));
 

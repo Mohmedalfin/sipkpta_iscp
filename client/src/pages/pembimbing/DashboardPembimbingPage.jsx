@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
+import RunningPeriodStrip from '../../components/common/RunningPeriodStrip.jsx';
 import PageTitle from '../../components/common/PageTitle.jsx';
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { PembimbingDashboardFocus, PembimbingDashboardRoster, PembimbingDashboardShortcuts, PembimbingDashboardSkeleton,
@@ -32,6 +33,7 @@ export default function DashboardPembimbingPage() {
         </div>
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
+          <RunningPeriodStrip />
           <PembimbingDashboardSummary stages={stages} />
           <div className="grid items-start gap-4 @min-[900px]/pembimbing-dashboard:grid-cols-[minmax(0,1fr)_21rem]">
             <PembimbingDashboardRoster stages={stages} />

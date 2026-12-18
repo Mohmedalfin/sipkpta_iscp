@@ -379,6 +379,19 @@ export async function requireSupervisorDisposition(db, stage, periodId) {
   }
 }
 
+/** Periode berjalan yang ditetapkan Admin Prodi (aktif dan hari ini dalam rentangnya), atau null. Bacaan publik untuk semua peran. */
+export async function getRunningPeriod(db, now = new Date()) {
+  const rows = await db.periodeAkademik.findMany({
+    where: { status_periode: 'AKTIF' }, include: { _count: { select: periodCounts } },
+    orderBy: [{ tanggal_mulai: 'desc' }, { id: 'desc' }],
+  });
+  const running = rows.map((row) => presentPeriod(row, now)).find((row) => row.is_berjalan);
+  if (!running) return null;
+  const day = (date) => date.toISOString().slice(0, 10);
+  return { id: running.id, tahun_ajaran: running.tahun_ajaran, semester: running.semester,
+    tanggal_mulai: day(running.tanggal_mulai), tanggal_selesai: day(running.tanggal_selesai) };
+}
+
 export async function publicSupervisorDispositionSchedules(db) {
   const rows = await db.jadwalProses.findMany({
     where: { jenis_proses: SUPERVISOR_DISPOSITION, is_aktif: true,

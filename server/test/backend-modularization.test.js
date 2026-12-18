@@ -36,6 +36,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/admin-prodi', '/accounts/:userId/roles', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/roles/:roleCode/revoke', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/role-history', 'get'],
+    ['/api/konfigurasi/akademik', '/periode-berjalan', 'get'],
     ['/api/kaprodi', '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan', 'get'],
     ['/api/kaprodi', '/akademik/penugasan-reviewer/beban/:periodeId/dosen/:dosenId/penugasan', 'get'],
     ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
