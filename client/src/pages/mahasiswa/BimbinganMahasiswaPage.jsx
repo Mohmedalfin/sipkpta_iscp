@@ -182,8 +182,6 @@ function ActiveBimbingan({ application, context, contextRefreshError, readOnly }
           initialData={form.item}
           mode={form.mode}
           onSuccess={handleFormChange}
-          supervisor={supervisor}
-          topikJudul={topikJudul}
         />
       )}
       {detailId && (
