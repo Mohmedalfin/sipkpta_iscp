@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
-import { IconAcademicCap, IconArrowRight, IconBriefcase, IconCheck, IconClipboardCheck, IconClock, IconCube, IconDocumentText, IconLockClosed, IconUsers } from '../../common/Icons.jsx';
+import { IconAcademicCap, IconBriefcase, IconCheck, IconClipboardCheck, IconClock, IconCube, IconDocumentText, IconLockClosed, IconUsers } from '../../common/Icons.jsx';
 import { formatDateTime } from '../../../utils/bimbinganFormat.js';
-import { dashboardGuidancePath, dashboardGuidanceSessions, GUIDANCE_COMPLETION_LABELS, STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
+import { dashboardGuidanceSessions, GUIDANCE_COMPLETION_LABELS, STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
 import { DashboardHeading, dashboardPanelClass } from './DashboardOverview.jsx';
 
 const stepTone = {
@@ -75,7 +75,6 @@ export function DashboardAcademicSteps({ steps, loading }) {
 export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
   const { count, target } = dashboardGuidanceSessions(progress.data, proof.data);
   const completion = GUIDANCE_COMPLETION_LABELS[proof.data?.status];
-  const destination = guidance ? dashboardGuidancePath(stage, guidance.id) : null;
   const rows = guidance ? [
     { label: 'Dosen Pembimbing', Icon: IconAcademicCap, value: guidance.pembimbing.dosen.nama_lengkap },
     { label: 'Sesi Tervalidasi', Icon: IconClipboardCheck,
@@ -111,8 +110,7 @@ export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
               </div>
             ))}
           </dl>
-          <div className="mt-4 grid min-w-0 items-center gap-3 border-t border-line pt-4
-            @min-[432px]/guidance:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="mt-4 min-w-0 border-t border-line pt-4">
             <div className="flex min-w-0 items-start gap-2.5">
               <IconDocumentText className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0">
@@ -122,12 +120,6 @@ export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
                 </p>
               </div>
             </div>
-            <Link to={destination}
-              className="inline-flex w-fit max-w-full items-center gap-2 whitespace-nowrap rounded-xl bg-brand-soft px-3 py-2.5
-                text-xs font-semibold @min-[540px]/guidance:text-sm text-brand-pressed hover:bg-brand/15
-                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-              Buka Bimbingan <IconArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </Link>
           </div>
           {failures.length > 0 && <div className="mt-3">
             <ErrorBanner title="Data bimbingan belum lengkap" message="Progres atau status penyelesaian belum dapat diperbarui."
