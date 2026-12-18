@@ -44,7 +44,7 @@ const bundled = await build({
 
 const code = bundled.outputFiles[0].text;
 const encoded = 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
-const { ADMIN_PRODI_NAVIGATION, KAPRODI_NAVIGATION, getBreadcrumb } = await import(encoded);
+const { ADMIN_PRODI_NAVIGATION, KAPRODI_NAVIGATION, MAHASISWA_NAVIGATION, PEMBIMBING_NAVIGATION, getBreadcrumb } = await import(encoded);
 
 test('KAPRODI_NAVIGATION menyediakan akses langsung ke penugasan dosen', () => {
   const groupNames = KAPRODI_NAVIGATION.map((g) => g.group);
@@ -137,4 +137,18 @@ test('Persyaratan dan Fitur memiliki sembilan submenu dan menandai satu tab berd
   assert.equal(active('')[0].label, 'Periode Akademik');
   assert.equal(active('?tab=invalid')[0].label, 'Periode Akademik');
   assert.deepEqual(active('?tab=periode', '/admin-prodi/dashboard'), []);
+});
+
+const links = (navigation) => navigation.flatMap((group) => group.items).map((item) => item.to).filter(Boolean);
+
+test('menu mahasiswa tidak lagi memuat Status Pengajuan dan Hasil Review Proposal', () => {
+  const paths = links(MAHASISWA_NAVIGATION);
+  assert.equal(paths.includes('/mahasiswa/status-pengajuan'), false);
+  assert.equal(paths.includes('/mahasiswa/review-proposal'), false);
+  assert.ok(paths.includes('/mahasiswa/riwayat'));
+});
+
+test('menu Pembimbing memuat Jadwal Seminar dengan breadcrumb', () => {
+  assert.ok(links(PEMBIMBING_NAVIGATION).includes('/pembimbing/seminar'));
+  assert.deepEqual(getBreadcrumb('/pembimbing/seminar'), [{ label: 'Penyelesaian Tahap' }, { label: 'Jadwal Seminar' }]);
 });

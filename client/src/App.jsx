@@ -125,8 +125,6 @@ export default function App() {
         <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
         <Route path="perpanjangan" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat perpanjangan" />}><PerpanjanganPage /></LoadedPage>} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
-        <Route path="status-pengajuan" element={<PlaceholderPage />} />
-        <Route path="review-proposal" element={<PlaceholderPage />} />
         <Route path="riwayat" element={<PlaceholderPage />} />
         <Route path="bimbingan" element={<Navigate to="/mahasiswa/bimbingan/kp" replace />} />
         <Route path="bimbingan/kp" element={
@@ -208,6 +206,7 @@ export default function App() {
           </Fragment>;
         })}
         <Route path="acc-penyelesaian" element={<LoadedPage><PenyelesaianPembimbingPage /></LoadedPage>} />
+        <Route path="seminar" element={<PlaceholderPage />} />
         <Route path="*" element={<Navigate to="/pembimbing/dashboard" replace />} />
       </Route>
 
