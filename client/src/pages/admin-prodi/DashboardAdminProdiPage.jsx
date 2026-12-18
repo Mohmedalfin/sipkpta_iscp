@@ -42,12 +42,10 @@ export default function DashboardAdminProdiPage() {
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
           <AdminDashboardSummary period={period} personalQueue={personalQueue} allQueues={allQueues} queues={queues} />
-          <div className="grid gap-4 @min-[900px]/admin-dashboard:grid-cols-[minmax(0,1fr)_20.5rem]">
-            <AdminDashboardQueues allQueues={allQueues} />
-            <div className="grid content-start gap-4">
-              <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
-              <AdminDashboardShortcuts />
-            </div>
+          <AdminDashboardQueues allQueues={allQueues} />
+          <div className="grid items-start gap-4 @min-[700px]/admin-dashboard:grid-cols-2">
+            <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
+            <AdminDashboardShortcuts />
           </div>
         </div>
       )}

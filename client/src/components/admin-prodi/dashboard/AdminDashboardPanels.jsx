@@ -89,7 +89,7 @@ function QueueCount({ label, value }) {
   const active = Number.isInteger(value) && value > 0;
   return (
     <div className="flex flex-col-reverse">
-      <dt className="text-[11px] leading-tight text-secondary">{label}</dt>
+      <dt className="text-xs leading-tight text-secondary">{label}</dt>
       <dd className={`text-xl font-semibold tabular-nums ${value == null || active ? 'text-ink' : 'text-slate-300'}`}>
         {formatQueueCount(value)}
       </dd>
@@ -127,7 +127,7 @@ export function AdminDashboardQueues({ allQueues }) {
           const priority = queue.code === priorityCode;
           return (
             <li key={queue.code} className="grid items-center gap-x-5 gap-y-3 px-5 py-4
-              @min-[760px]/admin-dashboard:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_13rem_auto]">
+              @min-[860px]/admin-dashboard:grid-cols-[9rem_minmax(0,19rem)_minmax(0,1fr)_auto]">
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-ink">
                   {queue.code}
@@ -135,11 +135,11 @@ export function AdminDashboardQueues({ allQueues }) {
                 </h3>
                 <p className="mt-0.5 text-xs text-muted">{queueSubtitles[queue.code]}</p>
               </div>
-              <dl className="grid grid-cols-3 gap-3">
+              <dl className="grid grid-cols-3 gap-4">
                 {queueColumns.map(({ key, label }) => <QueueCount key={key} label={label} value={queue[key]} />)}
               </dl>
               <div className="min-w-0"><QueueProgress queue={queue} /></div>
-              <div className="@min-[760px]/admin-dashboard:text-right">
+              <div className="@min-[860px]/admin-dashboard:text-right">
                 <Link to={queue.to} aria-label={`Buka antrean ${queue.code}`}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${focusRing} ${priority
                     ? 'bg-brand text-white hover:bg-brand-pressed' : 'border border-line bg-white text-secondary hover:text-ink'}`}>
