@@ -23,8 +23,8 @@ function MetricCard({ title, icon: Icon, destination, pending, value, empty, ext
   return (
     <article className={dashboardPanelClass + ' group flex min-h-36 flex-col gap-3' +
       ' @min-[420px]/dashboard:last:col-span-2 @min-[660px]/dashboard:last:col-span-1'}>
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon aria-hidden="true" className="size-4 shrink-0 text-brand" />
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Icon aria-hidden="true" className="size-6 shrink-0 text-brand" />
         <h2 className="min-w-0 flex-1 text-sm text-secondary">{title}</h2>
         {destination && !pending && (
           <Link to={destination} aria-label={`Buka detail ${title.toLowerCase()}`}
