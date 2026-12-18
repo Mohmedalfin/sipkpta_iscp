@@ -57,7 +57,7 @@ export default function BimbinganTable({
   return (
     <div className="overflow-hidden rounded-[18px] border border-line bg-white">
       <div className="overflow-x-auto scrollbar-thin" role="region" aria-label="Daftar sesi bimbingan" tabIndex={0}>
-        <table className="w-full min-w-[960px] border-collapse text-left text-xs" aria-busy={loading}>
+        <table className="w-full min-w-[1100px] border-collapse text-left text-xs" aria-busy={loading}>
           <thead className="border-b border-line bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-secondary">
             <tr>
               {/* Checkbox Kolom Seleksi Massal */}
@@ -86,6 +86,9 @@ export default function BimbinganTable({
               <th scope="col" className="px-4 py-3 min-w-[240px]">
                 Ringkasan Materi Bimbingan
               </th>
+              <th scope="col" className="px-4 py-3 min-w-[200px]">
+                Catatan Anda
+              </th>
               <th scope="col" className="px-4 py-3 w-40 min-w-[145px] whitespace-nowrap">
                 Status
               </th>
@@ -97,12 +100,12 @@ export default function BimbinganTable({
 
           <tbody className="divide-y divide-line text-ink">
             {loading ? (
-              <TableSkeletonRows count={5} columns={7} />
+              <TableSkeletonRows count={5} columns={8} />
             ) : error ? (
-              <TableErrorState colSpan={7} error={error} onRetry={onRetry} />
+              <TableErrorState colSpan={8} error={error} onRetry={onRetry} />
             ) : items.length === 0 ? (
               <TableEmptyState
-                colSpan={7}
+                colSpan={8}
                 icon={IconUsers}
                 title="Tidak Ada Antrean Bimbingan"
                 description="Belum ada catatan konsultasi atau bimbingan yang diajukan oleh mahasiswa bimbingan Anda."
@@ -198,10 +201,17 @@ export default function BimbinganTable({
                       <p className="text-secondary line-clamp-2 leading-relaxed" title={item.ringkasan}>
                         {item.ringkasan || <span className="italic text-muted">Belum ada ringkasan materi</span>}
                       </p>
-                      {item.catatan_pembimbing_terakhir && (
-                        <p className="text-[11px] text-amber-800 bg-amber-50/80 rounded px-2 py-0.5 mt-1 line-clamp-1 border border-amber-200/60" title={item.catatan_pembimbing_terakhir}>
-                          <strong>Catatan Anda:</strong> {item.catatan_pembimbing_terakhir}
+                    </td>
+
+                    {/* Kolom Catatan Pembimbing */}
+                    <td className="px-4 py-3">
+                      {item.catatan_pembimbing_terakhir ? (
+                        <p className="line-clamp-2 border-l-2 border-slate-300 pl-2.5 leading-relaxed text-secondary whitespace-pre-line"
+                          title={item.catatan_pembimbing_terakhir}>
+                          {item.catatan_pembimbing_terakhir}
                         </p>
+                      ) : (
+                        <span className="text-muted" aria-label="Belum ada catatan">—</span>
                       )}
                     </td>
 
