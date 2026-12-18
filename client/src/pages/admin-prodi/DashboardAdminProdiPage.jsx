@@ -6,7 +6,6 @@ import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { IconCalendar } from '../../components/common/Icons.jsx';
 import { AdminDashboardQueues, AdminDashboardSchedules, AdminDashboardShortcuts,
   AdminDashboardSummary, AdminDashboardSummarySkeleton } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
-import AdminDashboardProgress from '../../components/admin-prodi/dashboard/AdminDashboardProgress.jsx';
 import useAdminDashboard from '../../hooks/useAdminDashboard.js';
 import { formatGuidancePeriod } from '../../utils/bimbinganFormat.js';
 
@@ -38,17 +37,18 @@ export default function DashboardAdminProdiPage() {
       {!entered ? (
         <div role="status" aria-label="Memuat dashboard Admin Prodi" className="space-y-3 motion-safe:animate-pulse">
           <AdminDashboardSummarySkeleton />
-          <div className="h-52 rounded-2xl bg-subtle" />
+          <div className="h-52 rounded-xl bg-subtle" />
         </div>
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
           <AdminDashboardSummary period={period} personalQueue={personalQueue} allQueues={allQueues} queues={queues} />
-          <div className="grid gap-4 @min-[850px]/admin-dashboard:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 @min-[900px]/admin-dashboard:grid-cols-[minmax(0,1fr)_20.5rem]">
             <AdminDashboardQueues allQueues={allQueues} />
-            <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
+            <div className="grid content-start gap-4">
+              <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
+              <AdminDashboardShortcuts />
+            </div>
           </div>
-          <AdminDashboardProgress queues={allQueues} />
-          <AdminDashboardShortcuts />
         </div>
       )}
     </div>

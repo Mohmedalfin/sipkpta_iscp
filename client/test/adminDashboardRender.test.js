@@ -11,8 +11,7 @@ const require = createRequire(import.meta.url);
 const { outputFiles: [bundle] } = buildSync({
   stdin: {
     contents: `
-      export { default as AdminDashboardProgress } from './AdminDashboardProgress.jsx';
-      export { AdminDashboardQueues } from './AdminDashboardPanels.jsx';
+      export { AdminDashboardQueues, AdminDashboardSummary } from './AdminDashboardPanels.jsx';
     `,
     resolveDir: 'client/src/components/admin-prodi/dashboard',
   },
@@ -26,7 +25,7 @@ const { outputFiles: [bundle] } = buildSync({
 });
 const module = { exports: {} };
 new Function('module', 'exports', 'require', bundle.text)(module, module.exports, require);
-const { AdminDashboardProgress, AdminDashboardQueues } = module.exports;
+const { AdminDashboardQueues, AdminDashboardSummary } = module.exports;
 
 const queues = [
   toIdentityQueue({ summary: { belumDiverifikasi: 3, perluPerbaikan: 2, belumLengkap: 4, terverifikasi: 11 },
@@ -39,16 +38,18 @@ const queues = [
 ];
 const render = (element) => renderToStaticMarkup(createElement(MemoryRouter, null, element));
 
-test('tabel antrean menampilkan kolom Menunggu Perbaikan untuk Data Diri dan pengajuan', () => {
+test('baris antrean menampilkan jumlah, tanda kosong, dan tautan per antrean', () => {
   const html = render(createElement(AdminDashboardQueues, { allQueues: queues }));
-  assert.match(html, /Menunggu Perbaikan/);
-  assert.equal((html.match(/<tr>/g) ?? []).length, 5);
-  assert.match(html, /Data Diri<\/th><td[^>]*>3<\/td><td[^>]*>2<\/td><td[^>]*>—<\/td>/);
-  assert.match(html, /KP<\/th><td[^>]*>1<\/td><td[^>]*>2<\/td><td[^>]*>3<\/td>/);
+  assert.match(html, /Menunggu perbaikan/);
+  assert.equal((html.match(/<li /g) ?? []).length, 4);
+  assert.match(html, /Data Diri<[\s\S]*?<dd[^>]*>3<\/dd>[\s\S]*?<dd[^>]*>2<\/dd>[\s\S]*?<dd[^>]*>—<\/dd>/);
+  assert.match(html, /KP<[\s\S]*?<dd[^>]*>1<\/dd>[\s\S]*?<dd[^>]*>2<\/dd>[\s\S]*?<dd[^>]*>3<\/dd>/);
+  assert.match(html, /aria-label="Buka antrean KP"/);
+  assert.match(html, /Prioritas/);
 });
 
-test('panel progres membedakan progres, nol pengajuan, dan data belum tersedia', () => {
-  const html = render(createElement(AdminDashboardProgress, { queues }));
+test('antrean membedakan progres, nol pengajuan, dan data belum tersedia', () => {
+  const html = render(createElement(AdminDashboardQueues, { allQueues: queues }));
   assert.match(html, /11 dari 20 mahasiswa terverifikasi/);
   assert.match(html, /5 dari 10 pengajuan sudah ACC/);
   assert.match(html, /aria-valuenow="5"/);
@@ -56,4 +57,15 @@ test('panel progres membedakan progres, nol pengajuan, dan data belum tersedia',
   assert.match(html, /Belum ada pengajuan pada periode ini/);
   assert.match(html, /Data belum tersedia/);
   assert.equal((html.match(/role="progressbar"/g) ?? []).length, 2);
+});
+
+test('ringkasan menampilkan empat kartu terpisah termasuk fokus hari ini', () => {
+  const html = render(createElement(AdminDashboardSummary,
+    { period: null, personalQueue: queues[0], allQueues: queues, queues: queues.slice(1) }));
+  assert.equal((html.match(/<article/g) ?? []).length, 4);
+  assert.match(html, /Data diri perlu verifikasi/);
+  assert.match(html, /Pengajuan siap diputuskan/);
+  assert.match(html, /Fokus hari ini/);
+  assert.match(html, /KP memiliki 4 pekerjaan yang bisa ditangani/);
+  assert.match(html, /Buka antrean KP/);
 });
