@@ -7,14 +7,13 @@ import { dashboardPanelClass } from './DashboardOverview.jsx';
 
 const NEEDS_ACTION_KINDS = ['identity', 'apply', 'schedule', 'revision'];
 
-function StatusPill({ tone, children }) {
-  const toneClass = tone === 'action' ? 'bg-amber-50 text-amber-800' : 'bg-brand-soft text-brand-pressed';
-  const dotClass = tone === 'action' ? 'bg-amber-500' : 'bg-brand';
+function StatusText({ tone, children }) {
+  const action = tone === 'action';
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${toneClass}`}>
-      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dotClass}`} />
+    <p className={`flex min-w-0 items-center gap-2 text-lg font-semibold leading-snug ${action ? 'text-amber-700' : 'text-brand-pressed'}`}>
+      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${action ? 'bg-amber-500' : 'bg-brand'}`} />
       <span className="min-w-0 wrap-break-word">{children}</span>
-    </span>
+    </p>
   );
 }
 
@@ -23,11 +22,9 @@ function MetricCard({ title, icon: Icon, destination, pending, value, empty, ext
   return (
     <article className={dashboardPanelClass + ' flex min-h-36 flex-col gap-3' +
       ' @min-[420px]/dashboard:last:col-span-2 @min-[660px]/dashboard:last:col-span-1'}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
-          <Icon className="size-4.5" />
-        </span>
-        <h2 className="min-w-0 flex-1 text-sm font-semibold text-ink">{title}</h2>
+      <div className="flex min-w-0 items-center gap-2">
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-brand" />
+        <h2 className="min-w-0 flex-1 text-sm font-medium text-ink">{title}</h2>
         {destination && !pending && (
           <Link to={destination} aria-label={`Buka detail ${title.toLowerCase()}`}
             className="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-secondary
@@ -40,8 +37,8 @@ function MetricCard({ title, icon: Icon, destination, pending, value, empty, ext
         {pending ? <span className="block h-6 w-24 max-w-full rounded bg-subtle motion-safe:animate-pulse" /> : (
           <>
             {typeof value === 'string' || empty
-              ? <p className={`wrap-break-word text-pretty leading-tight ${empty
-                ? 'text-base text-secondary' : 'text-2xl font-bold tabular-nums tracking-tight text-ink'}`}>{value}</p>
+              ? <p className={`wrap-break-word text-pretty leading-none ${empty
+                ? 'text-base leading-tight text-secondary' : 'text-[28px] font-bold tabular-nums tracking-tight text-ink'}`}>{value}</p>
               : value}
             {extra}
           </>
@@ -69,7 +66,12 @@ export default function DashboardMetrics({ dashboard }) {
 
   const sessions = unavailable ? noData : hasSessions
     ? {
-      value: target !== null ? `${count} / ${target}` : String(count),
+      value: target !== null ? `${count} / ${target}` : (
+        <p className="flex items-baseline gap-1.5">
+          <span className="text-[28px] font-bold leading-none tabular-nums tracking-tight text-ink">{count}</span>
+          <span className="text-sm text-secondary">sesi</span>
+        </p>
+      ),
       hint: target !== null ? 'Sesi bimbingan tervalidasi' : 'Target sesi belum tersedia',
       extra: target !== null && (
         <ProgressBar value={count} max={target} label="Progres sesi tervalidasi"
@@ -80,13 +82,13 @@ export default function DashboardMetrics({ dashboard }) {
       : { value: 'Belum dimulai', empty: true, hint: 'Belum ada bimbingan aktif' };
 
   const application = unavailable ? noData : hasActive
-    ? { value: type ? `${stage} (${type})` : stage, hint: guidance ? 'Bimbingan aktif' : row?.status ?? 'Pengajuan aktif' }
+    ? { value: stage, hint: [type, guidance ? 'Bimbingan aktif' : row?.status ?? 'Pengajuan aktif'].filter(Boolean).join(' · ') }
     : { value: 'Belum ada', empty: true, hint: 'Belum ada pengajuan aktif' };
 
   const status = unavailable ? noData : {
-    value: <StatusPill tone={NEEDS_ACTION_KINDS.includes(action.kind) ? 'action' : 'info'}>
+    value: <StatusText tone={NEEDS_ACTION_KINDS.includes(action.kind) ? 'action' : 'info'}>
       {action.statusLabel ?? action.title}
-    </StatusPill>,
+    </StatusText>,
     hint: `Tahap ${STUDENT_STAGE_NAMES[stage]}`,
   };
 

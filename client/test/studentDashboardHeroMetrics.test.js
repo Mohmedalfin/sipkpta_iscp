@@ -24,7 +24,7 @@ test('kartu metrik kosong memakai teks redup dan keterangan tahap', () => {
   assert.match(html, /Belum ada bimbingan aktif/);
   assert.match(html, /Belum ada pengajuan aktif/);
   assert.match(html, /Tahap Capstone Project/);
-  assert.match(html, /bg-amber-50/);
+  assert.match(html, /text-amber-700/);
   assert.doesNotMatch(html, /font-extrabold/);
 });
 
@@ -36,8 +36,8 @@ test('kartu sesi menampilkan rasio dan progress bar saat bimbingan aktif', () =>
   }));
   assert.match(html, /role="progressbar"/);
   assert.match(html, /6 \/ 8/);
-  assert.match(html, /ISCP \(Lanjut\)/);
-  assert.match(html, /bg-brand-soft/);
+  assert.match(html, /Lanjut · Bimbingan aktif/);
+  assert.match(html, /text-brand-pressed/);
 });
 
 test('data belum tersedia saat aksi gagal dimuat tidak menampilkan angka palsu', () => {
