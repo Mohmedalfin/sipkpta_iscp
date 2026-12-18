@@ -88,9 +88,9 @@ const queueSubtitles = { 'Data Diri': 'Verifikasi identitas mahasiswa', ...STUDE
 function QueueCount({ label, value }) {
   const active = Number.isInteger(value) && value > 0;
   return (
-    <div className="flex flex-col-reverse">
+    <div className="flex flex-col justify-start">
       <dt className="text-xs leading-tight text-secondary">{label}</dt>
-      <dd className={`text-xl font-semibold tabular-nums ${value == null || active ? 'text-ink' : 'text-slate-300'}`}>
+      <dd className={`order-first text-xl font-semibold tabular-nums ${value == null || active ? 'text-ink' : 'text-slate-300'}`}>
         {formatQueueCount(value)}
       </dd>
     </div>
