@@ -1,7 +1,6 @@
 import RefreshButton from '../../common/RefreshButton.jsx';
 import {
   IconArrowDownTray,
-  IconCheckCircle,
   IconClose,
   IconSearch,
   IconSpinner,
@@ -29,8 +28,7 @@ const STATUS_REVIEW_OPTIONS = [
  * @param {boolean} [props.busy] - State sedang memproses unduhan/aksi batch
  * @param {number} [props.selectedCount=0] - Jumlah proposal terpilih
  * @param {boolean} [props.canBulk=false] - Kelayakan untuk aksi massal Layak Semua
- * @param {Function} props.onDownloadSelected - Handler unduh ZIP proposal terpilih
- * @param {Function} props.onDownloadAll - Handler unduh seluruh berkas proposal dalam satu ZIP
+ * @param {Function} props.onDownload - Handler unduh ZIP proposal pilihan atau semua penugasan
  * @param {Function} props.onOpenBulkReview - Handler pembuka konfirmasi Layak Semua
  */
 export default function ReviewToolbar({
@@ -43,11 +41,12 @@ export default function ReviewToolbar({
   onReset,
   loading = false,
   busy = false,
+  selectingReady = false,
+  onSelectReady,
   selectedCount = 0,
   canBulk = false,
   canDownloadAll = false,
-  onDownloadSelected,
-  onDownloadAll,
+  onDownload,
   onOpenBulkReview,
 }) {
   const hasActiveFilter = Boolean(search.trim() || statusReview);
@@ -89,55 +88,21 @@ export default function ReviewToolbar({
 
         {/* Kolom Kanan: Aksi Batch, Reset Filter & Refresh */}
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0 min-h-[36px]">
-          {/* Aksi saat ada item terpilih */}
-          {selectedCount > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={onDownloadSelected}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
-                title="Unduh proposal terpilih dalam format ZIP"
-              >
-                {busy ? (
-                  <IconSpinner className="size-3.5 animate-spin text-brand" />
-                ) : (
-                  <IconArrowDownTray className="size-3.5" />
-                )}
-                <span>Unduh Terpilih ({selectedCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenBulkReview}
-                disabled={busy || !canBulk}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white px-3 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title={
-                  canBulk
-                    ? 'Nyatakan seluruh proposal terpilih sebagai Layak'
-                    : 'Pilih 1–50 proposal yang belum direview untuk penilaian massal'
-                }
-              >
-                <IconCheckCircle className="size-3.5" />
-                <span>Layak Semua ({selectedCount})</span>
-              </button>
-            </>
-          )}
-
-          {/* Unduh Seluruh Penugasan Aktif */}
-          <button
-            type="button"
-            onClick={onDownloadAll}
-            disabled={busy || !canDownloadAll}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 hover:bg-white px-3 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
-            title="Unduh seluruh proposal penugasan aktif Anda dalam satu file ZIP"
-          >
-            {busy ? (
-              <IconSpinner className="size-3.5 animate-spin text-brand" />
-            ) : (
-              <IconArrowDownTray className="size-3.5" />
-            )}
-            <span className="hidden sm:inline">Unduh Semua ZIP</span>
+          <button type="button" onClick={onSelectReady} disabled={busy || loading || selectingReady}
+            className="rounded-xl border border-line bg-emerald-500 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-600 disabled:opacity-50">
+            {selectingReady ? 'Memuat draf...' : 'Pilih Draf'}
+          </button>
+          <button type="button" onClick={onOpenBulkReview} disabled={busy || selectingReady || !canBulk}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+            title={canBulk ? 'Nyatakan proposal pilihan sebagai Layak' : 'Pilih 1-50 proposal yang belum direview'}>
+            Layak Terpilih ({selectedCount})
+          </button>
+          <button type="button" onClick={onDownload}
+            disabled={busy || selectingReady || loading || (selectedCount === 0 && !canDownloadAll) || selectedCount > 50}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/10 bg-white/80 hover:bg-white px-3 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors disabled:opacity-50"
+            title={selectedCount ? 'Unduh proposal pilihan dalam satu ZIP' : 'Unduh semua proposal penugasan aktif dalam satu ZIP'}>
+            {busy ? <IconSpinner className="size-3.5 animate-spin text-brand" /> : <IconArrowDownTray className="size-3.5" />}
+            <span>{selectedCount ? `Unduh PDF Terpilih (${selectedCount})` : 'Unduh Semua PDF'}</span>
           </button>
 
           {/* Tombol Reset Filter */}
