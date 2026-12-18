@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { IconSpinner } from './Icons.jsx';
+import { IconChevronLeft, IconChevronRight, IconSpinner } from './Icons.jsx';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export default function PdfPreview({ url, title }) {
+/** Kelas baris toolbar bersama; dipakai juga oleh pemanggil yang menampilkan toolbar sendiri saat PDF belum termuat. */
+export const pdfToolbarClass = 'flex min-h-12 items-center gap-2 border-b border-line bg-white px-3 py-2';
+
+/**
+ * Pratinjau PDF satu halaman per tampilan.
+ * Tanpa `toolbarStart`/`toolbarEnd` memakai bilah halaman bawaan. Dengan slot tersebut, navigasi halaman
+ * digabung ke satu toolbar dengan isi slot dan kontainer luar tanpa bingkai (bingkai milik pemanggil).
+ */
+export default function PdfPreview({ url, title, toolbarStart = null, toolbarEnd = null }) {
+  const embedded = Boolean(toolbarStart || toolbarEnd);
   const canvasRef = useRef(null);
   const [document, setDocument] = useState(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -99,8 +108,30 @@ export default function PdfPreview({ url, title }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl border border-slate-900/[0.08] bg-white" aria-label={`Pratinjau ${title}`}>
-      {document && (
+    <div className={`flex h-full min-h-0 w-full flex-col overflow-hidden bg-white ${embedded ? '' : 'rounded-xl border border-slate-900/[0.08]'}`}
+      aria-label={`Pratinjau ${title}`}>
+      {embedded && (
+        <div className={pdfToolbarClass}>
+          {toolbarStart}
+          {document && (
+            <div className="ml-auto flex items-center gap-1 text-xs text-secondary">
+              <button type="button" aria-label="Halaman sebelumnya" disabled={pageNumber <= 1 || loading}
+                onClick={() => setPageNumber((page) => Math.max(1, page - 1))}
+                className="grid size-7 cursor-pointer place-items-center rounded-md hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40">
+                <IconChevronLeft />
+              </button>
+              <span aria-live="polite" className="tabular-nums">{pageNumber} / {document.numPages}</span>
+              <button type="button" aria-label="Halaman berikutnya" disabled={pageNumber >= document.numPages || loading}
+                onClick={() => setPageNumber((page) => Math.min(document.numPages, page + 1))}
+                className="grid size-7 cursor-pointer place-items-center rounded-md hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40">
+                <IconChevronRight />
+              </button>
+            </div>
+          )}
+          {toolbarEnd}
+        </div>
+      )}
+      {document && !embedded && (
         <div className="flex min-h-11 items-center justify-center gap-3 border-b border-slate-900/[0.08] bg-white px-3 text-xs text-secondary">
           <button
             type="button"

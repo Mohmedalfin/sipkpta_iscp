@@ -1,6 +1,6 @@
-import { IconClock, IconPaperClip } from '../../common/Icons.jsx';
-import { bimbinganHistoryAction } from '../../../utils/bimbinganHistory.js';
-import { formatDateTime, formatFileSize } from '../../../utils/bimbinganFormat.js';
+import { IconClock, IconPaperClip } from './Icons.jsx';
+import { bimbinganHistoryAction } from '../../utils/bimbinganHistory.js';
+import { formatDateTime, formatFileSize } from '../../utils/bimbinganFormat.js';
 import { DetailCard, Quote, StatusTransition } from './BimbinganDetailParts.jsx';
 
 const ACTION_CONFIG = {
@@ -10,6 +10,24 @@ const ACTION_CONFIG = {
   PERBAIKAN: { label: 'Arahan perbaikan diterbitkan', actor: 'Dosen Pembimbing' },
   TOLAK: { label: 'Sesi bimbingan ditolak', actor: 'Dosen Pembimbing' },
 };
+
+function AttachmentChip({ file, downloading, onDownload }) {
+  const content = (
+    <>
+      <IconPaperClip className="size-3.5 shrink-0 text-muted" />
+      <span className="truncate font-medium text-ink">{file.nama_file_asli}</span>
+      <span className="shrink-0 tabular-nums text-muted">{formatFileSize(file.ukuran_bytes)}</span>
+    </>
+  );
+  const base = 'inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-white px-2 py-1 text-xs text-secondary';
+  if (!onDownload) return <span className={base} title={file.nama_file_asli}>{content}</span>;
+  return (
+    <button type="button" onClick={() => onDownload(file)} disabled={downloading} title={`Unduh berkas ${file.nama_file_asli}`}
+      className={`${base} cursor-pointer hover:text-ink disabled:cursor-not-allowed disabled:opacity-50`}>
+      {content}
+    </button>
+  );
+}
 
 function HistoryEvent({ event, isLatest, downloadingId, onDownload }) {
   const config = ACTION_CONFIG[bimbinganHistoryAction(event)] ?? { label: event.aksi, actor: 'Sistem' };
@@ -42,14 +60,7 @@ function HistoryEvent({ event, isLatest, downloadingId, onDownload }) {
         {event.lampiran_bimbingan?.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {event.lampiran_bimbingan.map((file) => (
-              <button key={file.id} type="button" onClick={() => onDownload(file)} disabled={downloadingId === file.id}
-                title={`Unduh berkas ${file.nama_file_asli}`}
-                className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-2 py-1
-                  text-xs text-secondary hover:text-ink disabled:cursor-not-allowed disabled:opacity-50">
-                <IconPaperClip className="size-3.5 shrink-0 text-muted" />
-                <span className="truncate font-medium text-ink">{file.nama_file_asli}</span>
-                <span className="shrink-0 tabular-nums text-muted">{formatFileSize(file.ukuran_bytes)}</span>
-              </button>
+              <AttachmentChip key={file.id} file={file} downloading={downloadingId === file.id} onDownload={onDownload} />
             ))}
           </div>
         )}
@@ -58,11 +69,11 @@ function HistoryEvent({ event, isLatest, downloadingId, onDownload }) {
   );
 }
 
-export default function BimbinganHistory({ items, downloadingId, onDownload }) {
+export default function BimbinganHistory({ items, downloadingId, onDownload, title = 'Riwayat bimbingan', bare = false }) {
   // Server mengurutkan lama → baru; tampilkan aktivitas terbaru di atas.
   const ordered = [...items].reverse();
   return (
-    <DetailCard icon={IconClock} title="Riwayat bimbingan" meta={`${items.length} aktivitas`}>
+    <DetailCard icon={IconClock} title={title} bare={bare} meta={`${items.length} aktivitas`}>
       {items.length > 0 ? (
         <ol className="relative mt-4 before:absolute before:top-2 before:bottom-2 before:left-2 before:w-px before:bg-line">
           {ordered.map((event, index) => (

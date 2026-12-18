@@ -13,7 +13,7 @@ import {
 } from '../../../services/bimbinganMahasiswa.js';
 import { useFocusTrap } from '../../../hooks/useFocusTrap.js';
 import { formatFullDate, formatDateTime } from '../../../utils/bimbinganFormat.js';
-import BimbinganHistory from './BimbinganHistory.jsx';
+import BimbinganHistory from '../../common/BimbinganHistory.jsx';
 import BimbinganDetailMaterial from './BimbinganDetailMaterial.jsx';
 import { BimbinganAttachmentList, BimbinganSessionInfo } from './BimbinganDetailSidebar.jsx';
 import BimbinganStatusBadge from '../../common/BimbinganStatusBadge.jsx';

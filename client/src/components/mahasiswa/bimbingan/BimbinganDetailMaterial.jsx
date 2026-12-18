@@ -1,5 +1,5 @@
 import { IconBookOpen, IconChatBubble } from '../../common/Icons.jsx';
-import { DetailCard } from './BimbinganDetailParts.jsx';
+import { DetailCard } from '../../common/BimbinganDetailParts.jsx';
 
 export default function BimbinganDetailMaterial({ summary, topic, stageLabel }) {
   return (

@@ -10,7 +10,7 @@ import { IconExclamationCircle, IconRefresh, IconSpinner } from '../../common/Ic
 import BimbinganStatusBadge from '../../common/BimbinganStatusBadge.jsx';
 import { formatShortDate } from '../../../utils/bimbinganFormat.js';
 import GuidanceReviewDecision from './GuidanceReviewDecision.jsx';
-import GuidanceReviewHistory from './GuidanceReviewHistory.jsx';
+import BimbinganHistory from '../../common/BimbinganHistory.jsx';
 import GuidanceReviewMaterial from './GuidanceReviewMaterial.jsx';
 
 function getInitials(name) {
@@ -39,7 +39,15 @@ export default function BimbinganReviewModal({ isOpen, onClose, sessionItem, onD
   const currentStatus = detail?.status_bimbingan || sessionItem?.status_bimbingan;
   const isPendingReview = currentStatus === BIMBINGAN_STATUS.MENUNGGU;
   const sessionJenis = detail?.jenis_bimbingan || sessionItem?.jenis_bimbingan;
-  const jenisLabel = sessionJenis === 'ONLINE' ? 'Daring (Online)' : 'Tatap Muka (Offline)';
+  const jenisLabel = sessionJenis === 'ONLINE' ? 'Daring (online)' : 'Tatap muka (offline)';
+  const sessionDate = sessionJenis === 'ONLINE'
+    ? detail?.diajukan_pertama_at ?? detail?.tanggal_bimbingan ?? sessionItem?.tanggal_bimbingan
+    : detail?.tanggal_bimbingan ?? sessionItem?.tanggal_bimbingan;
+  const subtitle = [
+    `Kirim ke-${detail?.versi_pengiriman_terakhir || sessionItem?.versi_pengiriman_terakhir || 1}`,
+    jenisLabel,
+    sessionDate && formatShortDate(sessionDate),
+  ].filter(Boolean).join(' • ');
 
   return createPortal(
     <div
@@ -64,13 +72,13 @@ export default function BimbinganReviewModal({ isOpen, onClose, sessionItem, onD
                 {mahasiswa.nama_lengkap || 'Mahasiswa Bimbingan'}
               </span>
               {mahasiswa.nim && (
-                <span className="text-xs text-blue-100/90 font-mono font-normal">
-                  ({mahasiswa.nim})
+                <span className="text-xs text-blue-100/90 tabular-nums font-normal">
+                  {mahasiswa.nim}
                 </span>
               )}
             </span>
           }
-          subtitle={`Kirim ke-${detail?.versi_pengiriman_terakhir || sessionItem?.versi_pengiriman_terakhir || 1} • ${formatShortDate(detail?.tanggal_bimbingan || sessionItem?.tanggal_bimbingan)} (${jenisLabel})`}
+          subtitle={subtitle}
           badge={<BimbinganStatusBadge status={currentStatus} />}
           onClose={review.dismiss}
           disabled={review.submitting}
@@ -103,7 +111,7 @@ export default function BimbinganReviewModal({ isOpen, onClose, sessionItem, onD
         </div>
 
         {/* ================= 3. WORKSPACE CONTAINER (DUAL-PANE) ================= */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden bg-slate-50/40">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden bg-canvas">
           {loading ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2.5 p-8">
               <IconSpinner className="size-7 text-brand animate-spin" />
@@ -129,13 +137,15 @@ export default function BimbinganReviewModal({ isOpen, onClose, sessionItem, onD
                 topicTitle={versiTopik?.judul_penelitian} summary={detail?.ringkasan}
                 hidden={mobileTab === 'keputusan'} />
               <section
-                className={`flex-1 min-h-0 h-full flex flex-col bg-white overflow-y-auto ${
+                className={`flex-1 min-h-0 h-full flex flex-col bg-white overflow-y-auto border-t lg:border-t-0 lg:border-l border-line ${
                   mobileTab === 'materi' ? 'hidden lg:flex' : 'flex'
                 }`}
               >
                 <GuidanceReviewDecision detail={detail} isPendingReview={isPendingReview}
                   onClose={review.dismiss} review={review} />
-                <GuidanceReviewHistory riwayatList={detail?.riwayat ?? []} />
+                <div className="flex-1 p-4">
+                  <BimbinganHistory items={detail?.riwayat ?? []} title="Riwayat sesi" bare />
+                </div>
               </section>
             </>
           )}
