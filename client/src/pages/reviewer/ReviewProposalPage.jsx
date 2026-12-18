@@ -52,13 +52,12 @@ export default function ReviewProposalPage() {
     return list.reload();
   };
 
-  // Unduh berkas ZIP (terpilih atau seluruh tugas)
-  const download = async (all = false) => {
+  const download = async () => {
+    const selectedIds = selected.map((item) => item.pengajuan_id);
+    const all = selectedIds.length === 0;
     setBusy(true);
     try {
-      const blob = await downloadReviewerZip(
-        all ? null : selected.map((item) => item.pengajuan_id), stage
-      );
+      const blob = await downloadReviewerZip(all ? null : selectedIds, stage);
       saveReviewerBlob(
         blob,
         all ? `Semua_Proposal_${stage}_Reviewer.zip` : `Proposal_${stage}_Pilihan.zip`
@@ -137,13 +136,14 @@ export default function ReviewProposalPage() {
         }}
         onRefresh={reload}
         onReset={controls.resetFilters}
-        loading={list.loading}
+        loading={list.loading || list.search.trim() !== list.query.q}
         busy={busy}
+        selectingReady={controls.selectingReady}
+        onSelectReady={controls.selectReady}
         selectedCount={selected.length}
         canBulk={canBulk}
         canDownloadAll={ready && list.jadwal_review?.status_jadwal === 'DIBUKA'}
-        onDownloadSelected={() => download(false)}
-        onDownloadAll={() => download(true)}
+        onDownload={download}
         onOpenBulkReview={() => setBulkModalOpen(true)}
       />
 
@@ -151,10 +151,7 @@ export default function ReviewProposalPage() {
       <ReviewTaskTable
         list={{
           ...list,
-          setPage: (page) => {
-            clearSelection();
-            list.setPage(page);
-          },
+          setPage: list.setPage,
         }}
         selected={controls.selection}
         onSelect={controls.select}
