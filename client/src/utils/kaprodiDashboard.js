@@ -1,4 +1,5 @@
 import { reviewScheduleView } from './reviewerDashboard.js';
+import { periodTitle } from './academicPeriod.js';
 
 export const KAPRODI_DASHBOARD_STAGES = Object.freeze(['KP', 'ISCP', 'TA']);
 export const KAPRODI_STAGE_NAMES = Object.freeze({ KP: 'Kerja Praktik', ISCP: 'Capstone Project', TA: 'Tugas Akhir' });
@@ -8,10 +9,20 @@ const sumOf = (values) => values.every(isCount) ? values.reduce((total, value) =
 /** Status penetapan pembimbing yang berarti pengajuan sudah lolos review dan tinggal menunggu penetapan. */
 const SUPERVISOR_READY = ['SIAP_DITETAPKAN', 'SIAP_DIWARISKAN', 'PERLU_PENETAPAN_MANUAL'];
 
-/** Jadwal proses periode berjalan dari daftar periode (`jadwal` null bila belum dikonfigurasi). */
+/** Jadwal semester berikutnya didahulukan jika prosesnya sudah dibuka. */
 export function runningPeriodSchedule(periods, runningId, now) {
   if (!Array.isArray(periods) || runningId == null) return undefined;
-  return reviewScheduleView(periods.find((period) => period.id === runningId)?.jadwal ?? null, now);
+  const index = periods.findIndex((period) => period.id === runningId);
+  const current = periods[index]?.jadwal;
+  if (index <= 0) return reviewScheduleView(current ?? null, now);
+
+  // Endpoint mengurutkan periode dari tanggal mulai terbaru.
+  const next = periods.slice(0, index).reverse()
+    .find((period) => period.status_periode === 'AKTIF' && period.jadwal);
+  if (next && (!current || next.jadwal.status_jadwal === 'DIBUKA')) {
+    return { ...reviewScheduleView(next.jadwal, now), periodLabel: periodTitle(next) };
+  }
+  return reviewScheduleView(current ?? null, now);
 }
 
 /** Satu bentuk data per tahap; field bernilai undefined selama datanya belum tersedia. */
