@@ -1,46 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import {
-  IconArrowDownTray,
-  IconArrowUpTray,
-  IconCheckCircle,
-  IconDocumentText,
-  IconEye,
-  IconSpinner,
-} from '../../common/Icons.jsx';
 import { useToast } from '../../../context/ToastContext.jsx';
+import DocumentRow from './DocumentRow.jsx';
 import { SectionHeader } from './ApplicationFormParts.jsx';
 
 const PdfPreview = lazy(() => import('../../common/PdfPreview.jsx'));
 
 /**
- * Format tanggal upload ringkas Indonesia
- */
-function formatUploadDate(isoString) {
-  if (!isoString) return '';
-  try {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return '';
-    return (
-      new Intl.DateTimeFormat('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Jakarta',
-      }).format(date) + ' WIB'
-    );
-  } catch {
-    return '';
-  }
-}
-
-/**
  * Ekstraksi kode jenis dari berbagai format relasi backend Prisma
  */
-const secondaryActionClass =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs transition hover:bg-subtle focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50';
-
 function extractDocCode(doc) {
   return (
     doc?.persyaratan_pengajuan?.jenis_dokumen?.kode_jenis ||
@@ -51,10 +18,18 @@ function extractDocCode(doc) {
   );
 }
 
+/** Berkas terkini untuk satu jenis dokumen; jatuh ke versi apa pun bila tidak ada yang bertanda terkini. */
+function findUploadedDoc(dokumenList, kodeJenis) {
+  return (
+    dokumenList.find((d) => extractDocCode(d) === kodeJenis && d.is_terkini !== false) ||
+    dokumenList.find((d) => extractDocCode(d) === kodeJenis) ||
+    null
+  );
+}
+
 /**
- * Komponen Pengelola & Pengunggah Berkas Persyaratan ISCP
- * Selaras dengan KpDocumentUploader (layout, badges, visual hierarchy, dan disabled state)
- * 
+ * Komponen Pengelola & Pengunggah Berkas Persyaratan (ISCP, TA, dan Perpanjangan)
+ *
  * @param {object} props
  * @param {number} [props.sectionNumber] - Nomor bagian pada judul; kosong bila tidak berada dalam formulir bernomor
  * @param {number|string|null} [props.pengajuanId] - ID pengajuan aktif (wajib ada untuk upload)
@@ -65,15 +40,6 @@ function extractDocCode(doc) {
  * @param {boolean} [props.editable] - Apakah berkas dapat diunggah/diubah
  * @param {boolean} [props.disabled] - Nonaktifkan interaksi saat simpan/submit
  */
-/** Berkas terkini untuk satu jenis dokumen; jatuh ke versi apa pun bila tidak ada yang bertanda terkini. */
-function findUploadedDoc(dokumenList, kodeJenis) {
-  return (
-    dokumenList.find((d) => extractDocCode(d) === kodeJenis && d.is_terkini !== false) ||
-    dokumenList.find((d) => extractDocCode(d) === kodeJenis) ||
-    null
-  );
-}
-
 export default function ApplicationDocumentUploader({
   stage = 'ISCP',
   downloadDocument,
@@ -260,129 +226,37 @@ export default function ApplicationDocumentUploader({
             const uploadedDoc = findUploadedDoc(dokumenList, kodeJenis);
             const isUploading = uploadingKode === kodeJenis;
             const errorMsg = localErrors[kodeJenis];
-            const nomorVersi =
-              uploadedDoc?.nomor_versi ??
-              uploadedDoc?.versi_dokumen?.[0]?.nomor_versi ??
-              (uploadedDoc ? 1 : null);
-
-            const namaFile = uploadedDoc?.dokumen?.nama_file_asli || null;
-            const fileSizeMb = uploadedDoc?.dokumen?.ukuran_bytes
-              ? (Number(uploadedDoc.dokumen.ukuran_bytes) / (1024 * 1024)).toFixed(2)
-              : null;
+            const file = uploadedDoc && {
+              version: uploadedDoc.nomor_versi ?? uploadedDoc.versi_dokumen?.[0]?.nomor_versi ?? 1,
+              fileName: uploadedDoc.dokumen?.nama_file_asli || `${namaJenis}.pdf`,
+              sizeMb: uploadedDoc.dokumen?.ukuran_bytes
+                ? (Number(uploadedDoc.dokumen.ukuran_bytes) / (1024 * 1024)).toFixed(2)
+                : null,
+              uploadedAt: uploadedDoc.created_at,
+              note: uploadedDoc.catatan_pemeriksaan,
+            };
 
             return (
               <li key={req.id || kodeJenis || idx} className="py-4">
-                <input
-                  ref={(el) => {
+                <DocumentRow
+                  name={namaJenis}
+                  required={isWajib}
+                  maxMb={maxMb}
+                  file={file}
+                  uploading={isUploading}
+                  error={errorMsg}
+                  editable={editable}
+                  uploadDisabled={disabled || !pengajuanId}
+                  replaceDisabled={disabled || !pengajuanId}
+                  inputRef={(el) => {
                     fileInputRefs.current[kodeJenis] = el;
                   }}
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  disabled={disabled || !pengajuanId || !editable || isUploading}
-                  onChange={(e) => handleFileChange(req, e.target.files?.[0])}
-                  className="hidden"
-                  aria-hidden="true"
+                  inputDisabled={disabled || !pengajuanId || !editable || isUploading}
+                  onFileChange={(e) => handleFileChange(req, e.target.files?.[0])}
+                  onPick={() => handleTriggerPicker(kodeJenis)}
+                  onPreview={() => handleOpenPreview(uploadedDoc, namaJenis)}
+                  onDownload={() => onDownload(uploadedDoc.id, file.fileName)}
                 />
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      aria-hidden="true"
-                      className={`grid size-8 shrink-0 place-items-center rounded-full ${
-                        uploadedDoc ? 'bg-emerald-50 text-emerald-600' : 'bg-subtle text-muted'
-                      }`}
-                    >
-                      {uploadedDoc ? <IconCheckCircle className="size-4" /> : <IconDocumentText className="size-4" />}
-                    </span>
-
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
-                        {namaJenis}
-                        <span className={`text-xs font-medium ${isWajib ? 'text-danger' : 'text-secondary'}`}>
-                          {isWajib ? 'Wajib' : 'Kondisional'}
-                        </span>
-                      </p>
-
-                      {uploadedDoc ? (
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-secondary">
-                          <span className="font-semibold text-emerald-700">Terunggah (v{nomorVersi})</span>
-                          <span className="max-w-[220px] truncate sm:max-w-xs" title={namaFile || `${namaJenis}.pdf`}>
-                            {namaFile || `${namaJenis}.pdf`}
-                          </span>
-                          {fileSizeMb && <span className="text-muted">{fileSizeMb} MB</span>}
-                          {uploadedDoc.created_at && (
-                            <span className="text-muted">{formatUploadDate(uploadedDoc.created_at)}</span>
-                          )}
-                        </p>
-                      ) : (
-                        <p className="mt-0.5 text-xs text-muted">
-                          <span className="font-medium">Belum Diunggah</span> · PDF, maks. {maxMb} MB
-                        </p>
-                      )}
-
-                      {uploadedDoc?.catatan_pemeriksaan && (
-                        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                          <span className="font-semibold">Catatan Pemeriksa: </span>
-                          {uploadedDoc.catatan_pemeriksaan}
-                        </p>
-                      )}
-
-                      {errorMsg && <p className="mt-2 text-xs font-semibold text-danger">{errorMsg}</p>}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 pl-11 sm:shrink-0 sm:justify-end sm:pl-0">
-                    {isUploading ? (
-                      <span className="inline-flex items-center gap-2 rounded-lg bg-subtle px-3 py-2 text-xs font-medium text-secondary">
-                        <IconSpinner className="size-4 animate-spin text-brand" />
-                        Mengunggah...
-                      </span>
-                    ) : uploadedDoc ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPreview(uploadedDoc, namaJenis)}
-                          className={secondaryActionClass}
-                        >
-                          <IconEye className="size-3.5 text-secondary" />
-                          Pratinjau
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDownload(uploadedDoc.id, namaFile || `${namaJenis}.pdf`)}
-                          className={secondaryActionClass}
-                          title="Unduh berkas PDF"
-                        >
-                          <IconArrowDownTray className="size-3.5 text-secondary" />
-                          Unduh
-                        </button>
-                        {editable && (
-                          <button
-                            type="button"
-                            disabled={disabled || !pengajuanId}
-                            onClick={() => handleTriggerPicker(kodeJenis)}
-                            className={secondaryActionClass}
-                          >
-                            <IconArrowUpTray className="size-3.5 text-secondary" />
-                            Ganti Berkas
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      editable && (
-                        <button
-                          type="button"
-                          disabled={disabled || !pengajuanId}
-                          onClick={() => handleTriggerPicker(kodeJenis)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <IconArrowUpTray className="size-3.5" />
-                          Unggah
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
               </li>
             );
           })}

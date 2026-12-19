@@ -1,6 +1,7 @@
-import { IconCheck } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import { FormField, SectionHeader, fieldClass } from './ApplicationFormParts.jsx';
+import {
+  ChoiceCard, FormField, NumberInput, RadioChoiceGroup, SectionHeader, fieldClass,
+} from './ApplicationFormParts.jsx';
 
 /**
  * Komponen Formulir Utama Pengajuan ISCP Mahasiswa
@@ -80,7 +81,7 @@ export default function ApplicationForm({
         />
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TopicRouteOption
+          <ChoiceCard
             selected={isLanjut}
             unavailable={!canContinuation}
             disabled={locked || !canContinuation}
@@ -89,7 +90,7 @@ export default function ApplicationForm({
             badge="Disarankan"
             description={prerequisiteStage === 'KP' ? 'Melanjutkan penelitian dari Kerja Praktik.' : 'Melanjutkan penelitian dari ISCP.'}
           />
-          <TopicRouteOption
+          <ChoiceCard
             selected={!isLanjut}
             unavailable={!canStartNew}
             disabled={locked || !canStartNew}
@@ -258,32 +259,19 @@ export default function ApplicationForm({
             />
           </FormField>
 
-          <fieldset className="sm:col-span-2">
-            <legend className="text-xs font-semibold text-secondary">
-              Apakah Anda memiliki mata kuliah dengan nilai D atau E? <span className="text-danger">*</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap items-center gap-x-8 gap-y-2">
-              {[
-                { value: false, label: 'Tidak ada' },
-                { value: true, label: 'Ya, ada nilai D / E' },
-              ].map(({ value, label }) => (
-                <label key={label} className="flex cursor-pointer items-center gap-2.5 text-sm text-ink has-disabled:cursor-not-allowed">
-                  <input
-                    type="radio"
-                    name="memiliki_nilai_de"
-                    checked={formData.memiliki_nilai_de === value}
-                    onChange={() => handleBooleanChange('memiliki_nilai_de', value)}
-                    disabled={disabled || readOnly}
-                    className="size-4 shrink-0 text-brand focus:ring-brand"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-            {errors.memiliki_nilai_de && (
-              <p className="mt-1 text-xs font-medium text-danger">{errors.memiliki_nilai_de}</p>
-            )}
-          </fieldset>
+          <RadioChoiceGroup
+            name="memiliki_nilai_de"
+            legend="Apakah Anda memiliki mata kuliah dengan nilai D atau E?"
+            value={formData.memiliki_nilai_de}
+            onChange={(value) => handleBooleanChange('memiliki_nilai_de', value)}
+            options={[
+              { value: false, label: 'Tidak ada' },
+              { value: true, label: 'Ya, ada nilai D / E' },
+            ]}
+            disabled={locked}
+            error={errors.memiliki_nilai_de}
+            className="sm:col-span-2"
+          />
 
           {formData.memiliki_nilai_de === true && (
             <FormField
@@ -309,50 +297,5 @@ export default function ApplicationForm({
         </div>
       </section>
     </div>
-  );
-}
-
-/** Kolom angka dengan satuan di sisi kanan. */
-function NumberInput({ suffix, hasError, surface, ...inputProps }) {
-  return (
-    <div className="relative">
-      <input type="number" required {...inputProps} className={`${fieldClass(hasError, surface)} pr-20`} />
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-muted">
-        {suffix}
-      </span>
-    </div>
-  );
-}
-
-/** Satu pilihan jalur topik. `unavailable` meredupkan kartu; `disabled` mematikan klik. */
-function TopicRouteOption({ selected, unavailable, disabled, onSelect, title, badge, description }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
-        selected ? 'border-brand bg-brand-soft/60' : 'border-line bg-white hover:bg-subtle/60'
-      } ${unavailable ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${
-          selected ? 'border-brand bg-brand text-white' : 'border-slate-300'
-        }`}
-      >
-        {selected && <IconCheck className="size-3" />}
-      </span>
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-          {title}
-          {badge && (
-            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand-pressed">{badge}</span>
-          )}
-        </span>
-        <span className="mt-0.5 block text-xs text-secondary">{description}</span>
-      </span>
-    </button>
   );
 }

@@ -99,7 +99,7 @@ function ExtensionEditor({ stage, detail, actions }) {
           onSubmitPengajuan={handleOpenSubmit} isSubmitting={actions.submit.isPending}
           submitLabel={correction ? 'Kirim Perbaikan Berkas' : `Kirim Perpanjangan ${stage}`} />
       }>
-        <ExtensionTopicSection stage={stage} detail={detail} research={research} editable saving={saving} />
+        <ExtensionTopicSection stage={stage} detail={detail} research={research} editable saving={saving} sectionNumber={1} />
         {research.hasChanges && (
           <p role="status" className="rounded-xl border border-line bg-brand-soft p-4 text-xs text-secondary">
             Simpan topik sebelum mengunggah proposal. Perubahan topik memerlukan proposal versi terbaru.
@@ -109,7 +109,7 @@ function ExtensionEditor({ stage, detail, actions }) {
           <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} errorMessage={extensionErrorMessage}
             downloadDocument={extensionApi.downloadDocument} pengajuanId={detail.id} requirements={requirements}
             dokumenList={visibleDocuments} onUpload={handleUpload} onDownload={handleDownload}
-            editable disabled={saving || actions.submit.isPending || research.hasChanges} />
+            editable sectionNumber={2} disabled={saving || actions.submit.isPending || research.hasChanges} />
         )}
       </ExtensionFormLayout>
 

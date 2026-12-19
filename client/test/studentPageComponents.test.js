@@ -102,6 +102,19 @@ test('ApplicationDocumentUploader disables upload button and renders prompt when
 
   const dummyIcon = (props) => createElement('svg', props);
 
+  const DocumentRow = evaluateComponent(
+    'client/src/components/mahasiswa/pengajuan-bersama/DocumentRow.jsx',
+    'DocumentRow',
+    {
+      IconArrowDownTray: dummyIcon,
+      IconArrowUpTray: dummyIcon,
+      IconCheckCircle: dummyIcon,
+      IconDocumentText: dummyIcon,
+      IconEye: dummyIcon,
+      IconSpinner: dummyIcon,
+    }
+  );
+
   const ApplicationDocumentUploader = evaluateComponent(
     'client/src/components/mahasiswa/pengajuan-bersama/ApplicationDocumentUploader.jsx',
     'ApplicationDocumentUploader',
@@ -112,12 +125,7 @@ test('ApplicationDocumentUploader disables upload button and renders prompt when
       useEffect: React.useEffect,
       useRef: React.useRef,
       useState: React.useState,
-      IconArrowDownTray: dummyIcon,
-      IconArrowUpTray: dummyIcon,
-      IconCheckCircle: dummyIcon,
-      IconDocumentText: dummyIcon,
-      IconEye: dummyIcon,
-      IconSpinner: dummyIcon,
+      DocumentRow,
       SectionHeader: ({ title }) => createElement('h3', null, title),
     }
   );

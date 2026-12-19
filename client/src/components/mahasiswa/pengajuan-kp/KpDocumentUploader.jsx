@@ -1,16 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ModalHeader from '../../common/ModalHeader.jsx';
-import {
-  IconArrowDownTray,
-  IconArrowUpTray,
-  IconCheckCircle,
-  IconClose,
-  IconDocumentText,
-  IconExclamationCircle,
-  IconEye,
-  IconInformationCircle,
-  IconSpinner,
-} from '../../common/Icons.jsx';
+import { IconExclamationCircle, IconSpinner } from '../../common/Icons.jsx';
 import {
   KP_DOCUMENT_CODES,
   downloadKpDocumentFile,
@@ -19,29 +9,10 @@ import {
   validateKpDocumentFile,
 } from '../../../services/pengajuanKp.js';
 import { useToast } from '../../../context/ToastContext.jsx';
+import DocumentRow from '../pengajuan-bersama/DocumentRow.jsx';
+import { SectionHeader } from '../pengajuan-bersama/ApplicationFormParts.jsx';
 
 const PdfPreview = lazy(() => import('../../common/PdfPreview.jsx'));
-
-/**
- * Format tanggal Indonesia ringkas untuk penanda waktu upload berkas
- */
-function formatUploadDate(isoString) {
-  if (!isoString) return '';
-  try {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta',
-    }).format(date) + ' WIB';
-  } catch {
-    return '';
-  }
-}
 
 /**
  * Pemetaan toleransi kode berkas antara backend canonical dan varian
@@ -108,6 +79,7 @@ const DOCUMENT_SPECS = {
  * @param {Function} props.onDocumentUploaded - Callback saat dokumen berhasil diunggah (refresh detail)
  * @param {boolean} [props.disabled] - Status nonaktif saat submit
  * @param {boolean} [props.readOnly] - Status hanya-baca jika pengajuan sudah dikirim
+ * @param {number} [props.sectionNumber] - Nomor bagian pada judul (default 4, setelah tiga bagian formulir)
  */
 export default function KpDocumentUploader({
   pengajuanId,
@@ -117,6 +89,7 @@ export default function KpDocumentUploader({
   onDocumentUploaded,
   disabled = false,
   readOnly = false,
+  sectionNumber = 4,
 }) {
   const toast = useToast();
   const documentSpec = (code) => {
@@ -328,259 +301,109 @@ export default function KpDocumentUploader({
     return (str || 'Dokumen').replace(/\s+/g, '_');
   }
 
-  // Render kartu unggah dokumen
-  const renderDocumentCard = (kodeJenis, isMandatoryOverride = null) => {
+  // Render satu baris dokumen persyaratan
+  const renderDocumentRow = (kodeJenis, isMandatoryOverride = null) => {
     const spec = documentSpec(kodeJenis);
     const doc = findDocument(kodeJenis);
-    const isUploaded = Boolean(doc);
-    const isUploading = uploadingKode === kodeJenis;
-    const isRequired = isMandatoryOverride !== null ? isMandatoryOverride : spec.required;
-
-    const versiTerbaru =
-      doc?.nomor_versi ??
-      doc?.versi_dokumen?.[0]?.nomor_versi ??
-      (isUploaded ? 1 : null);
-
     const namaFile = doc?.dokumen?.nama_file_asli || null;
-    const fileSizeMb = doc?.dokumen?.ukuran_bytes
-      ? (Number(doc.dokumen.ukuran_bytes) / (1024 * 1024)).toFixed(2)
-      : null;
+    const file = doc && {
+      version: doc.nomor_versi ?? doc.versi_dokumen?.[0]?.nomor_versi ?? 1,
+      fileName: namaFile || `${spec.nama}.pdf`,
+      sizeMb: doc.dokumen?.ukuran_bytes ? (Number(doc.dokumen.ukuran_bytes) / (1024 * 1024)).toFixed(2) : null,
+      uploadedAt: doc.created_at,
+      note: doc.catatan_pemeriksaan,
+    };
+    const isUploading = uploadingKode === kodeJenis;
 
     return (
-      <div
-        key={kodeJenis}
-        className={`rounded-xl border p-4 transition-all sm:p-5 ${
-          isUploaded
-            ? 'border-line bg-emerald-50/25 shadow-2xs'
-            : isRequired
-            ? 'border-line bg-white'
-            : 'border-dashed border-line bg-subtle/30'
-        }`}
-      >
-        {/* Hidden File Input */}
-        <input
-          ref={(el) => {
-            fileInputRefs.current[kodeJenis] = el;
-          }}
-          type="file"
-          accept=".pdf,application/pdf"
-          disabled={disabled || readOnly || isUploading}
-          onChange={(e) => handleFileChange(e, kodeJenis)}
-          className="hidden"
-          aria-hidden="true"
-        />
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          {/* Kolom Info Berkas */}
-          <div className="flex items-start gap-3 min-w-0">
-            {isUploaded ? (
-              <IconCheckCircle className="mt-0.5 size-5 shrink-0 text-emerald-600" />
-            ) : (
-              <IconDocumentText className="mt-0.5 size-5 shrink-0 text-muted" />
-            )}
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-sm font-bold text-ink">
-                  {spec.nama}
-                </h4>
-                {isRequired ? (
-                  <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-danger border border-rose-200">
-                    Wajib
-                  </span>
-                ) : (
-                  <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-secondary border border-line">
-                    Kondisional
-                  </span>
-                )}
-                {isUploaded ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                    <IconCheckCircle className="size-3 text-emerald-700" />
-                    Terunggah (v{versiTerbaru})
-                  </span>
-                ) : (
-                  <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-muted border border-line">
-                    Belum Diunggah
-                  </span>
-                )}
-              </div>
-
-              {/* Tampilan Khusus Saat Sudah Terunggah: Box Detail Berkas Terlampir */}
-              {isUploaded ? (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs">
-                    <IconDocumentText className="size-4 shrink-0 text-emerald-600" />
-                    <span className="max-w-[200px] truncate font-medium text-ink sm:max-w-xs" title={namaFile || 'Berkas PDF'}>
-                      {namaFile || `${spec.nama}.pdf`}
-                    </span>
-                    {fileSizeMb && (
-                      <span className="border-l border-line pl-2 text-[11px] text-muted">
-                        {fileSizeMb} MB
-                      </span>
-                    )}
-                  </div>
-                  {doc.created_at && (
-                    <span className="text-[11px] text-muted">
-                      Diunggah: {formatUploadDate(doc.created_at)}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="mt-2 flex items-center gap-3 text-xs text-muted">
-                  <span>Format: <strong>PDF</strong></span>
-                  <span>•</span>
-                  <span>Maks: <strong>{spec.maxMb} MB</strong></span>
-                </div>
-              )}
-
-              {/* Catatan Pemeriksaan (jika ada catatan admin/reviewer) */}
-              {doc?.catatan_pemeriksaan && (
-                <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                  <span className="font-semibold">Catatan Pemeriksa: </span>
-                  <span>{doc.catatan_pemeriksaan}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Kolom Tombol Aksi */}
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
-            {isUploading ? (
-              <span className="inline-flex items-center gap-2 rounded-lg bg-subtle px-3 py-2 text-xs font-medium text-secondary">
-                <IconSpinner className="size-4 animate-spin text-brand" />
-                Mengunggah...
-              </span>
-            ) : isUploaded ? (
-              <>
-                {/* Tombol Pratinjau */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenPreview(doc, spec)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs transition hover:bg-subtle focus:outline-hidden"
-                >
-                  <IconEye className="size-3.5 text-secondary" />
-                  Pratinjau
-                </button>
-
-                {/* Tombol Unduh */}
-                <button
-                  type="button"
-                  onClick={() => handleDownloadFile(doc, spec)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-secondary shadow-2xs transition hover:bg-subtle focus:outline-hidden"
-                  title="Unduh berkas PDF"
-                >
-                  <IconArrowDownTray className="size-3.5" />
-                  Unduh
-                </button>
-
-                {/* Tombol Ganti Berkas (Versi Baru) */}
-                {!readOnly && (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => handleTriggerPicker(kodeJenis)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs transition hover:bg-emerald-50 focus:outline-hidden disabled:opacity-50"
-                  >
-                    <IconArrowUpTray className="size-3.5 text-emerald-700" />
-                    Ganti Berkas
-                  </button>
-                )}
-              </>
-            ) : (
-              /* Tombol Unggah Pertama Kali */
-              !readOnly && (
-                <button
-                  type="button"
-                  disabled={disabled || !pengajuanId}
-                  onClick={() => handleTriggerPicker(kodeJenis)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:opacity-50"
-                >
-                  <IconArrowUpTray className="size-3.5" />
-                  Unggah
-                </button>
-              )
-            )}
-          </div>
-        </div>
-      </div>
+      <DocumentRow
+        name={spec.nama}
+        required={isMandatoryOverride !== null ? isMandatoryOverride : spec.required}
+        maxMb={spec.maxMb}
+        file={file}
+        uploading={isUploading}
+        editable={!readOnly}
+        uploadDisabled={disabled || !pengajuanId}
+        replaceDisabled={disabled}
+        inputRef={(el) => {
+          fileInputRefs.current[kodeJenis] = el;
+        }}
+        inputDisabled={disabled || readOnly || isUploading}
+        onFileChange={(e) => handleFileChange(e, kodeJenis)}
+        onPick={() => handleTriggerPicker(kodeJenis)}
+        onPreview={() => handleOpenPreview(doc, spec)}
+        onDownload={() => handleDownloadFile(doc, spec)}
+      />
     );
   };
+
+  const sosialisasiCode = sosialisasiChoice === 'SERTIFIKAT'
+    ? KP_DOCUMENT_CODES.SERTIFIKAT_SOSIALISASI
+    : KP_DOCUMENT_CODES.SURAT_SOSIALISASI;
+  const requiredCodes = [
+    KP_DOCUMENT_CODES.PROPOSAL,
+    KP_DOCUMENT_CODES.BUKTI_BAYAR,
+    ...(sudahBayarSpp ? [KP_DOCUMENT_CODES.SPP_VARIABEL] : []),
+  ];
+  const requiredUploaded = requiredCodes.filter((code) => findDocument(code)).length
+    + (findDocument(KP_DOCUMENT_CODES.SERTIFIKAT_SOSIALISASI) || findDocument(KP_DOCUMENT_CODES.SURAT_SOSIALISASI) ? 1 : 0);
+  const requiredTotal = requiredCodes.length + 1;
 
   return (
     <section
       aria-labelledby="section-dokumen-heading"
-      className="rounded-xl border border-line bg-white p-5 shadow-2xs"
+      className="rounded-xl border border-line bg-white p-5 shadow-2xs sm:p-7"
     >
-      <div className="flex items-center gap-1 border-b border-line pb-3 sm:gap-2">
-        <IconDocumentText className="size-5 shrink-0 text-brand" />
-        <h3 id="section-dokumen-heading" className="text-sm font-bold text-ink sm:text-base">
-          Berkas Persyaratan Kerja Praktik
-        </h3>
-      </div>
+      <SectionHeader
+        id="section-dokumen-heading"
+        number={sectionNumber}
+        title="Berkas persyaratan Kerja Praktik"
+        description="Unggah berkas dalam format PDF."
+        aside={(
+          <span className="shrink-0 rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-secondary">
+            {requiredUploaded} dari {requiredTotal} wajib terunggah
+          </span>
+        )}
+      />
 
-      <div className="mt-5 space-y-4 ps-6 sm:ps-7">
-        {/* 1. Naskah Proposal KP (Wajib, 10 MB) */}
-        {renderDocumentCard(KP_DOCUMENT_CODES.PROPOSAL, true)}
+      <ul className="mt-2 divide-y divide-line">
+        {/* 1. Naskah Proposal KP (Wajib) */}
+        <li className="py-4">{renderDocumentRow(KP_DOCUMENT_CODES.PROPOSAL, true)}</li>
 
-        {/* 2. Bukti Pembayaran Proposal (Wajib, 5 MB) */}
-        {renderDocumentCard(KP_DOCUMENT_CODES.BUKTI_BAYAR, true)}
+        {/* 2. Bukti Pembayaran Proposal (Wajib) */}
+        <li className="py-4">{renderDocumentRow(KP_DOCUMENT_CODES.BUKTI_BAYAR, true)}</li>
 
-        {/* 3. Bukti SPP Variabel (Kondisional: Wajib jika sudah_bayar_spp_variabel == true) */}
-        {renderDocumentCard(KP_DOCUMENT_CODES.SPP_VARIABEL, sudahBayarSpp)}
+        {/* 3. Bukti SPP Variabel (Kondisional: wajib jika sudah_bayar_spp_variabel == true) */}
+        <li className="py-4">{renderDocumentRow(KP_DOCUMENT_CODES.SPP_VARIABEL, sudahBayarSpp)}</li>
 
-        {/* 4. Berkas Sosialisasi KP (Pilihan Alternatif: Sertifikat ATAU Surat Pernyataan) */}
-        <div>
-          <div className="border-b border-line pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-sm font-bold text-ink">
-                Bukti Keikutsertaan Sosialisasi KP
-              </h4>
-              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 border border-amber-200">
-                Wajib Salah Satu
-              </span>
-            </div>
-
-            {/* Selector Tab / Radio Sosialisasi */}
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink sm:text-sm">
+        {/* 4. Bukti sosialisasi KP (pilihan alternatif: Sertifikat ATAU Surat Pernyataan) */}
+        <li className="py-4">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
+            Bukti keikutsertaan sosialisasi KP
+            <span className="text-xs font-medium text-amber-700">Wajib salah satu</span>
+          </p>
+          <div className="mt-2 mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+            {[
+              { value: 'SERTIFIKAT', label: 'Sertifikat Sosialisasi KP', code: KP_DOCUMENT_CODES.SERTIFIKAT_SOSIALISASI },
+              { value: 'SURAT', label: 'Surat Pernyataan Sosialisasi KP', code: KP_DOCUMENT_CODES.SURAT_SOSIALISASI },
+            ].map(({ value, label, code }) => (
+              <label key={value} className="flex cursor-pointer items-center gap-2 text-sm text-ink has-disabled:cursor-not-allowed">
                 <input
                   type="radio"
                   name="sosialisasi_choice"
-                  checked={sosialisasiChoice === 'SERTIFIKAT'}
-                  onChange={() => setSosialisasiChoice('SERTIFIKAT')}
+                  checked={sosialisasiChoice === value}
+                  onChange={() => setSosialisasiChoice(value)}
                   disabled={disabled || readOnly}
-                  className="size-4 text-brand focus:ring-brand"
+                  className="size-4 shrink-0 text-brand focus:ring-brand"
                 />
-                <span>Sertifikat Sosialisasi KP</span>
-                {findDocument(KP_DOCUMENT_CODES.SERTIFIKAT_SOSIALISASI) && (
-                  <span className="text-[11px] font-semibold text-emerald-700">(Sudah Terunggah)</span>
-                )}
+                <span>{label}</span>
+                {findDocument(code) && <span className="text-xs font-semibold text-emerald-700">(Sudah Terunggah)</span>}
               </label>
-
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink sm:text-sm">
-                <input
-                  type="radio"
-                  name="sosialisasi_choice"
-                  checked={sosialisasiChoice === 'SURAT'}
-                  onChange={() => setSosialisasiChoice('SURAT')}
-                  disabled={disabled || readOnly}
-                  className="size-4 text-brand focus:ring-brand"
-                />
-                <span>Surat Pernyataan Sosialisasi KP</span>
-                {findDocument(KP_DOCUMENT_CODES.SURAT_SOSIALISASI) && (
-                  <span className="text-[11px] font-semibold text-emerald-700">(Sudah Terunggah)</span>
-                )}
-              </label>
-            </div>
+            ))}
           </div>
-
-          <div className="mt-4">
-            {sosialisasiChoice === 'SERTIFIKAT'
-              ? renderDocumentCard(KP_DOCUMENT_CODES.SERTIFIKAT_SOSIALISASI, true)
-              : renderDocumentCard(KP_DOCUMENT_CODES.SURAT_SOSIALISASI, true)}
-          </div>
-        </div>
-      </div>
+          {renderDocumentRow(sosialisasiCode, true)}
+        </li>
+      </ul>
 
       {/* ============================================================ */}
       {/* Modal Pratinjau PDF                                          */}
