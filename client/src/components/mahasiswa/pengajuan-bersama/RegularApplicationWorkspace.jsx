@@ -482,6 +482,7 @@ export default function RegularApplicationWorkspace({ config }) {
                   onDownload={handleDownloadDocument}
                   editable={true}
                   disabled={isSavingDraft || isSubmitting || !canSave}
+                  sectionNumber={4}
                 />
             </div>
 
