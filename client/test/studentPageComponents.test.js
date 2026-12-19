@@ -117,8 +117,8 @@ test('ApplicationDocumentUploader disables upload button and renders prompt when
       IconCheckCircle: dummyIcon,
       IconDocumentText: dummyIcon,
       IconEye: dummyIcon,
-      IconInformationCircle: dummyIcon,
       IconSpinner: dummyIcon,
+      SectionHeader: ({ title }) => createElement('h3', null, title),
     }
   );
 

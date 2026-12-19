@@ -1,11 +1,6 @@
-import {
-  IconAcademicCap,
-  IconBriefcase,
-  IconCheckCircle,
-  IconCube,
-  IconDocumentText,
-} from '../../common/Icons.jsx';
+import { IconCheck } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
+import { FormField, SectionHeader, fieldClass } from './ApplicationFormParts.jsx';
 
 /**
  * Komponen Formulir Utama Pengajuan ISCP Mahasiswa
@@ -71,380 +66,293 @@ export default function ApplicationForm({
     if (prefillLanjut.tema_penelitian_id) onChange('tema_penelitian_id', String(prefillLanjut.tema_penelitian_id));
   };
 
+  const locked = disabled || readOnly;
+
   return (
-    <div className="space-y-5">
-      {/* ============================================================ */}
-      {/* SEKSI 1: Pemilihan Jalur Topik ISCP (LANJUT vs BARU)         */}
-      {/* ============================================================ */}
-      <section
-        aria-labelledby="section-jalur-heading"
-        className="rounded-xl border border-line bg-white p-5 shadow-2xs"
-      >
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div className="flex items-center gap-1 sm:gap-2">
-            <IconCube className="size-5 shrink-0 text-brand" />
-            <h3 id="section-jalur-heading" className="text-sm font-bold text-ink sm:text-base">
-              Jalur Pengajuan Topik {stage}
-            </h3>
-          </div>
-          <span className="text-xs text-secondary font-medium">Wajib Dipilih</span>
-        </div>
+    <div className="divide-y divide-line rounded-xl border border-line bg-white p-5 shadow-2xs sm:p-7">
+      {/* SEKSI 1: Jalur topik (LANJUT vs BARU) */}
+      <section aria-labelledby="section-jalur-heading" className="pb-7">
+        <SectionHeader
+          id="section-jalur-heading"
+          number={1}
+          title={`Jalur pengajuan topik ${stage}`}
+          description={`Pilih apakah melanjutkan topik ${prerequisiteStage} atau mengajukan topik baru.`}
+        />
 
-        <div className="mt-4 grid grid-cols-1 gap-3.5 ps-6 sm:grid-cols-2 sm:ps-7">
-          <button
-            type="button"
-            disabled={disabled || readOnly || !canContinuation}
-            onClick={() => onSelectPilihanTopik && onSelectPilihanTopik('LANJUT')}
-            className={`text-left rounded-xl border p-4 transition-all relative ${
-              isLanjut
-                ? 'border-line bg-brand-soft/60 shadow-xs'
-                : 'border-line bg-white hover:border-slate-300 hover:bg-subtle/40'
-            } ${!canContinuation ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-bold text-brand uppercase tracking-wider">
-                Rekomendasi
-              </span>
-              {isLanjut && <IconCheckCircle className="size-4.5 text-brand shrink-0" />}
-            </div>
-            <h4 className="mt-1 text-sm font-bold text-ink">
-              Melanjutkan Topik {prerequisiteStage} (Jalur LANJUT)
-            </h4>
-            <p className="mt-1 text-xs text-secondary leading-relaxed">
-              {prerequisiteStage === 'KP' ? 'Melanjutkan penelitian dari Kerja Praktik.' : 'Melanjutkan penelitian dari ISCP.'}
-            </p>
-          </button>
-
-          {/* Opsi B: Jalur BARU (Topik Baru ISCP) */}
-          <button
-            type="button"
-            disabled={disabled || readOnly || !canStartNew}
-            onClick={() => onSelectPilihanTopik && onSelectPilihanTopik('BARU')}
-            className={`text-left rounded-xl border p-4 transition-all relative ${
-              !isLanjut
-                ? 'border-line bg-brand-soft/60 shadow-xs'
-                : 'border-line bg-white hover:border-slate-300 hover:bg-subtle/40'
-            } ${canStartNew ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-                Opsi Alternatif
-              </span>
-              {!isLanjut && <IconCheckCircle className="size-4.5 text-brand shrink-0" />}
-            </div>
-            <h4 className="mt-1 text-sm font-bold text-ink">
-              Topik Baru {stage} (Jalur BARU)
-            </h4>
-            <p className="mt-1 text-xs text-secondary leading-relaxed">
-              Mengajukan judul baru yang berbeda dari {prerequisiteStage}.
-            </p>
-          </button>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TopicRouteOption
+            selected={isLanjut}
+            unavailable={!canContinuation}
+            disabled={locked || !canContinuation}
+            onSelect={() => onSelectPilihanTopik && onSelectPilihanTopik('LANJUT')}
+            title={`Lanjutkan topik ${prerequisiteStage}`}
+            badge="Disarankan"
+            description={prerequisiteStage === 'KP' ? 'Melanjutkan penelitian dari Kerja Praktik.' : 'Melanjutkan penelitian dari ISCP.'}
+          />
+          <TopicRouteOption
+            selected={!isLanjut}
+            unavailable={!canStartNew}
+            disabled={locked || !canStartNew}
+            onSelect={() => onSelectPilihanTopik && onSelectPilihanTopik('BARU')}
+            title={`Topik baru ${stage}`}
+            description={`Mengajukan judul baru yang berbeda dari ${prerequisiteStage}.`}
+          />
         </div>
 
         {isLanjut && prefillLanjut && !readOnly && (
-          <div className="mt-3.5 flex items-center justify-between rounded-lg border border-line bg-brand-soft/50 px-3.5 py-2.5 text-xs">
-            <span className="text-secondary">
-              Data topik dari {prerequisiteStage} sebelumnya ({prefillLanjut.judul_penelitian}).
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-brand-soft/60 px-4 py-2.5 text-xs">
+            <span className="min-w-0 truncate text-secondary">
+              Topik {prerequisiteStage} sebelumnya:{' '}
+              <strong className="font-semibold text-ink">{prefillLanjut.judul_penelitian}</strong>
             </span>
             <button
               type="button"
               disabled={disabled}
               onClick={handleApplyPrerequisiteTopic}
-              className="font-bold text-brand hover:underline shrink-0 ml-2"
+              className="shrink-0 cursor-pointer font-semibold text-brand-pressed hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Gunakan Data {prerequisiteStage}
+              Gunakan data {prerequisiteStage}
             </button>
           </div>
         )}
       </section>
 
-      {/* ============================================================ */}
-      {/* SEKSI 2: Data Topik & Rencana Penelitian ISCP                */}
-      {/* ============================================================ */}
-      <section
-        aria-labelledby="section-topik-heading"
-        className="rounded-xl border border-line bg-white p-5 shadow-2xs"
-      >
-        <div className="flex items-center gap-1 border-b border-line pb-3 sm:gap-2">
-          <IconDocumentText className="size-5 shrink-0 text-brand" />
-          <h3 id="section-topik-heading" className="text-sm font-bold text-ink sm:text-base">
-            Rencana Topik & Judul {stage}
-          </h3>
-        </div>
+      {/* SEKSI 2: Data topik & rencana penelitian */}
+      <section aria-labelledby="section-topik-heading" className="py-7">
+        <SectionHeader
+          id="section-topik-heading"
+          number={2}
+          title={`Rencana topik & judul ${stage}`}
+          description="Isian ini menjadi dasar review proposal Anda."
+        />
 
-        <div className="mt-4 grid grid-cols-1 gap-4 ps-6 sm:grid-cols-2 sm:ps-7">
-          {/* Tema Penelitian */}
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="tema_penelitian_id"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              Tema Penelitian <span className="text-danger">*</span>
-            </label>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField
+            htmlFor="tema_penelitian_id"
+            label="Tema penelitian"
+            required
+            error={!isLanjut ? errors.tema_penelitian_id : undefined}
+            className="sm:col-span-2"
+          >
             {isLanjut ? (
-              <div className="mt-1.5 rounded-lg border border-line bg-subtle px-3 py-2 text-xs text-secondary">
-                <span className="font-semibold text-ink">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-sm text-secondary">
+                <span className="min-w-0 font-semibold text-ink">
                   {temaOptions.find((t) => String(t.id) === String(formData.tema_penelitian_id))?.nama_tema ||
-                    `Mengikuti Tema ${prerequisiteStage} Sebelumnya`}
+                    `Mengikuti tema ${prerequisiteStage} sebelumnya`}
                 </span>
-                <span className="ml-2 text-muted italic">
-                  (Terkunci otomatis mengikuti tema {prerequisiteStage} pada jalur LANJUT)
-                </span>
+                <span className="shrink-0 text-xs text-muted">Mengikuti tema {prerequisiteStage}</span>
               </div>
             ) : (
-              <div className="mt-1.5">
+              <div>
                 <CustomSelect
                   id="tema_penelitian_id"
                   name="tema_penelitian_id"
                   value={formData.tema_penelitian_id || ''}
                   onChange={(val) => onChange('tema_penelitian_id', val)}
-                  disabled={disabled || readOnly}
+                  disabled={locked}
                   hasError={Boolean(errors.tema_penelitian_id)}
-                  className={readOnly ? "[&_button:disabled]:bg-white" : undefined}
+                  className={readOnly ? '[&_button:disabled]:bg-white' : undefined}
                   options={[
                     { value: '', label: `-- Pilih Tema Penelitian ${stage} --` },
-                    ...temaOptions.map((t) => ({
-                      value: String(t.id),
-                      label: t.nama_tema,
-                    })),
+                    ...temaOptions.map((t) => ({ value: String(t.id), label: t.nama_tema })),
                   ]}
                   placeholder={`-- Pilih Tema Penelitian ${stage} --`}
                 />
-                {errors.tema_penelitian_id && (
-                  <p className="mt-1 text-xs font-medium text-danger">
-                    {errors.tema_penelitian_id}
-                  </p>
-                )}
               </div>
             )}
-          </div>
+          </FormField>
 
-          {/* Judul Penelitian ISCP */}
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="judul_penelitian"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              Judul Penelitian {stage} <span className="text-danger">*</span>
-            </label>
+          <FormField
+            htmlFor="judul_penelitian"
+            label={`Judul penelitian ${stage}`}
+            required
+            error={errors.judul_penelitian}
+            className="sm:col-span-2"
+          >
             <textarea
               id="judul_penelitian"
               name="judul_penelitian"
               rows={3}
               required
-              disabled={disabled || readOnly}
+              disabled={locked}
               value={formData.judul_penelitian || ''}
               onChange={handleTextChange}
               placeholder={`Tuliskan judul usulan ${stage} Anda secara jelas dan spesifik (minimal 5 karakter)...`}
-              className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden ${
-                errors.judul_penelitian
-                  ? 'border-danger focus:ring-2 focus:ring-danger/20'
-                  : 'border-line focus:border-brand focus:ring-2 focus:ring-brand/20'
-              } ${fieldColor}`}
+              className={fieldClass(errors.judul_penelitian, fieldColor)}
             />
-            {errors.judul_penelitian && (
-              <p className="mt-1 text-xs font-medium text-danger">
-                {errors.judul_penelitian}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          {/* Objek Penelitian */}
-          <div>
-            <label
-              htmlFor="objek_penelitian"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              Objek Penelitian / Mitra {stage === 'TA' && <span className="text-danger">*</span>}
-            </label>
+          <FormField htmlFor="objek_penelitian" label="Objek penelitian / mitra" required={stage === 'TA'}>
             <input
               id="objek_penelitian"
               name="objek_penelitian"
               type="text"
-              disabled={disabled || readOnly}
+              disabled={locked}
               value={formData.objek_penelitian || ''}
               onChange={handleTextChange}
               placeholder="Contoh: PT Telkom Akses / Sistem Inventaris"
-              className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden border-line focus:border-brand focus:ring-2 focus:ring-brand/20 ${
-                fieldColor
-              }`}
+              className={fieldClass(false, fieldColor)}
             />
-          </div>
+          </FormField>
 
-          {/* Lokasi Penelitian */}
-          <div>
-            <label
-              htmlFor="lokasi_penelitian"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              Lokasi Penelitian {stage === 'TA' && <span className="text-danger">*</span>}
-            </label>
+          <FormField htmlFor="lokasi_penelitian" label="Lokasi penelitian" required={stage === 'TA'}>
             <input
               id="lokasi_penelitian"
               name="lokasi_penelitian"
               type="text"
-              disabled={disabled || readOnly}
+              disabled={locked}
               value={formData.lokasi_penelitian || ''}
               onChange={handleTextChange}
               placeholder="Contoh: Semarang / Remote"
-              className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden border-line focus:border-brand focus:ring-2 focus:ring-brand/20 ${
-                fieldColor
-              }`}
+              className={fieldClass(false, fieldColor)}
             />
-          </div>
+          </FormField>
         </div>
       </section>
 
-      {/* ============================================================ */}
-      {/* SEKSI 3: Prasyarat Akademik                                  */}
-      {/* ============================================================ */}
-      <section
-        aria-labelledby="section-akademik-heading"
-        className="rounded-xl border border-line bg-white p-5 shadow-2xs"
-      >
-        <div className="flex items-center gap-1 border-b border-line pb-3 sm:gap-2">
-          <IconAcademicCap className="size-5 shrink-0 text-brand" />
-          <h3 id="section-akademik-heading" className="text-sm font-bold text-ink sm:text-base">
-            Prasyarat Akademik & Nilai Mahasiswa
-          </h3>
-        </div>
+      {/* SEKSI 3: Prasyarat akademik */}
+      <section aria-labelledby="section-akademik-heading" className="pt-7">
+        <SectionHeader
+          id="section-akademik-heading"
+          number={3}
+          title="Prasyarat akademik & nilai"
+          description="Isi sesuai data akademik Anda saat ini."
+        />
 
-        <div className="mt-4 grid grid-cols-1 gap-4 ps-6 sm:grid-cols-2 sm:ps-7">
-          {/* IPK Saat Pengajuan */}
-          <div>
-            <label
-              htmlFor="ipk_saat_pengajuan"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              IPK Terakhir Saat Pengajuan <span className="text-danger">*</span>
-            </label>
-            <input
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField htmlFor="ipk_saat_pengajuan" label="IPK terakhir saat pengajuan" required error={errors.ipk_saat_pengajuan}>
+            <NumberInput
               id="ipk_saat_pengajuan"
               name="ipk_saat_pengajuan"
-              type="number"
               step="0.01"
               min="0"
               max="4"
-              required
-              disabled={disabled || readOnly}
+              suffix="dari 4.00"
+              placeholder="Contoh: 3.45"
+              disabled={locked}
               value={formData.ipk_saat_pengajuan ?? ''}
               onChange={handleNumberChange}
-              placeholder="Contoh: 3.45"
-              className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden ${
-                errors.ipk_saat_pengajuan
-                  ? 'border-danger focus:ring-2 focus:ring-danger/20'
-                  : 'border-line focus:border-brand focus:ring-2 focus:ring-brand/20'
-              } ${fieldColor}`}
+              hasError={errors.ipk_saat_pengajuan}
+              surface={fieldColor}
             />
-            {errors.ipk_saat_pengajuan && (
-              <p className="mt-1 text-xs font-medium text-danger">
-                {errors.ipk_saat_pengajuan}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          {/* SKS Kumulatif Lulus */}
-          <div>
-            <label
-              htmlFor="jumlah_sks_saat_pengajuan"
-              className="block text-xs font-semibold text-ink sm:text-sm"
-            >
-              Jumlah SKS Lulus Saat Pengajuan <span className="text-danger">*</span>
-            </label>
-            <input
+          <FormField
+            htmlFor="jumlah_sks_saat_pengajuan"
+            label="Jumlah SKS lulus saat pengajuan"
+            required
+            error={errors.jumlah_sks_saat_pengajuan}
+          >
+            <NumberInput
               id="jumlah_sks_saat_pengajuan"
               name="jumlah_sks_saat_pengajuan"
-              type="number"
               min="0"
               max="200"
-              required
-              disabled={disabled || readOnly}
+              suffix="SKS"
+              placeholder="Contoh: 110"
+              disabled={locked}
               value={formData.jumlah_sks_saat_pengajuan ?? ''}
               onChange={handleNumberChange}
-              placeholder="Contoh: 110"
-              className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden ${
-                errors.jumlah_sks_saat_pengajuan
-                  ? 'border-danger focus:ring-2 focus:ring-danger/20'
-                  : 'border-line focus:border-brand focus:ring-2 focus:ring-brand/20'
-              } ${fieldColor}`}
+              hasError={errors.jumlah_sks_saat_pengajuan}
+              surface={fieldColor}
             />
-            {errors.jumlah_sks_saat_pengajuan && (
-              <p className="mt-1 text-xs font-medium text-danger">
-                {errors.jumlah_sks_saat_pengajuan}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          {/* Radio Pilihan Memiliki Nilai D atau E */}
-          <div className="sm:col-span-2">
-            <span className="block text-xs font-semibold text-ink sm:text-sm mb-2">
-              Apakah Anda memiliki Mata Kuliah dengan Nilai D atau E? <span className="text-danger">*</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-ink sm:text-sm">
-                <input
-                  type="radio"
-                  name="memiliki_nilai_de"
-                  checked={formData.memiliki_nilai_de === false}
-                  onChange={() => handleBooleanChange('memiliki_nilai_de', false)}
-                  disabled={disabled || readOnly}
-                  className="size-4 shrink-0 text-brand focus:ring-brand"
-                />
-                <span>Tidak Ada (Bersih)</span>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-ink sm:text-sm">
-                <input
-                  type="radio"
-                  name="memiliki_nilai_de"
-                  checked={formData.memiliki_nilai_de === true}
-                  onChange={() => handleBooleanChange('memiliki_nilai_de', true)}
-                  disabled={disabled || readOnly}
-                  className="size-4 shrink-0 text-brand focus:ring-brand"
-                />
-                <span>Ya, Ada Nilai D / E</span>
-              </label>
+          <fieldset className="sm:col-span-2">
+            <legend className="text-xs font-semibold text-secondary">
+              Apakah Anda memiliki mata kuliah dengan nilai D atau E? <span className="text-danger">*</span>
+            </legend>
+            <div className="mt-2 flex flex-wrap items-center gap-x-8 gap-y-2">
+              {[
+                { value: false, label: 'Tidak ada' },
+                { value: true, label: 'Ya, ada nilai D / E' },
+              ].map(({ value, label }) => (
+                <label key={label} className="flex cursor-pointer items-center gap-2.5 text-sm text-ink has-disabled:cursor-not-allowed">
+                  <input
+                    type="radio"
+                    name="memiliki_nilai_de"
+                    checked={formData.memiliki_nilai_de === value}
+                    onChange={() => handleBooleanChange('memiliki_nilai_de', value)}
+                    disabled={disabled || readOnly}
+                    className="size-4 shrink-0 text-brand focus:ring-brand"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
             </div>
             {errors.memiliki_nilai_de && (
-              <p className="mt-1 text-xs font-medium text-danger">
-                {errors.memiliki_nilai_de}
-              </p>
+              <p className="mt-1 text-xs font-medium text-danger">{errors.memiliki_nilai_de}</p>
             )}
-          </div>
+          </fieldset>
 
-          {/* Textarea Daftar MK Nilai D/E (bila memilih Ya) */}
           {formData.memiliki_nilai_de === true && (
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="daftar_mk_nilai_de"
-                className="block text-xs font-semibold text-ink sm:text-sm"
-              >
-                Daftar Mata Kuliah Nilai D / E <span className="text-danger">*</span>
-              </label>
+            <FormField
+              htmlFor="daftar_mk_nilai_de"
+              label="Daftar mata kuliah nilai D / E"
+              required
+              error={errors.daftar_mk_nilai_de}
+              className="sm:col-span-2"
+            >
               <textarea
                 id="daftar_mk_nilai_de"
                 name="daftar_mk_nilai_de"
                 rows={2}
                 required
-                disabled={disabled || readOnly}
+                disabled={locked}
                 value={formData.daftar_mk_nilai_de || ''}
                 onChange={handleTextChange}
                 placeholder="Sebutkan mata kuliah dan nilai yang diperoleh (contoh: Basis Data Lanjut (D))..."
-                className={`mt-1.5 w-full rounded-lg border px-3 py-2 text-sm text-ink placeholder:text-xs placeholder:text-muted transition focus:outline-hidden ${
-                  errors.daftar_mk_nilai_de
-                    ? 'border-danger focus:ring-2 focus:ring-danger/20'
-                    : 'border-line focus:border-brand focus:ring-2 focus:ring-brand/20'
-                } ${fieldColor}`}
+                className={fieldClass(errors.daftar_mk_nilai_de, fieldColor)}
               />
-              {errors.daftar_mk_nilai_de && (
-                <p className="mt-1 text-xs font-medium text-danger">
-                  {errors.daftar_mk_nilai_de}
-                </p>
-              )}
-            </div>
+            </FormField>
           )}
         </div>
       </section>
     </div>
+  );
+}
+
+/** Kolom angka dengan satuan di sisi kanan. */
+function NumberInput({ suffix, hasError, surface, ...inputProps }) {
+  return (
+    <div className="relative">
+      <input type="number" required {...inputProps} className={`${fieldClass(hasError, surface)} pr-20`} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-muted">
+        {suffix}
+      </span>
+    </div>
+  );
+}
+
+/** Satu pilihan jalur topik. `unavailable` meredupkan kartu; `disabled` mematikan klik. */
+function TopicRouteOption({ selected, unavailable, disabled, onSelect, title, badge, description }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
+        selected ? 'border-brand bg-brand-soft/60' : 'border-line bg-white hover:bg-subtle/60'
+      } ${unavailable ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${
+          selected ? 'border-brand bg-brand text-white' : 'border-slate-300'
+        }`}
+      >
+        {selected && <IconCheck className="size-3" />}
+      </span>
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+          {title}
+          {badge && (
+            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand-pressed">{badge}</span>
+          )}
+        </span>
+        <span className="mt-0.5 block text-xs text-secondary">{description}</span>
+      </span>
+    </button>
   );
 }

@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
 import ErrorBanner from '../../common/ErrorBanner.jsx';
-import { IconAcademicCap, IconArrowRight, IconBriefcase, IconCheck, IconClipboardCheck, IconClock, IconCube, IconDocumentText, IconLockClosed, IconUsers } from '../../common/Icons.jsx';
+import { IconAcademicCap, IconBriefcase, IconCheck, IconClipboardCheck, IconClock, IconCube, IconDocumentText, IconLockClosed, IconUsers } from '../../common/Icons.jsx';
 import { formatDateTime } from '../../../utils/bimbinganFormat.js';
-import { dashboardGuidancePath, dashboardGuidanceSessions, GUIDANCE_COMPLETION_LABELS, STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
+import { dashboardGuidanceSessions, GUIDANCE_COMPLETION_LABELS, STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
 import { DashboardHeading, dashboardPanelClass } from './DashboardOverview.jsx';
 
 const stepTone = {
-  completed: 'border-brand bg-brand text-white',
-  current: 'border-brand bg-brand text-white',
-  pending: 'border-line bg-white text-muted',
+  completed: 'bg-brand text-white',
+  current: 'border-2 border-brand bg-white',
+  pending: 'border-2 border-line bg-white',
 };
 
 const stepStatusTone = {
@@ -18,11 +18,7 @@ const stepStatusTone = {
 };
 
 const stepIcons = { KP: IconBriefcase, ISCP: IconCube, TA: IconAcademicCap };
-const stepRail = {
-  completed: 'after:bg-brand',
-  current: 'after:bg-[linear-gradient(to_bottom,var(--color-brand)_55%,var(--color-line)_55%)] @min-[600px]/journey:after:bg-[linear-gradient(to_right,var(--color-brand)_55%,var(--color-line)_55%)]',
-  pending: 'after:bg-line',
-};
+const stepRail = { completed: 'after:bg-brand', current: 'after:bg-line', pending: 'after:bg-line' };
 
 export function DashboardAcademicSteps({ steps, loading }) {
   const currentIndex = steps.findIndex(({ state }) => state === 'current');
@@ -38,13 +34,14 @@ export function DashboardAcademicSteps({ steps, loading }) {
           return (
           <li key={code} aria-current={state === 'current' ? 'step' : undefined}
             className={`relative flex min-w-0 gap-2.5 @min-[600px]/journey:flex-col @min-[600px]/journey:gap-3.5
-              after:absolute after:top-4.5 after:left-4.5 after:h-[calc(100%+var(--journey-gap))] after:w-0.5
-              after:-translate-x-1/2 last:after:hidden @min-[600px]/journey:after:left-1/2 @min-[600px]/journey:after:h-0.5
+              after:absolute after:top-2.5 after:left-2.5 after:h-[calc(100%+var(--journey-gap))] after:w-0.5
+              after:-translate-x-1/2 last:after:hidden @min-[600px]/journey:after:top-[9px] @min-[600px]/journey:after:h-0.5
               @min-[600px]/journey:after:w-[calc(100%+var(--journey-gap))] @min-[600px]/journey:after:translate-x-0 ${stepRail[state]}`}>
             <span aria-hidden="true"
-              className={`relative z-10 grid size-9 shrink-0 place-items-center self-start rounded-full border-2
-                text-sm font-bold ring-4 ring-white @min-[600px]/journey:self-center ${stepTone[state]}`}>
-              {state === 'completed' ? <IconCheck /> : index + 1}
+              className={`relative z-10 grid size-5 shrink-0 place-items-center self-start rounded-full
+                ring-4 ring-white ${stepTone[state]}`}>
+              {state === 'completed' ? <IconCheck className="size-3" />
+                : state === 'current' && <span className="size-2 rounded-full bg-brand" />}
             </span>
             <div className={`flex min-w-0 flex-1 flex-col items-start gap-3 rounded-xl border p-2.5
               @min-[600px]/journey:px-2 @min-[740px]/journey:p-4 ${state === 'current' ? 'border-brand/25 bg-brand-soft' : 'border-line bg-white'}`}>
@@ -75,7 +72,6 @@ export function DashboardAcademicSteps({ steps, loading }) {
 export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
   const { count, target } = dashboardGuidanceSessions(progress.data, proof.data);
   const completion = GUIDANCE_COMPLETION_LABELS[proof.data?.status];
-  const destination = guidance ? dashboardGuidancePath(stage, guidance.id) : null;
   const rows = guidance ? [
     { label: 'Dosen Pembimbing', Icon: IconAcademicCap, value: guidance.pembimbing.dosen.nama_lengkap },
     { label: 'Sesi Tervalidasi', Icon: IconClipboardCheck,
@@ -111,8 +107,7 @@ export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
               </div>
             ))}
           </dl>
-          <div className="mt-4 grid min-w-0 items-center gap-3 border-t border-line pt-4
-            @min-[432px]/guidance:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="mt-4 min-w-0 border-t border-line pt-4">
             <div className="flex min-w-0 items-start gap-2.5">
               <IconDocumentText className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0">
@@ -122,12 +117,6 @@ export function DashboardGuidance({ stage, guidance, progress, proof, state }) {
                 </p>
               </div>
             </div>
-            <Link to={destination}
-              className="inline-flex w-fit max-w-full items-center gap-2 whitespace-nowrap rounded-xl bg-brand-soft px-3 py-2.5
-                text-xs font-semibold @min-[540px]/guidance:text-sm text-brand-pressed hover:bg-brand/15
-                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-              Buka Bimbingan <IconArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </Link>
           </div>
           {failures.length > 0 && <div className="mt-3">
             <ErrorBanner title="Data bimbingan belum lengkap" message="Progres atau status penyelesaian belum dapat diperbarui."

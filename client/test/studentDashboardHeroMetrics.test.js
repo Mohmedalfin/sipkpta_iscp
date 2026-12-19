@@ -36,7 +36,7 @@ test('kartu sesi menampilkan rasio dan progress bar saat bimbingan aktif', () =>
   }));
   assert.match(html, /role="progressbar"/);
   assert.match(html, /6 \/ 8/);
-  assert.match(html, /ISCP \(Lanjut\)/);
+  assert.match(html, />Lanjut</);
   assert.match(html, /bg-brand-soft/);
 });
 

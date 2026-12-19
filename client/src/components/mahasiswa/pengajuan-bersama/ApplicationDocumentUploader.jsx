@@ -5,10 +5,10 @@ import {
   IconCheckCircle,
   IconDocumentText,
   IconEye,
-  IconInformationCircle,
   IconSpinner,
 } from '../../common/Icons.jsx';
 import { useToast } from '../../../context/ToastContext.jsx';
+import { SectionHeader } from './ApplicationFormParts.jsx';
 
 const PdfPreview = lazy(() => import('../../common/PdfPreview.jsx'));
 
@@ -38,6 +38,9 @@ function formatUploadDate(isoString) {
 /**
  * Ekstraksi kode jenis dari berbagai format relasi backend Prisma
  */
+const secondaryActionClass =
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs transition hover:bg-subtle focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50';
+
 function extractDocCode(doc) {
   return (
     doc?.persyaratan_pengajuan?.jenis_dokumen?.kode_jenis ||
@@ -53,6 +56,7 @@ function extractDocCode(doc) {
  * Selaras dengan KpDocumentUploader (layout, badges, visual hierarchy, dan disabled state)
  * 
  * @param {object} props
+ * @param {number} [props.sectionNumber] - Nomor bagian pada judul; kosong bila tidak berada dalam formulir bernomor
  * @param {number|string|null} [props.pengajuanId] - ID pengajuan aktif (wajib ada untuk upload)
  * @param {Array} props.requirements - Daftar persyaratan dokumen aktif
  * @param {Array} props.dokumenList - Daftar berkas dokumen pengajuan yang sudah ada
@@ -61,6 +65,15 @@ function extractDocCode(doc) {
  * @param {boolean} [props.editable] - Apakah berkas dapat diunggah/diubah
  * @param {boolean} [props.disabled] - Nonaktifkan interaksi saat simpan/submit
  */
+/** Berkas terkini untuk satu jenis dokumen; jatuh ke versi apa pun bila tidak ada yang bertanda terkini. */
+function findUploadedDoc(dokumenList, kodeJenis) {
+  return (
+    dokumenList.find((d) => extractDocCode(d) === kodeJenis && d.is_terkini !== false) ||
+    dokumenList.find((d) => extractDocCode(d) === kodeJenis) ||
+    null
+  );
+}
+
 export default function ApplicationDocumentUploader({
   stage = 'ISCP',
   downloadDocument,
@@ -72,6 +85,7 @@ export default function ApplicationDocumentUploader({
   onDownload,
   editable = true,
   disabled = false,
+  sectionNumber,
 }) {
   const toast = useToast();
   const [uploadingKode, setUploadingKode] = useState(null);
@@ -204,45 +218,46 @@ export default function ApplicationDocumentUploader({
     });
   };
 
+  const mandatory = requirements.filter((req) => req.is_wajib);
+  const mandatoryUploaded = mandatory.filter(
+    (req) => findUploadedDoc(dokumenList, req.jenis_dokumen?.kode_jenis),
+  ).length;
+
   return (
     <section
       aria-labelledby="section-dokumen-heading"
-      className="rounded-xl border border-line bg-white p-5 shadow-2xs"
+      className="rounded-xl border border-line bg-white p-5 shadow-2xs sm:p-7"
     >
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <div className="flex items-center gap-1 sm:gap-2">
-          <IconDocumentText className="size-5 shrink-0 text-brand" />
-          <h3 id="section-dokumen-heading" className="text-sm font-bold text-ink sm:text-base">
-            Dokumen Persyaratan {stage}
-          </h3>
-        </div>
-        <span className="text-xs text-muted">Format PDF{stage === 'ISCP' && ' (Maks. 10 MB)'}</span>
-      </div>
-
-
-      <div className="mt-5 space-y-4 ps-6 sm:ps-7">
-        {editable && !pengajuanId && requirements.length > 0 && (
-          <p className="text-xs text-secondary">
-            Simpan formulir sebagai draf terlebih dahulu untuk mulai mengunggah berkas persyaratan.
-          </p>
+      <SectionHeader
+        id="section-dokumen-heading"
+        number={sectionNumber}
+        title={`Dokumen persyaratan ${stage}`}
+        description="Unggah berkas dalam format PDF."
+        aside={mandatory.length > 0 && (
+          <span className="shrink-0 rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-secondary">
+            {mandatoryUploaded} dari {mandatory.length} wajib terunggah
+          </span>
         )}
-        {requirements.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-secondary">
-            Konfigurasi dokumen persyaratan {stage} belum disiapkan untuk periode ini.
-          </div>
-        ) : (
-          requirements.map((req, idx) => {
+      />
+
+      {editable && !pengajuanId && requirements.length > 0 && (
+        <p className="mt-4 rounded-xl bg-brand-soft/60 px-4 py-2.5 text-xs text-secondary">
+          Simpan formulir sebagai draf terlebih dahulu untuk mulai mengunggah berkas persyaratan.
+        </p>
+      )}
+
+      {requirements.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-secondary">
+          Konfigurasi dokumen persyaratan {stage} belum disiapkan untuk periode ini.
+        </div>
+      ) : (
+        <ul className="mt-2 divide-y divide-line">
+          {requirements.map((req, idx) => {
             const kodeJenis = req.jenis_dokumen?.kode_jenis;
             const namaJenis = req.jenis_dokumen?.nama_jenis || kodeJenis;
             const isWajib = Boolean(req.is_wajib);
             const maxMb = req.jenis_dokumen?.maks_ukuran_mb || 10;
-
-            // Cari berkas terkini yang cocok
-            const uploadedDoc =
-              dokumenList.find((d) => extractDocCode(d) === kodeJenis && d.is_terkini !== false) ||
-              dokumenList.find((d) => extractDocCode(d) === kodeJenis) ||
-              null;
-
+            const uploadedDoc = findUploadedDoc(dokumenList, kodeJenis);
             const isUploading = uploadingKode === kodeJenis;
             const errorMsg = localErrors[kodeJenis];
             const nomorVersi =
@@ -256,17 +271,7 @@ export default function ApplicationDocumentUploader({
               : null;
 
             return (
-              <div
-                key={req.id || kodeJenis || idx}
-                className={`rounded-xl border p-4 transition-all sm:p-5 ${
-                  uploadedDoc
-                    ? 'border-line bg-emerald-50/25 shadow-2xs'
-                    : isWajib
-                    ? 'border-line bg-white'
-                    : 'border-dashed border-line bg-subtle/30'
-                }`}
-              >
-                {/* Hidden File Input */}
+              <li key={req.id || kodeJenis || idx} className="py-4">
                 <input
                   ref={(el) => {
                     fileInputRefs.current[kodeJenis] = el;
@@ -279,87 +284,54 @@ export default function ApplicationDocumentUploader({
                   aria-hidden="true"
                 />
 
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  {/* Kolom Info Berkas */}
-                  <div className="flex items-start gap-3 min-w-0">
-                    {uploadedDoc ? (
-                      <IconCheckCircle className="mt-0.5 size-5 shrink-0 text-emerald-600" />
-                    ) : (
-                      <IconDocumentText className="mt-0.5 size-5 shrink-0 text-muted" />
-                    )}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`grid size-8 shrink-0 place-items-center rounded-full ${
+                        uploadedDoc ? 'bg-emerald-50 text-emerald-600' : 'bg-subtle text-muted'
+                      }`}
+                    >
+                      {uploadedDoc ? <IconCheckCircle className="size-4" /> : <IconDocumentText className="size-4" />}
+                    </span>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-sm font-bold text-ink">
-                          {namaJenis}
-                        </h4>
-                        {isWajib ? (
-                          <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-danger border border-rose-200">
-                            Wajib
-                          </span>
-                        ) : (
-                          <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-secondary border border-line">
-                            Kondisional
-                          </span>
-                        )}
-                        {uploadedDoc ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                            <IconCheckCircle className="size-3 text-emerald-700" />
-                            Terunggah (v{nomorVersi})
-                          </span>
-                        ) : (
-                          <span className="rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-muted border border-line">
-                            Belum Diunggah
-                          </span>
-                        )}
-                      </div>
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
+                        {namaJenis}
+                        <span className={`text-xs font-medium ${isWajib ? 'text-danger' : 'text-secondary'}`}>
+                          {isWajib ? 'Wajib' : 'Kondisional'}
+                        </span>
+                      </p>
 
                       {uploadedDoc ? (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs">
-                            <IconDocumentText className="size-4 shrink-0 text-emerald-600" />
-                            <span className="max-w-[200px] truncate font-medium text-ink sm:max-w-xs" title={namaFile || `${namaJenis}.pdf`}>
-                              {namaFile || `${namaJenis}.pdf`}
-                            </span>
-                            {fileSizeMb && (
-                              <span className="border-l border-line pl-2 text-[11px] text-muted">
-                                {fileSizeMb} MB
-                              </span>
-                            )}
-                          </div>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-secondary">
+                          <span className="font-semibold text-emerald-700">Terunggah (v{nomorVersi})</span>
+                          <span className="max-w-[220px] truncate sm:max-w-xs" title={namaFile || `${namaJenis}.pdf`}>
+                            {namaFile || `${namaJenis}.pdf`}
+                          </span>
+                          {fileSizeMb && <span className="text-muted">{fileSizeMb} MB</span>}
                           {uploadedDoc.created_at && (
-                            <span className="text-[11px] text-muted">
-                              Diunggah: {formatUploadDate(uploadedDoc.created_at)}
-                            </span>
+                            <span className="text-muted">{formatUploadDate(uploadedDoc.created_at)}</span>
                           )}
-                        </div>
+                        </p>
                       ) : (
-                        <div className="mt-2 flex items-center gap-3 text-xs text-muted">
-                          <span>Format: <strong>PDF</strong></span>
-                          <span>•</span>
-                          <span>Maks: <strong>{maxMb} MB</strong></span>
-                        </div>
-                      )}
-
-                      {/* Catatan Pemeriksaan (jika ada catatan admin/reviewer) */}
-                      {uploadedDoc?.catatan_pemeriksaan && (
-                        <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                          <span className="font-semibold">Catatan Pemeriksa: </span>
-                          <span>{uploadedDoc.catatan_pemeriksaan}</span>
-                        </div>
-                      )}
-
-                      {/* Pesan Error Lokal */}
-                      {errorMsg && (
-                        <p className="mt-2 text-xs font-semibold text-danger">
-                          {errorMsg}
+                        <p className="mt-0.5 text-xs text-muted">
+                          <span className="font-medium">Belum Diunggah</span> · PDF, maks. {maxMb} MB
                         </p>
                       )}
+
+                      {uploadedDoc?.catatan_pemeriksaan && (
+                        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                          <span className="font-semibold">Catatan Pemeriksa: </span>
+                          {uploadedDoc.catatan_pemeriksaan}
+                        </p>
+                      )}
+
+                      {errorMsg && <p className="mt-2 text-xs font-semibold text-danger">{errorMsg}</p>}
                     </div>
                   </div>
 
-                  {/* Kolom Tombol Aksi */}
-                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                  <div className="flex flex-wrap items-center gap-2 pl-11 sm:shrink-0 sm:justify-end sm:pl-0">
                     {isUploading ? (
                       <span className="inline-flex items-center gap-2 rounded-lg bg-subtle px-3 py-2 text-xs font-medium text-secondary">
                         <IconSpinner className="size-4 animate-spin text-brand" />
@@ -370,30 +342,28 @@ export default function ApplicationDocumentUploader({
                         <button
                           type="button"
                           onClick={() => handleOpenPreview(uploadedDoc, namaJenis)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow-2xs transition hover:bg-subtle focus:outline-hidden cursor-pointer"
+                          className={secondaryActionClass}
                         >
                           <IconEye className="size-3.5 text-secondary" />
                           Pratinjau
                         </button>
-
                         <button
                           type="button"
                           onClick={() => onDownload(uploadedDoc.id, namaFile || `${namaJenis}.pdf`)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-secondary shadow-2xs transition hover:bg-subtle focus:outline-hidden cursor-pointer"
+                          className={secondaryActionClass}
                           title="Unduh berkas PDF"
                         >
-                          <IconArrowDownTray className="size-3.5" />
+                          <IconArrowDownTray className="size-3.5 text-secondary" />
                           Unduh
                         </button>
-
                         {editable && (
                           <button
                             type="button"
                             disabled={disabled || !pengajuanId}
                             onClick={() => handleTriggerPicker(kodeJenis)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs transition hover:bg-emerald-50 focus:outline-hidden disabled:opacity-50 cursor-pointer"
+                            className={secondaryActionClass}
                           >
-                            <IconArrowUpTray className="size-3.5 text-emerald-700" />
+                            <IconArrowUpTray className="size-3.5 text-secondary" />
                             Ganti Berkas
                           </button>
                         )}
@@ -404,7 +374,7 @@ export default function ApplicationDocumentUploader({
                           type="button"
                           disabled={disabled || !pengajuanId}
                           onClick={() => handleTriggerPicker(kodeJenis)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-hover focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <IconArrowUpTray className="size-3.5" />
                           Unggah
@@ -413,11 +383,11 @@ export default function ApplicationDocumentUploader({
                     )}
                   </div>
                 </div>
-              </div>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ul>
+      )}
 
       {/* Modal Pratinjau PDF Berkas */}
       {previewState.isOpen && (

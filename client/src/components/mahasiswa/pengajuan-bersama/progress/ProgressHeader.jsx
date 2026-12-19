@@ -1,4 +1,3 @@
-import applicationIllustration from '../../../../assets/enterprise-search-hero.webp';
 import {
   IconAcademicCap, IconArrowUpTray, IconBriefcase, IconCalendarClock,
 } from '../../../common/Icons.jsx';
@@ -26,7 +25,7 @@ export default function ProgressHeader({
   return (
     <section
       aria-label={ariaLabel}
-      className="group relative mt-3 sm:mt-4 overflow-visible rounded-xl border border-line bg-white p-4 sm:p-5 shadow-2xs transition-colors duration-150 hover:border-slate-300"
+      className="relative mt-3 sm:mt-4 overflow-visible rounded-xl border border-line bg-white p-4 sm:p-5 shadow-2xs transition-colors duration-150 hover:border-slate-300"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-1">
         <div className="flex items-start gap-3.5 min-w-0 flex-1">
@@ -91,34 +90,20 @@ export default function ProgressHeader({
           </div>
         </div>
 
-        <div className="relative w-full lg:max-w-md rounded-xl border border-slate-900/[0.06] bg-slate-50/75 p-3.5 sm:p-4 text-xs transition-colors group-hover:bg-slate-50">
-          <div className="pr-14 sm:pr-16 md:pr-20">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted flex items-center gap-1">
-              <IconAcademicCap className="size-3 text-muted shrink-0" />
-              <span>{topic.label}</span>
+        <div className="w-full text-xs lg:flex-[1.1] lg:border-l lg:border-line lg:pl-8">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted flex items-center gap-1">
+            <IconAcademicCap className="size-3 text-muted shrink-0" />
+            <span>{topic.label}</span>
+          </p>
+          <p className="mt-1 font-semibold text-ink leading-relaxed line-clamp-2" title={topic.title}>
+            &ldquo;{topic.title}&rdquo;
+          </p>
+          {topic.object && (
+            <p className="mt-1 text-[11px] text-muted flex items-center gap-1 truncate" title={topic.object}>
+              <IconBriefcase className="size-3 shrink-0" />
+              <span>{topic.object}</span>
             </p>
-            <p className="mt-1 font-semibold text-ink leading-relaxed line-clamp-2" title={topic.title}>
-              &ldquo;{topic.title}&rdquo;
-            </p>
-            {topic.object && (
-              <p className="mt-1 text-[11px] text-muted flex items-center gap-1 truncate" title={topic.object}>
-                <IconBriefcase className="size-3 shrink-0" />
-                <span>{topic.object}</span>
-              </p>
-            )}
-          </div>
-
-          <div className="absolute -top-4 -right-2 sm:-top-5 sm:-right-3 md:-top-6 md:-right-3.5 pointer-events-none select-none z-10">
-            <img
-              src={applicationIllustration}
-              alt=""
-              aria-hidden="true"
-              width="2048"
-              height="1248"
-              decoding="async"
-              className="w-16 sm:w-20 md:w-24 object-contain drop-shadow-xs motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-1"
-            />
-          </div>
+          )}
         </div>
       </div>
     </section>

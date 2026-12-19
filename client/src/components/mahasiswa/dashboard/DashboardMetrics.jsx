@@ -11,7 +11,7 @@ function StatusPill({ tone, children }) {
   const toneClass = tone === 'action' ? 'bg-amber-50 text-amber-800' : 'bg-brand-soft text-brand-pressed';
   const dotClass = tone === 'action' ? 'bg-amber-500' : 'bg-brand';
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${toneClass}`}>
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold ${toneClass}`}>
       <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dotClass}`} />
       <span className="min-w-0 wrap-break-word">{children}</span>
     </span>
@@ -21,17 +21,15 @@ function StatusPill({ tone, children }) {
 /** Anatomi seragam: header (ikon, label, slot chevron), baris nilai, lalu keterangan di dasar kartu. */
 function MetricCard({ title, icon: Icon, destination, pending, value, empty, extra, hint }) {
   return (
-    <article className={dashboardPanelClass + ' flex min-h-36 flex-col gap-3' +
+    <article className={dashboardPanelClass + ' group flex min-h-36 flex-col gap-3' +
       ' @min-[420px]/dashboard:last:col-span-2 @min-[660px]/dashboard:last:col-span-1'}>
       <div className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
-          <Icon className="size-4.5" />
-        </span>
-        <h2 className="min-w-0 flex-1 text-sm font-semibold text-ink">{title}</h2>
+        <Icon aria-hidden="true" className="size-6 shrink-0 text-brand" />
+        <h2 className="min-w-0 flex-1 text-sm text-secondary">{title}</h2>
         {destination && !pending && (
           <Link to={destination} aria-label={`Buka detail ${title.toLowerCase()}`}
-            className="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-secondary
-              hover:text-brand-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            className="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-secondary opacity-0 transition [@media(hover:none)]:opacity-100
+              group-hover:opacity-100 hover:text-brand-pressed focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             <IconChevronRight aria-hidden="true" />
           </Link>
         )}
@@ -40,8 +38,8 @@ function MetricCard({ title, icon: Icon, destination, pending, value, empty, ext
         {pending ? <span className="block h-6 w-24 max-w-full rounded bg-subtle motion-safe:animate-pulse" /> : (
           <>
             {typeof value === 'string' || empty
-              ? <p className={`wrap-break-word text-pretty leading-tight ${empty
-                ? 'text-base text-secondary' : 'text-2xl font-bold tabular-nums tracking-tight text-ink'}`}>{value}</p>
+              ? <p className={`wrap-break-word text-pretty leading-none ${empty
+                ? 'text-base leading-tight text-secondary' : 'text-[28px] font-bold tabular-nums tracking-tight text-ink'}`}>{value}</p>
               : value}
             {extra}
           </>
@@ -80,7 +78,15 @@ export default function DashboardMetrics({ dashboard }) {
       : { value: 'Belum dimulai', empty: true, hint: 'Belum ada bimbingan aktif' };
 
   const application = unavailable ? noData : hasActive
-    ? { value: type ? `${stage} (${type})` : stage, hint: guidance ? 'Bimbingan aktif' : row?.status ?? 'Pengajuan aktif' }
+    ? {
+      value: (
+        <p className="flex items-baseline gap-2 leading-none">
+          <span className="text-[28px] font-bold tracking-tight text-ink">{stage}</span>
+          {type && <span className="text-lg font-semibold text-secondary">{type}</span>}
+        </p>
+      ),
+      hint: guidance ? 'Bimbingan aktif' : row?.status ?? 'Pengajuan aktif',
+    }
     : { value: 'Belum ada', empty: true, hint: 'Belum ada pengajuan aktif' };
 
   const status = unavailable ? noData : {
