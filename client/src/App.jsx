@@ -15,7 +15,6 @@ import DokumenMahasiswaPage from './pages/mahasiswa/DokumenMahasiswaPage.jsx';
 import ProfilMahasiswaPage from './pages/mahasiswa/ProfilMahasiswaPage.jsx';
 import PengajuanKpPage from './pages/mahasiswa/PengajuanKpPage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
-import RunningPeriodStrip from './components/common/RunningPeriodStrip.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RoleUnavailablePage from './pages/RoleUnavailablePage.jsx';
 
@@ -37,6 +36,7 @@ const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/Verifik
 const ManajemenAkunPage = lazy(() => import('./pages/admin-prodi/ManajemenAkunPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
+const DashboardReviewerPage = lazy(() => import('./pages/reviewer/DashboardReviewerPage.jsx'));
 const DashboardPembimbingPage = lazy(() => import('./pages/pembimbing/DashboardPembimbingPage.jsx'));
 const PenyelesaianPembimbingPage = lazy(() => import('./pages/pembimbing/PenyelesaianPembimbingPage.jsx'));
 const ReviewProposalPage = lazy(() => import('./pages/reviewer/ReviewProposalPage.jsx'));
@@ -187,7 +187,7 @@ export default function App() {
       {/* Rute Ruang Kerja Dosen Reviewer */}
       <Route path="/reviewer" element={<ProtectedRoute role="REVIEWER"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/reviewer/dashboard" replace />} />
-        <Route path="dashboard" element={<><div className="mx-auto mb-4 max-w-7xl"><RunningPeriodStrip /></div><PlaceholderPage /></>} />
+        <Route path="dashboard" element={<DashboardReviewerPage />} />
         <Route path="review-kp" element={<ReviewerProposalRoute stage="KP" />} />
         <Route path="review-iscp" element={<ReviewerProposalRoute stage="ISCP" />} />
         <Route path="review-ta" element={<ReviewerProposalRoute stage="TA" />} />
