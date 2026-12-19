@@ -72,10 +72,10 @@ export function ReviewerScheduleStrip({ stages }) {
         </div>
       </div>
       {scheduled.length === stages.length
-        ? <ul className="grid min-w-0 flex-1 divide-line max-md:divide-y md:grid-cols-3 md:divide-x">
+        ? <ul className="grid min-w-0 flex-1 basis-[28rem] divide-line max-md:divide-y md:grid-cols-3 md:divide-x">
           {scheduled.map((stage) => <ScheduleSegment key={stage.code} stage={stage} />)}
         </ul>
-        : <p className="flex-1 self-center px-5 py-3.5 text-sm text-secondary">Jadwal review proposal belum dapat ditampilkan.</p>}
+        : <p className="flex-1 basis-[28rem] self-center px-5 py-3.5 text-sm text-secondary">Jadwal review proposal belum dapat ditampilkan.</p>}
     </section>
   );
 }

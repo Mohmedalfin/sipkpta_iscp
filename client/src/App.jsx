@@ -36,6 +36,7 @@ const VerifikasiPengajuanTaPage = lazy(() => import('./pages/admin-prodi/Verifik
 const ManajemenAkunPage = lazy(() => import('./pages/admin-prodi/ManajemenAkunPage.jsx'));
 const PenugasanReviewerIscpPage = lazy(() => import('./pages/kaprodi/PenugasanReviewerIscpPage.jsx'));
 const ManajemenPembimbingIscpPage = lazy(() => import('./pages/kaprodi/ManajemenPembimbingIscpPage.jsx'));
+const DashboardKaprodiPage = lazy(() => import('./pages/kaprodi/DashboardKaprodiPage.jsx'));
 const DashboardReviewerPage = lazy(() => import('./pages/reviewer/DashboardReviewerPage.jsx'));
 const DashboardPembimbingPage = lazy(() => import('./pages/pembimbing/DashboardPembimbingPage.jsx'));
 const PenyelesaianPembimbingPage = lazy(() => import('./pages/pembimbing/PenyelesaianPembimbingPage.jsx'));
@@ -167,7 +168,7 @@ export default function App() {
       {/* Rute Ruang Kerja Ketua Program Studi (Kaprodi) */}
       <Route path="/kaprodi" element={<ProtectedRoute role="KAPRODI"><AppShell /></ProtectedRoute>}>
         <Route index element={<Navigate to="/kaprodi/dashboard" replace />} />
-        <Route path="dashboard" element={<PlaceholderPage />} />
+        <Route path="dashboard" element={<DashboardKaprodiPage />} />
         <Route path="penugasan-reviewer" element={<AcademicWorkspace component={PenugasanReviewerPage} />} />
         <Route path="penugasan-reviewer/beban" element={<BebanReviewerPage />}>
           <Route path=":dosenId" element={<DetailPenugasanReviewerPage />} />

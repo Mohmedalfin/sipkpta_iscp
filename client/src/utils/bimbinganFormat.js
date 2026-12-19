@@ -14,6 +14,13 @@ function formatDate(value, formatter, suffix = '') {
 }
 
 export const formatShortDate = (value) => formatDate(value, shortDate);
+/** Rentang tanggal ringkas, mis. "3–24 Des 2026"; bagian yang sama (bulan, tahun) tidak diulang. */
+export function formatDateRange(from, to) {
+  const start = new Date(from);
+  const end = new Date(to);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '-';
+  return shortDate.formatRange(start, end);
+}
 export const formatFullDate = (value) => formatDate(value, fullDate);
 export const formatDateTime = (value) => formatDate(value, dateTime, ' WIB');
 
