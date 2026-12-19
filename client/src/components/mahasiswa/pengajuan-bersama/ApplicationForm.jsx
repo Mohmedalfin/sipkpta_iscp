@@ -1,6 +1,6 @@
 import { IconCheck } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import { FormField, SectionHeader, fieldClass } from './ApplicationFormParts.jsx';
+import { FormField, NumberInput, RadioChoiceGroup, SectionHeader, fieldClass } from './ApplicationFormParts.jsx';
 
 /**
  * Komponen Formulir Utama Pengajuan ISCP Mahasiswa
@@ -258,32 +258,19 @@ export default function ApplicationForm({
             />
           </FormField>
 
-          <fieldset className="sm:col-span-2">
-            <legend className="text-xs font-semibold text-secondary">
-              Apakah Anda memiliki mata kuliah dengan nilai D atau E? <span className="text-danger">*</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap items-center gap-x-8 gap-y-2">
-              {[
-                { value: false, label: 'Tidak ada' },
-                { value: true, label: 'Ya, ada nilai D / E' },
-              ].map(({ value, label }) => (
-                <label key={label} className="flex cursor-pointer items-center gap-2.5 text-sm text-ink has-disabled:cursor-not-allowed">
-                  <input
-                    type="radio"
-                    name="memiliki_nilai_de"
-                    checked={formData.memiliki_nilai_de === value}
-                    onChange={() => handleBooleanChange('memiliki_nilai_de', value)}
-                    disabled={disabled || readOnly}
-                    className="size-4 shrink-0 text-brand focus:ring-brand"
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-            {errors.memiliki_nilai_de && (
-              <p className="mt-1 text-xs font-medium text-danger">{errors.memiliki_nilai_de}</p>
-            )}
-          </fieldset>
+          <RadioChoiceGroup
+            name="memiliki_nilai_de"
+            legend="Apakah Anda memiliki mata kuliah dengan nilai D atau E?"
+            value={formData.memiliki_nilai_de}
+            onChange={(value) => handleBooleanChange('memiliki_nilai_de', value)}
+            options={[
+              { value: false, label: 'Tidak ada' },
+              { value: true, label: 'Ya, ada nilai D / E' },
+            ]}
+            disabled={locked}
+            error={errors.memiliki_nilai_de}
+            className="sm:col-span-2"
+          />
 
           {formData.memiliki_nilai_de === true && (
             <FormField
@@ -308,18 +295,6 @@ export default function ApplicationForm({
           )}
         </div>
       </section>
-    </div>
-  );
-}
-
-/** Kolom angka dengan satuan di sisi kanan. */
-function NumberInput({ suffix, hasError, surface, ...inputProps }) {
-  return (
-    <div className="relative">
-      <input type="number" required {...inputProps} className={`${fieldClass(hasError, surface)} pr-20`} />
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-muted">
-        {suffix}
-      </span>
     </div>
   );
 }
