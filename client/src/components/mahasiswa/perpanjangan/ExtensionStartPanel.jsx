@@ -7,6 +7,7 @@ import { EXTENSION_CHOICES, extensionErrorMessage, extensionRequirementsQuery } 
 import { buildDraftPayload, EXTENSION_INTEGRITY_STATEMENT, extensionChecklist, researchForm, validateResearch } from '../../../utils/perpanjangan.js';
 import ApplicationDocumentUploader from '../pengajuan-bersama/ApplicationDocumentUploader.jsx';
 import ApplicationEligibilityCard from '../pengajuan-bersama/ApplicationEligibilityCard.jsx';
+import { SectionHeader } from '../pengajuan-bersama/ApplicationFormParts.jsx';
 import ExtensionFormLayout from './ExtensionFormLayout.jsx';
 import ExtensionChoicePicker from './ExtensionChoicePicker.jsx';
 import ExtensionPreviousTopic from './ExtensionPreviousTopic.jsx';
@@ -44,12 +45,14 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
 
   return (
     <section aria-labelledby="perpanjangan-mulai" className="space-y-5">
-      <div className="rounded-xl border border-line bg-white p-5 shadow-2xs">
-        <h2 id="perpanjangan-mulai" className="text-sm font-bold text-ink sm:text-base">Pilih Jalur Perpanjangan</h2>
-        <p className="mt-1 mb-4 text-xs text-secondary">
-          Jalur ditetapkan saat draf dibuat. Perpanjangan pertama boleh memakai judul lama atau baru; perpanjangan
-          berikutnya wajib memakai judul dan proposal baru.
-        </p>
+      <div className="rounded-xl border border-line bg-white p-5 shadow-2xs sm:p-7">
+        <SectionHeader
+          id="perpanjangan-mulai"
+          number={1}
+          title="Pilih jalur perpanjangan"
+          description="Jalur ditetapkan saat draf dibuat. Perpanjangan pertama boleh memakai judul lama atau baru; perpanjangan berikutnya wajib memakai judul dan proposal baru."
+        />
+        <div className="mt-4" />
         <ExtensionChoicePicker allowed={eligibility.allowedTopicChoices} reasons={eligibility.topicChoiceReasons}
           value={choice} onChange={setChoice} disabled={createDraft.isPending} />
       </div>
@@ -66,7 +69,7 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
             canSubmit={false} submitLabel={`Kirim Perpanjangan ${stage}`} />
         }>
           <ExtensionResearchForm stage={stage} form={form} errors={errors} onChange={handleChange}
-            themes={requirements.data?.themes} disabled={createDraft.isPending || !canSave} />
+            themes={requirements.data?.themes} disabled={createDraft.isPending || !canSave} sectionNumber={2} />
           {requirements.isPending && (
             <p role="status" className="rounded-xl border border-line bg-white p-5 text-sm text-secondary">
               Memuat persyaratan berkas...
@@ -74,13 +77,14 @@ export default function ExtensionStartPanel({ stage, eligibility, createDraft })
           )}
           {canSave && (
             <ApplicationDocumentUploader stage={`Perpanjangan ${stage}`} requirements={rules}
-              editable disabled />
+              editable disabled sectionNumber={3} />
           )}
         </ExtensionFormLayout>
       ) : (
         <>
           <ExtensionPreviousTopic stage={stage} title={eligibility.previousTopic?.title}
-            object={eligibility.previousTopic?.object} proposalName={eligibility.previousProposal?.fileName} />
+            object={eligibility.previousTopic?.object} proposalName={eligibility.previousProposal?.fileName}
+            sectionNumber={2} />
 
           <div className="flex justify-end">
             <button type="button" onClick={handleCreate} disabled={createDraft.isPending || !canSave}

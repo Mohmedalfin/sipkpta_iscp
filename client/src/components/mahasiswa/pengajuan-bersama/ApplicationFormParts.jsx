@@ -1,3 +1,5 @@
+import { IconCheck } from '../../common/Icons.jsx';
+
 /**
  * Bagian kecil yang dipakai bersama oleh formulir dan pengunggah dokumen pengajuan.
  * Hanya presentasi: tidak menyimpan state maupun memanggil API.
@@ -119,5 +121,53 @@ export function RadioChoiceGroup({ name, legend, hint, value, options, onChange,
       </div>
       {error && <p className="mt-1 text-xs font-medium text-danger">{error}</p>}
     </fieldset>
+  );
+}
+
+/**
+ * Kartu pilihan tunggal (mis. jalur LANJUT/BARU). `unavailable` meredupkan kartu; `disabled` mematikan klik.
+ *
+ * @param {object} props
+ * @param {boolean} props.selected
+ * @param {boolean} [props.unavailable]
+ * @param {boolean} [props.disabled]
+ * @param {boolean} [props.radio] - Pakai semantik `radio` (di dalam `radiogroup`); bawaan `aria-pressed`
+ * @param {Function} props.onSelect
+ * @param {import('react').ReactNode} props.title
+ * @param {string} [props.badge]
+ * @param {import('react').ReactNode} props.description
+ * @param {import('react').ReactNode} [props.note] - Keterangan tambahan, mis. alasan jalur tidak tersedia
+ */
+export function ChoiceCard({ selected, unavailable = false, disabled = false, radio = false, onSelect, title, badge, description, note }) {
+  const semantics = radio ? { role: 'radio', 'aria-checked': selected } : { 'aria-pressed': selected };
+  return (
+    <button
+      type="button"
+      {...semantics}
+      disabled={disabled}
+      onClick={onSelect}
+      className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+        selected ? 'border-brand bg-brand-soft/60' : 'border-line bg-white hover:bg-subtle/60'
+      } ${unavailable ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${
+          selected ? 'border-brand bg-brand text-white' : 'border-slate-300'
+        }`}
+      >
+        {selected && <IconCheck className="size-3" />}
+      </span>
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+          {title}
+          {badge && (
+            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand-pressed">{badge}</span>
+          )}
+        </span>
+        <span className="mt-0.5 block text-xs text-secondary">{description}</span>
+        {note && <span className="mt-2 block text-xs font-medium text-amber-800">{note}</span>}
+      </span>
+    </button>
   );
 }

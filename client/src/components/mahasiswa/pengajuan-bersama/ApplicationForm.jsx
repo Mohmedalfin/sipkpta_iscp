@@ -1,6 +1,7 @@
-import { IconCheck } from '../../common/Icons.jsx';
 import CustomSelect from '../../common/CustomSelect.jsx';
-import { FormField, NumberInput, RadioChoiceGroup, SectionHeader, fieldClass } from './ApplicationFormParts.jsx';
+import {
+  ChoiceCard, FormField, NumberInput, RadioChoiceGroup, SectionHeader, fieldClass,
+} from './ApplicationFormParts.jsx';
 
 /**
  * Komponen Formulir Utama Pengajuan ISCP Mahasiswa
@@ -80,7 +81,7 @@ export default function ApplicationForm({
         />
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TopicRouteOption
+          <ChoiceCard
             selected={isLanjut}
             unavailable={!canContinuation}
             disabled={locked || !canContinuation}
@@ -89,7 +90,7 @@ export default function ApplicationForm({
             badge="Disarankan"
             description={prerequisiteStage === 'KP' ? 'Melanjutkan penelitian dari Kerja Praktik.' : 'Melanjutkan penelitian dari ISCP.'}
           />
-          <TopicRouteOption
+          <ChoiceCard
             selected={!isLanjut}
             unavailable={!canStartNew}
             disabled={locked || !canStartNew}
@@ -296,38 +297,5 @@ export default function ApplicationForm({
         </div>
       </section>
     </div>
-  );
-}
-
-/** Satu pilihan jalur topik. `unavailable` meredupkan kartu; `disabled` mematikan klik. */
-function TopicRouteOption({ selected, unavailable, disabled, onSelect, title, badge, description }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
-        selected ? 'border-brand bg-brand-soft/60' : 'border-line bg-white hover:bg-subtle/60'
-      } ${unavailable ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 ${
-          selected ? 'border-brand bg-brand text-white' : 'border-slate-300'
-        }`}
-      >
-        {selected && <IconCheck className="size-3" />}
-      </span>
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-          {title}
-          {badge && (
-            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand-pressed">{badge}</span>
-          )}
-        </span>
-        <span className="mt-0.5 block text-xs text-secondary">{description}</span>
-      </span>
-    </button>
   );
 }
