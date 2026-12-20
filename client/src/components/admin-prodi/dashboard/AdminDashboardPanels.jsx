@@ -1,71 +1,103 @@
 import { Link } from 'react-router-dom';
-import { IconAcademicCap, IconArrowRight, IconCalendar, IconChartBar, IconChevronRight, IconClipboardCheck, IconClock,
-  IconDatabase, IconDocumentText, IconUsers } from '../../common/Icons.jsx';
-import ProgressBar from '../../common/ProgressBar.jsx';
-import { formatDateTime, formatGuidancePeriod } from '../../../utils/bimbinganFormat.js';
-import { adminQueueProgress, adminQueueTotal, formatQueueCount, priorityAdminQueue } from '../../../utils/adminDashboard.js';
+import { IconAcademicCap, IconArrowRight, IconCalendar, IconCheckCircle, IconChevronRight, IconClipboardCheck,
+  IconDatabase, IconExclamationTriangle, IconEdit, IconUsers } from '../../common/Icons.jsx';
+import { formatDateRange } from '../../../utils/bimbinganFormat.js';
+import { adminQueueSegments, adminQueueTotal, formatQueueCount, priorityAdminQueue } from '../../../utils/adminDashboard.js';
 import { STUDENT_STAGE_NAMES } from '../../../utils/studentDashboard.js';
 
-const scheduleLabels = {
-  DIBUKA: 'Pendaftaran dibuka', BELUM_DIBUKA: 'Belum dibuka', DITUTUP: 'Pendaftaran ditutup', NONAKTIF: 'Jadwal nonaktif',
-};
 const settingsPath = '/admin-prodi/pengaturan-akademik';
-
-const summaryGridClass = 'grid gap-3 @min-[520px]/admin-dashboard:grid-cols-2 @min-[900px]/admin-dashboard:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.25fr)]';
-const summaryCardClass = 'min-w-0 rounded-xl border border-line p-4';
-const panelClass = 'rounded-xl border border-line bg-white p-5';
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+const cardClass = 'min-w-0 rounded-xl border border-line bg-white p-4';
+/** Panel setinggi baris grid-nya; isinya mengisi ruang sehingga panel sejajar berakhir pada garis yang sama. */
+const panelClass = 'flex h-full min-w-0 flex-col rounded-xl border border-line bg-white p-5';
 
-function PanelHeading({ icon: Icon, children }) {
+function PanelHeading({ icon: Icon, children, hint }) {
   return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-      <Icon className="size-4.5 shrink-0 text-brand" aria-hidden="true" />{children}
-    </h2>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <Icon className="size-4.5 shrink-0 text-brand" aria-hidden="true" />{children}
+      </h2>
+      {hint && <p className="text-xs text-muted">{hint}</p>}
+    </div>
   );
 }
 
-function AdminDashboardWorkSummary({ period, allQueues, queues }) {
-  const priority = priorityAdminQueue(allQueues);
-  const total = adminQueueTotal(allQueues, 'perluDiperiksa');
-  const decisions = adminQueueTotal(queues, 'siapPutusan');
+function PanelLink({ to, children }) {
   return (
-    <article className={summaryCardClass + ' flex flex-col justify-center border-brand/20 bg-brand-soft'}>
-      <h2 className="text-xs font-medium text-brand-pressed">Fokus hari ini</h2>
-      <p className="mt-1 text-sm font-semibold leading-snug text-ink">
-        {priority ? `${priority.code} memiliki ${priority.work} pekerjaan yang bisa ditangani.`
-          : total === 0 && decisions === 0 ? 'Tidak ada pemeriksaan atau keputusan administratif yang menunggu.'
-            : 'Lihat ringkasan untuk mengetahui pekerjaan yang tersedia.'}
-      </p>
-      {priority ? <Link to={priority.to}
-        className={`mt-1.5 inline-flex min-h-6 items-center gap-1.5 self-start rounded text-xs font-semibold text-brand-pressed hover:underline ${focusRing}`}>
-        Buka antrean {priority.code} <IconArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
-      </Link> : <p className="mt-1.5 text-xs text-brand-pressed">
-        {period ? formatGuidancePeriod(period) : 'Periode akademik belum dipilih'}
-      </p>}
-    </article>
+    <Link to={to} className={`mt-auto inline-flex min-h-6 items-center gap-1 self-start rounded pt-3 text-xs font-semibold text-brand-pressed hover:underline ${focusRing}`}>
+      {children}<IconChevronRight className="size-3.5" aria-hidden="true" />
+    </Link>
   );
 }
 
-export function AdminDashboardSummary({ period, personalQueue, allQueues, queues }) {
+const SCHEDULE_PILL = {
+  OPEN: 'bg-emerald-50 text-emerald-700', UPCOMING: 'bg-brand-soft text-brand-pressed',
+  CLOSED: 'bg-subtle text-secondary', INACTIVE: 'bg-subtle text-secondary', NONE: 'bg-subtle text-secondary',
+};
+const SCHEDULE_PILL_TEXT = {
+  OPEN: 'Dibuka', UPCOMING: 'Belum dibuka', CLOSED: 'Ditutup', INACTIVE: 'Nonaktif', NONE: 'Belum dijadwalkan',
+};
+
+/** Jadwal pengajuan reguler per tahap dalam satu strip tipis. */
+export function AdminScheduleStrip({ views, ready }) {
+  return (
+    <section aria-label="Jadwal pengajuan reguler" className="grid rounded-xl border border-line bg-white @min-[1000px]/admin-dashboard:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3.5 @min-[1000px]/admin-dashboard:border-r @min-[1000px]/admin-dashboard:border-b-0">
+        <IconCalendar className="size-4.5 shrink-0 text-brand" aria-hidden="true" />
+        <div>
+          <p className="text-xs font-medium text-secondary">Jadwal</p>
+          <p className="text-base leading-tight font-bold text-ink">Pengajuan reguler</p>
+        </div>
+      </div>
+      <ul className="grid min-w-0 divide-line @max-[719px]/admin-dashboard:divide-y @min-[720px]/admin-dashboard:grid-cols-3 @min-[720px]/admin-dashboard:divide-x">
+        {views.map(({ code, schedule }) => (
+          <li key={code} className="min-w-0 px-4 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-ink">{code}</h3>
+              {schedule && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SCHEDULE_PILL[schedule.state]}`}>
+                {SCHEDULE_PILL_TEXT[schedule.state]}
+              </span>}
+            </div>
+            <p className="mt-1 text-xs font-semibold tabular-nums text-ink">
+              {schedule?.tanggalBuka ? formatDateRange(schedule.tanggalBuka, schedule.tanggalTutup) : '—'}
+            </p>
+            <p className={`text-xs ${schedule?.urgent ? 'font-semibold text-amber-700' : 'text-secondary'}`}>
+              {schedule ? (schedule.state === 'OPEN' ? `Tutup · ${schedule.label.toLowerCase()}` : schedule.label)
+                : ready ? 'Data belum tersedia' : 'Memuat jadwal'}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const summaryGridClass = 'grid gap-3 @min-[520px]/admin-dashboard:grid-cols-2 @min-[900px]/admin-dashboard:grid-cols-4';
+
+export function AdminDashboardSummary({ allQueues, students, lecturers }) {
+  const accounts = Number.isInteger(students?.aktif) && Number.isInteger(lecturers?.aktif) ? students.aktif + lecturers.aktif : undefined;
   const metrics = [
-    { title: 'Data diri perlu verifikasi', value: personalQueue.perluDiperiksa, Icon: IconUsers, description: 'Menunggu pemeriksaan' },
-    { title: 'Pengajuan perlu diperiksa', value: adminQueueTotal(queues, 'perluDiperiksa'), Icon: IconDocumentText, description: 'Berkas atau nilai' },
-    { title: 'Pengajuan siap diputuskan', value: adminQueueTotal(queues, 'siapPutusan'), Icon: IconClipboardCheck, description: 'Berkas dan nilai lengkap' },
+    { title: 'Perlu diperiksa', value: adminQueueTotal(allQueues, 'perluDiperiksa'), Icon: IconClipboardCheck,
+      hint: allQueues.map(({ code, perluDiperiksa }) => `${code} ${formatQueueCount(perluDiperiksa)}`).join(' · ') },
+    { title: 'Perlu perbaikan', value: adminQueueTotal(allQueues, 'perluPerbaikan'), Icon: IconEdit, hint: 'Menunggu perbaikan mahasiswa' },
+    { title: 'Sudah selesai', value: adminQueueTotal(allQueues, 'selesai'), Icon: IconCheckCircle,
+      hint: 'Data diri terverifikasi dan pengajuan ACC' },
+    { title: 'Akun aktif', value: accounts, Icon: IconUsers,
+      hint: accounts === undefined ? '' : `${students.aktif} mahasiswa · ${lecturers.aktif} dosen` },
   ];
   return (
     <section aria-label="Ringkasan pekerjaan dan antrean" className={summaryGridClass}>
-      {metrics.map(({ title, value, Icon, description }) => (
-        <article key={title} className={summaryCardClass + ' bg-white'}>
+      {metrics.map(({ title, value, Icon, hint }) => (
+        <article key={title} className={cardClass}>
           <h2 className="flex items-center gap-2 text-xs font-medium text-secondary">
             <Icon className="size-4.5 shrink-0 text-brand" aria-hidden="true" />{title}
           </h2>
           <p className="mt-2 text-[28px] font-bold leading-none tracking-tight text-ink tabular-nums wrap-anywhere">
             {formatQueueCount(value)}
           </p>
-          <p className="mt-1.5 text-xs text-muted">{value == null ? 'Data belum tersedia' : description}</p>
+          <p className="mt-1.5 text-xs text-muted">{value == null ? 'Data belum tersedia' : hint}</p>
         </article>
       ))}
-      <AdminDashboardWorkSummary period={period} allQueues={allQueues} queues={queues} />
     </section>
   );
 }
@@ -78,111 +110,140 @@ export function AdminDashboardSummarySkeleton() {
   );
 }
 
-const queueColumns = [
-  { key: 'perluDiperiksa', label: 'Perlu diperiksa' },
-  { key: 'perluPerbaikan', label: 'Menunggu perbaikan' },
-  { key: 'siapPutusan', label: 'Siap diputuskan' },
+const SEGMENTS = [
+  { key: 'perluDiperiksa', label: 'Perlu diperiksa', className: 'bg-amber-400' },
+  { key: 'perluPerbaikan', label: 'Perlu perbaikan', className: 'bg-rose-400' },
+  { key: 'selesai', label: 'Selesai', className: 'bg-emerald-500' },
 ];
 const queueSubtitles = { 'Data Diri': 'Verifikasi identitas mahasiswa', ...STUDENT_STAGE_NAMES };
 
-function QueueCount({ label, value }) {
-  const active = Number.isInteger(value) && value > 0;
+/** Satu bar bertumpuk: lebar tiap segmen sebanding dengan jumlahnya terhadap total antrean. */
+function QueueBar({ queue }) {
+  const segments = adminQueueSegments(queue);
+  if (!segments) return <p className="text-xs text-muted">{queue.total === 0 ? queue.progress.emptyText : 'Data belum tersedia.'}</p>;
+  const summary = SEGMENTS.map(({ key, label }) => `${label} ${segments[key]}`).join(', ');
   return (
-    <div className="flex flex-col justify-start">
-      <dt className="text-xs leading-tight text-secondary">{label}</dt>
-      <dd className={`order-first text-xl font-semibold tabular-nums ${value == null || active ? 'text-ink' : 'text-slate-300'}`}>
-        {formatQueueCount(value)}
-      </dd>
+    <div role="img" aria-label={`Komposisi antrean ${queue.code}: ${summary}`}
+      className="flex h-2 overflow-hidden rounded-full bg-subtle">
+      {SEGMENTS.map(({ key, className }) => segments[key] > 0 &&
+        <span key={key} className={className} style={{ width: `${(segments[key] / segments.base) * 100}%` }} />)}
     </div>
   );
 }
 
-function QueueProgress({ queue }) {
-  const { unit, doneLabel, emptyText } = queue.progress;
-  const ratio = adminQueueProgress(queue);
-  if (ratio === null) return <p className="text-xs text-muted">{queue.total === 0 ? emptyText : 'Data belum tersedia.'}</p>;
-  const summary = `${formatQueueCount(queue.selesai)} dari ${formatQueueCount(queue.total)} ${unit} ${doneLabel}`;
+function QueueCaption({ queue }) {
+  const { unit, doneLabel } = queue.progress;
+  const ready = Number.isInteger(queue.siapPutusan) && queue.siapPutusan > 0 ? ` · ${queue.siapPutusan} siap diputuskan` : '';
   return (
-    <>
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="text-secondary">{summary}</span>
-        <span className="font-semibold tabular-nums text-ink">{Math.round(ratio * 100)}%</span>
-      </div>
-      <ProgressBar value={queue.selesai} max={queue.total} label={`Progres ${queue.code}`} valueText={summary} className="mt-1.5 h-1.5" />
-    </>
+    <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+      <span className="text-secondary">
+        {formatQueueCount(queue.perluDiperiksa)} diperiksa · {formatQueueCount(queue.perluPerbaikan)} perbaikan{ready}
+      </span>
+      <span className="text-muted tabular-nums">
+        {formatQueueCount(queue.selesai)} dari {formatQueueCount(queue.total)} {unit} {doneLabel}
+      </span>
+    </div>
   );
 }
 
-/** Antrean per tahap: jumlah pekerjaan, progres penyelesaian, dan tautan ke antrean dalam satu baris. */
+/** Antrean verifikasi: komposisi status per antrean dan tautan ke halaman kerjanya. */
 export function AdminDashboardQueues({ allQueues }) {
   const priorityCode = priorityAdminQueue(allQueues)?.code;
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-white" aria-label="Antrean kerja">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5">
-        <PanelHeading icon={IconChartBar}>Antrean kerja</PanelHeading>
-        <p className="text-xs text-muted">Perlu diperiksa, menunggu perbaikan, dan progres per tahap</p>
-      </div>
-      <ul className="mt-3 divide-y divide-line border-t border-line">
-        {allQueues.map((queue) => {
-          const priority = queue.code === priorityCode;
-          return (
-            <li key={queue.code} className="grid items-center gap-x-5 gap-y-3 px-5 py-4
-              @min-[860px]/admin-dashboard:grid-cols-[9rem_minmax(0,19rem)_minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold text-ink">
-                  {queue.code}
-                  {priority && <span className="ml-2 rounded bg-brand-soft px-1.5 py-px align-middle text-[10px] font-semibold text-brand-pressed">Prioritas</span>}
-                </h3>
-                <p className="mt-0.5 text-xs text-muted">{queueSubtitles[queue.code]}</p>
-              </div>
-              <dl className="grid grid-cols-3 gap-4">
-                {queueColumns.map(({ key, label }) => <QueueCount key={key} label={label} value={queue[key]} />)}
-              </dl>
-              <div className="min-w-0"><QueueProgress queue={queue} /></div>
-              <div className="@min-[860px]/admin-dashboard:text-right">
-                <Link to={queue.to} aria-label={`Buka antrean ${queue.code}`}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${focusRing} ${priority
-                    ? 'bg-brand text-white hover:bg-brand-pressed' : 'border border-line bg-white text-secondary hover:text-ink'}`}>
-                  Buka antrean <IconArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </li>
-          );
-        })}
+    <section className={panelClass + ' !p-0'} aria-label="Antrean verifikasi">
+      <div className="px-5 pt-5"><PanelHeading icon={IconClipboardCheck} hint="Komposisi status per antrean">Antrean verifikasi</PanelHeading></div>
+      <ul className="mt-3 flex flex-1 flex-col divide-y divide-line border-t border-line">
+        {allQueues.map((queue) => (
+          <li key={queue.code} className="grid flex-1 items-center gap-x-5 gap-y-2 px-5 py-3.5
+            @min-[700px]/admin-dashboard:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-ink">
+                {queue.code}
+                {queue.code === priorityCode && <span className="ml-2 rounded bg-brand-soft px-1.5 py-px align-middle text-[10px] font-semibold text-brand-pressed">Prioritas</span>}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">{queueSubtitles[queue.code]}</p>
+            </div>
+            <div className="min-w-0"><QueueBar queue={queue} /><QueueCaption queue={queue} /></div>
+            <Link to={queue.to} aria-label={`Buka antrean ${queue.code}`}
+              className={`inline-flex items-center gap-1 rounded text-xs font-semibold text-brand-pressed hover:underline ${focusRing}`}>
+              Buka antrean <IconArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
       </ul>
-      <p className="border-t border-line px-5 py-3 text-xs text-muted">
-        Progres Data Diri mencakup seluruh Prodi. Progres pengajuan dihitung dari pengajuan yang masuk pada periode yang dipilih.
-      </p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-secondary" aria-label="Keterangan warna">
+        {SEGMENTS.map(({ key, label, className }) => (
+          <li key={key} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2 rounded-full ${className}`} />{label}</li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-export function AdminDashboardSchedules({ schedules, period, ready }) {
+function DirectoryBlock({ title, Icon, summary, parts }) {
+  const total = summary?.total;
   return (
-    <section className={panelClass} aria-label="Jadwal dan tenggat">
-      <PanelHeading icon={IconCalendar}>Jadwal &amp; tenggat</PanelHeading>
-      {!period || !ready ? <p className="mt-3 text-sm text-secondary">
-        {period ? 'Jadwal belum dapat ditampilkan.' : 'Pilih periode untuk melihat jadwal.'}
-      </p> : <ul className="relative mt-4 before:absolute before:top-2 before:bottom-2 before:left-[4px] before:w-px before:bg-line">
-        {schedules.map(({ code, data }) => {
-          const status = data?.status_jadwal;
-          const date = status === 'BELUM_DIBUKA' ? data.tanggal_buka : status === 'DIBUKA' ? data.tanggal_tutup : null;
-          return <li key={code} className="relative pb-4 pl-6 last:pb-0">
-            <span aria-hidden="true" className={`absolute top-1.5 left-0 size-2.5 rounded-full ${status === 'DIBUKA' ? 'bg-brand' : 'bg-slate-300'}`} />
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-              <p className="text-sm font-semibold text-ink">Pengajuan {code}</p>
-              <span className="text-xs font-medium text-secondary">{scheduleLabels[status] ?? 'Jadwal belum ditetapkan'}</span>
-            </div>
-            {date && <p className="mt-0.5 flex items-start gap-1.5 text-xs text-muted">
-              <IconClock className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              <time dateTime={date}>{status === 'DIBUKA' ? 'Tutup ' : 'Buka '}{formatDateTime(date)}</time>
-            </p>}
-          </li>;
-        })}
-      </ul>}
-      <Link to={settingsPath} className={`mt-4 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-brand-pressed hover:underline ${focusRing}`}>
-        Kelola jadwal <IconArrowRight className="size-3.5" aria-hidden="true" />
-      </Link>
+    <div className="flex flex-1 flex-col justify-center">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-xs font-medium text-secondary">
+          <Icon className="size-4.5 shrink-0 text-brand" aria-hidden="true" />{title}
+        </h3>
+        <p className="text-2xl font-bold leading-none text-ink tabular-nums">{formatQueueCount(total)}</p>
+      </div>
+      {total > 0 && <div role="img" className="mt-3 flex h-2 overflow-hidden rounded-full bg-subtle"
+        aria-label={parts.map(({ label, key }) => `${label} ${summary[key] ?? 0}`).join(', ')}>
+        {parts.map(({ key, className }) => (summary[key] ?? 0) > 0 &&
+          <span key={key} className={className} style={{ width: `${(summary[key] / total) * 100}%` }} />)}
+      </div>}
+      <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-secondary">
+        {summary ? parts.map(({ key, label }) => <span key={key}>{summary[key] ?? 0} {label}</span>) : 'Data belum tersedia'}
+      </p>
+    </div>
+  );
+}
+
+const STUDENT_PARTS = [
+  { key: 'aktif', label: 'aktif', className: 'bg-brand' }, { key: 'nonaktif', label: 'nonaktif', className: 'bg-slate-300' }];
+const LECTURER_PARTS = [
+  { key: 'aktif', label: 'aktif', className: 'bg-brand' }, { key: 'homebase', label: 'homebase', className: 'bg-sky-300' },
+  { key: 'nonaktif', label: 'nonaktif', className: 'bg-slate-300' }];
+
+export function AdminDirectoryPanel({ students, lecturers }) {
+  return (
+    <section className={panelClass} aria-label="Data induk">
+      <PanelHeading icon={IconDatabase}>Data induk</PanelHeading>
+      <div className="mt-4 flex flex-1 flex-col divide-y divide-line [&>div]:py-4 [&>div:first-child]:pt-0 [&>div:last-child]:pb-0">
+        <DirectoryBlock title="Mahasiswa" Icon={IconUsers} summary={students} parts={STUDENT_PARTS} />
+        <DirectoryBlock title="Dosen" Icon={IconAcademicCap} summary={lecturers} parts={LECTURER_PARTS} />
+      </div>
+    </section>
+  );
+}
+
+/** Kesiapan konfigurasi akademik; hanya memuat pemeriksaan faktual dari data pengaturan. */
+export function AdminConfigurationPanel({ checks }) {
+  const incomplete = checks.filter(({ ok }) => ok === false).length;
+  return (
+    <section className={panelClass} aria-label="Kesiapan konfigurasi">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <IconClipboardCheck className="size-4.5 shrink-0 text-brand" aria-hidden="true" />Kesiapan konfigurasi
+        </h2>
+        {incomplete > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">{incomplete} perlu dilengkapi</span>}
+      </div>
+      <ul className="mt-3 flex flex-1 flex-col divide-y divide-line">
+        {checks.map(({ key, label, ok, detail }) => (
+          <li key={key} className="flex flex-1 items-center gap-3 py-2.5">
+            {ok === false ? <IconExclamationTriangle className="size-4.5 shrink-0 text-amber-600" aria-hidden="true" />
+              : <IconCheckCircle className={`size-4.5 shrink-0 ${ok ? 'text-emerald-600' : 'text-slate-300'}`} aria-hidden="true" />}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-ink">{label}</span>
+              <span className={`block text-xs ${ok === false ? 'text-amber-700' : 'text-muted'}`}>{detail ?? 'Data belum tersedia'}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <PanelLink to={settingsPath}>Kelola pengaturan akademik</PanelLink>
     </section>
   );
 }
@@ -197,10 +258,10 @@ const shortcuts = [
 export function AdminDashboardShortcuts() {
   return <section className={panelClass} aria-label="Akses cepat">
     <h2 className="text-sm font-semibold text-ink">Akses cepat</h2>
-    <ul className="mt-3 divide-y divide-line">
+    <ul className="mt-3 flex flex-1 flex-col divide-y divide-line">
       {shortcuts.map(({ label, to, Icon }) => (
-        <li key={to} className="first:pt-0 last:pb-0">
-          <Link to={to} className={`group flex items-center gap-3 rounded py-2.5 text-sm font-medium text-ink ${focusRing}`}>
+        <li key={to} className="flex flex-1">
+          <Link to={to} className={`group flex flex-1 items-center gap-3 rounded py-2.5 text-sm font-medium text-ink ${focusRing}`}>
             <Icon className="size-4.5 shrink-0 text-secondary" aria-hidden="true" />
             <span className="flex-1">{label}</span>
             <IconChevronRight className="size-4 text-muted group-hover:text-ink" aria-hidden="true" />
