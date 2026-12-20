@@ -4,8 +4,8 @@ import CustomSelect from '../../components/common/CustomSelect.jsx';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import { IconCalendar } from '../../components/common/Icons.jsx';
-import { AdminDashboardQueues, AdminDashboardSchedules, AdminDashboardShortcuts,
-  AdminDashboardSummary, AdminDashboardSummarySkeleton } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
+import { AdminConfigurationPanel, AdminDashboardQueues, AdminDashboardShortcuts, AdminDashboardSummary,
+  AdminDashboardSummarySkeleton, AdminDirectoryPanel, AdminScheduleStrip } from '../../components/admin-prodi/dashboard/AdminDashboardPanels.jsx';
 import useAdminDashboard from '../../hooks/useAdminDashboard.js';
 import { formatGuidancePeriod } from '../../utils/bimbinganFormat.js';
 
@@ -13,7 +13,7 @@ export default function DashboardAdminProdiPage() {
   const dashboard = useAdminDashboard();
   const [entered, setEntered] = useState(false);
   if (!entered && !dashboard.pending) setEntered(true);
-  const { period, options, setSelection, queues, personalQueue, allQueues } = dashboard;
+  const { period, options, setSelection, allQueues } = dashboard;
 
   return (
     <div className="@container/admin-dashboard mx-auto w-full max-w-screen-2xl">
@@ -41,10 +41,14 @@ export default function DashboardAdminProdiPage() {
         </div>
       ) : (
         <div className="page-entrance grid gap-4" aria-busy={dashboard.pending}>
-          <AdminDashboardSummary period={period} personalQueue={personalQueue} allQueues={allQueues} queues={queues} />
-          <AdminDashboardQueues allQueues={allQueues} />
-          <div className="grid items-start gap-4 @min-[700px]/admin-dashboard:grid-cols-2">
-            <AdminDashboardSchedules schedules={dashboard.schedules} period={period} ready={dashboard.scheduleReady} />
+          <AdminScheduleStrip views={dashboard.scheduleViews} ready={!dashboard.pending} />
+          <AdminDashboardSummary allQueues={allQueues} students={dashboard.students} lecturers={dashboard.lecturers} />
+          <div className="grid items-stretch gap-4 @min-[900px]/admin-dashboard:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <AdminDashboardQueues allQueues={allQueues} />
+            <AdminDirectoryPanel students={dashboard.students} lecturers={dashboard.lecturers} />
+          </div>
+          <div className="grid items-stretch gap-4 @min-[700px]/admin-dashboard:grid-cols-2">
+            <AdminConfigurationPanel checks={dashboard.checks} />
             <AdminDashboardShortcuts />
           </div>
         </div>
