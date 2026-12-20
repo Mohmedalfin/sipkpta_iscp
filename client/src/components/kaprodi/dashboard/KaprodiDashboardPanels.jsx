@@ -2,29 +2,36 @@ import { Link } from 'react-router-dom';
 import { IconArrowRight, IconCalendar, IconClipboardCheck, IconClock, IconEdit, IconUsers } from '../../common/Icons.jsx';
 import ProgressBar from '../../common/ProgressBar.jsx';
 import { formatQueueCount } from '../../../utils/adminDashboard.js';
-import { formatDateRange } from '../../../utils/bimbinganFormat.js';
 import { periodTitle } from '../../../utils/academicPeriod.js';
 import { extensionTotal, sumKaprodiStages } from '../../../utils/kaprodiDashboard.js';
 import { focusRing } from './dashboardUi.jsx';
 
 const cardClass = 'min-w-0 rounded-xl border border-line p-4';
+const scheduleTime = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+});
 
 function ScheduleLine({ label, schedule }) {
-  const range = schedule?.tanggalBuka ? formatDateRange(schedule.tanggalBuka, schedule.tanggalTutup) : '—';
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs font-medium text-secondary">{label}</dt>
-      <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{range}</dd>
+      <dd className="mt-0.5 flex flex-wrap gap-x-1 text-xs font-semibold tabular-nums text-ink">
+        {schedule?.tanggalBuka && schedule?.tanggalTutup ? <>
+          <time dateTime={schedule.tanggalBuka} className="whitespace-nowrap">{scheduleTime.format(new Date(schedule.tanggalBuka))} –</time>
+          <time dateTime={schedule.tanggalTutup} className="whitespace-nowrap">{scheduleTime.format(new Date(schedule.tanggalTutup))} WIB</time>
+        </> : '—'}
+      </dd>
       <dd className={`text-xs ${schedule?.urgent ? 'font-semibold text-amber-700' : 'text-secondary'}`}>{schedule?.label ?? 'Data belum tersedia'}</dd>
+      {schedule?.periodLabel && <dd className="mt-0.5 text-xs text-secondary">{schedule.periodLabel}</dd>}
     </div>
   );
 }
 
-/** Periode berjalan dan jadwal proses (review proposal dan disposisi pembimbing) per tahap pada periode itu. */
+/** Jadwal per tahap dengan label periode jika jadwal berasal dari semester berikutnya. */
 export function KaprodiScheduleStrip({ period, periodReady, stages }) {
   return (
-    <section aria-label="Jadwal proses" className="flex flex-wrap items-stretch rounded-xl border border-line bg-white">
-      <div className="flex shrink-0 items-center gap-3 border-line px-5 py-3.5 @max-[899px]/kaprodi-dashboard:w-full @max-[899px]/kaprodi-dashboard:border-b @min-[900px]/kaprodi-dashboard:border-r">
+    <section aria-label="Jadwal proses" className="grid rounded-xl border border-line bg-white @min-[1150px]/kaprodi-dashboard:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="flex min-w-0 items-center gap-3 border-b border-line px-4 py-3.5 @min-[1150px]/kaprodi-dashboard:border-r @min-[1150px]/kaprodi-dashboard:border-b-0">
         <IconCalendar className="size-4.5 shrink-0 text-brand" aria-hidden="true" />
         <div>
           <p className="text-xs font-medium text-secondary">Periode akademik</p>
@@ -33,11 +40,11 @@ export function KaprodiScheduleStrip({ period, periodReady, stages }) {
           </p>
         </div>
       </div>
-      <ul className="grid min-w-0 flex-1 basis-[28rem] divide-line @max-[759px]/kaprodi-dashboard:divide-y @min-[760px]/kaprodi-dashboard:grid-cols-3 @min-[760px]/kaprodi-dashboard:divide-x">
+      <ul className="grid min-w-0 divide-line @max-[719px]/kaprodi-dashboard:divide-y @min-[720px]/kaprodi-dashboard:grid-cols-3 @min-[720px]/kaprodi-dashboard:divide-x">
         {stages.map((stage) => (
-          <li key={stage.code} className="min-w-0 px-5 py-3.5">
+          <li key={stage.code} className="@container/stage-schedule min-w-0 px-4 py-3.5">
             <h3 className="text-sm font-bold text-ink">{stage.code} <span className="font-normal text-muted">· {stage.name}</span></h3>
-            <dl className="mt-2 grid grid-cols-2 gap-3">
+            <dl className="mt-2 grid gap-3 @min-[350px]/stage-schedule:grid-cols-2">
               <ScheduleLine label="Review proposal" schedule={stage.reviewSchedule} />
               <ScheduleLine label="Disposisi pembimbing" schedule={stage.dispositionSchedule} />
             </dl>

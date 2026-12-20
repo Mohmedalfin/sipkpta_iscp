@@ -48,6 +48,28 @@ test('jadwal periode berjalan: terbuka, belum dibuka, dan belum dikonfigurasi', 
   assert.equal(runningPeriodSchedule([], null, NOW), undefined);
 });
 
+test('jadwal semester berikutnya yang sudah dibuka ditampilkan lengkap dengan jam dan label periode', () => {
+  const configured = [
+    { id: 2, tahun_ajaran: '2026/2027', semester: 'GENAP', status_periode: 'AKTIF',
+      jadwal: jadwal('DIBUKA', '2026-12-15', '2026-12-31') },
+    { id: 1, tahun_ajaran: '2026/2027', semester: 'GANJIL', status_periode: 'AKTIF', jadwal: null },
+  ];
+  const dispositionSchedule = runningPeriodSchedule(configured, 1, NOW);
+  const html = render(createElement(KaprodiScheduleStrip, {
+    period: configured[1], periodReady: true, stages: [{ ...kp, dispositionSchedule }],
+  }));
+  assert.match(html, /15 Des 2026,? 07.00/);
+  assert.match(html, /31 Des 2026,? 23.59 WIB/);
+  assert.match(html, /2026\/2027 Genap/);
+
+  const withCurrent = [configured[0], { ...configured[1], jadwal: jadwal('DIBUKA', '2026-12-17', '2026-12-20') }];
+  assert.equal(runningPeriodSchedule(withCurrent, 1, NOW).periodLabel, '2026/2027 Genap');
+  const upcoming = { ...configured[0], jadwal: jadwal('BELUM_DIBUKA', '2026-12-25', '2026-12-31') };
+  const current = runningPeriodSchedule([upcoming, withCurrent[1]], 1, NOW);
+  assert.equal(current.tanggalBuka, withCurrent[1].jadwal.tanggal_buka);
+  assert.equal(current.periodLabel, undefined);
+});
+
 test('jumlah lintas tahap bernilai null bila ada tahap yang datanya belum tersedia', () => {
   assert.equal(sumKaprodiStages(both, (item) => item.belumReviewer), 11);
   assert.equal(sumKaprodiStages([kp, ta], (item) => item.belumReviewer), null);
@@ -82,7 +104,7 @@ test('fetchAllPages menggabungkan semua halaman dan membatasi jumlah halaman', a
 
 test('strip jadwal, ringkasan, dan kartu tahap', () => {
   const strip = render(createElement(KaprodiScheduleStrip, { period: { tahun_ajaran: '2026/2027', semester: 'GANJIL' }, periodReady: true, stages: [kp, iscp, ta] }));
-  for (const text of ['2026/2027 Ganjil', 'Review proposal', 'Disposisi pembimbing', 'Sisa 5 hari', '3–24 Des 2026', 'Dibuka 6 hari lagi', 'Belum dijadwalkan', 'Data belum tersedia']) assert.ok(strip.includes(text), text);
+  for (const text of ['2026/2027 Ganjil', 'Review proposal', 'Disposisi pembimbing', 'Sisa 5 hari', '24 Des 2026', 'Dibuka 6 hari lagi', 'Belum dijadwalkan', 'Data belum tersedia']) assert.ok(strip.includes(text), text);
   const summary = render(createElement(KaprodiDashboardSummary, { stages: both }));
   for (const text of ['Total pengajuan', 'KP 18 · ISCP 20', '>11<', 'dari 17 yang lolos review', '>7<']) assert.ok(summary.includes(text), text);
   assert.match(render(createElement(KaprodiDashboardSummary, { stages: [kp, ta] })), /Data belum tersedia/);

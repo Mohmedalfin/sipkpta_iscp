@@ -245,10 +245,10 @@ export default function DokumenMahasiswaPage() {
       <ErrorBanner title="Gagal Menyegarkan Data" message={loadError} onRetry={retryLoad} retrying={isFetching} />
 
       {/* 2. Banner Ringkasan Progres Kelengkapan (Translucent Surface) */}
-      <div className="page-entrance-item rounded-[18px] border border-slate-900/[0.08] bg-white/75 p-6 sm:p-7 shadow-none">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <div className="page-entrance-item rounded-[18px] border border-slate-900/[0.08] bg-white/75 px-6 py-4 sm:px-7 sm:py-5 shadow-none">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
           {/* Kolom Kiri: Progress & Status */}
-          <div className="lg:col-span-7 space-y-3.5">
+          <div className="lg:col-span-7 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-muted">
                 Status Kelengkapan
