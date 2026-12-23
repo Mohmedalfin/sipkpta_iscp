@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import ErrorBanner from '../../components/common/ErrorBanner.jsx';
 import PageTitle from '../../components/common/PageTitle.jsx';
 import RefreshButton from '../../components/common/RefreshButton.jsx';
 import HistoryEventLog from '../../components/mahasiswa/riwayat/HistoryEventLog.jsx';
 import HistoryTrack from '../../components/mahasiswa/riwayat/HistoryTrack.jsx';
+import StudentPageState from '../../components/mahasiswa/StudentPageState.jsx';
+import StudentStateActions from '../../components/mahasiswa/StudentStateActions.jsx';
 import { apiErrorMessage } from '../../services/apiError.js';
 import { ACADEMIC_HISTORY_QUERY } from '../../services/realtimeQueries.js';
 import { fetchAcademicHistory } from '../../services/riwayatAkademik.js';
@@ -17,14 +18,10 @@ export function HistoryContent({ history }) {
   const [expandedId, setExpandedId] = useState(null);
   if (!attempts.length) {
     return (
-      <section className="rounded-xl border border-line bg-white p-10 text-center">
-        <h2 className="text-sm font-semibold text-ink">Belum ada riwayat</h2>
-        <p className="mt-1 text-sm text-secondary">Riwayat muncul setelah Anda mengirim pengajuan pertama.</p>
-        <Link to="/mahasiswa/pengajuan/kp"
-          className="mt-3 inline-block rounded text-xs font-semibold text-brand-pressed hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-          Buka pengajuan KP
-        </Link>
-      </section>
+      <StudentPageState title="Riwayat Akademik Belum Tersedia"
+        description="Riwayat akan terisi otomatis setelah Anda mengirim pengajuan pertama, dimulai dari Kerja Praktik.">
+        <StudentStateActions to="/mahasiswa/pengajuan/kp" label="Lihat Pengajuan KP" />
+      </StudentPageState>
     );
   }
   const selectedId = attempts.some((item) => item.id === picked) ? picked : defaultAttempt(attempts).id;

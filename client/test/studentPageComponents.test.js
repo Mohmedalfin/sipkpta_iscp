@@ -85,10 +85,11 @@ test('StudentPageLoadError shows a borderless illustration, alert and retry butt
 });
 
 test('inactive guidance uses the illustration and keeps the student navigation shortcuts', () => {
-  const BimbinganLockedState = evaluateComponent('client/src/components/mahasiswa/bimbingan/BimbinganLockedState.jsx',
-    'BimbinganLockedState', { useAcademicStage: () => 'KP', StudentPageState,
-      Link: ({ to, children }) => createElement('a', { href: to }, children),
+  const StudentStateActions = evaluateComponent('client/src/components/mahasiswa/StudentStateActions.jsx',
+    'StudentStateActions', { Link: ({ to, children }) => createElement('a', { href: to }, children),
       IconArrowRight: dummyIcon, IconBriefcase: dummyIcon });
+  const BimbinganLockedState = evaluateComponent('client/src/components/mahasiswa/bimbingan/BimbinganLockedState.jsx',
+    'BimbinganLockedState', { useAcademicStage: () => 'KP', StudentPageState, StudentStateActions });
   const markup = renderToStaticMarkup(createElement(BimbinganLockedState));
   assert.match(markup, /Modul Bimbingan Belum Aktif/);
   assert.match(markup, /src="\/assets\/image\.png"/);

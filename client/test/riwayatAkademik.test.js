@@ -57,7 +57,9 @@ test('halaman menampilkan lintasan, rincian pengajuan berjalan, dan catatan tanp
   assert.match(html, /role="switch" aria-checked="false"/);
 
   const empty = render({ periode: [], pengajuan: [], kejadian: [] });
-  assert.match(empty, /Belum ada riwayat/);
+  assert.match(empty, /Riwayat Akademik Belum Tersedia/);
+  assert.match(empty, /<img[^>]+alt=""/);
+  assert.match(empty, /href="\/mahasiswa\/dashboard"/);
   assert.match(empty, /href="\/mahasiswa\/pengajuan\/kp"/);
 });
 
