@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import animation from '../../assets/server-down.mp4';
+// ?inline: video ikut di dalam modul (dev dan build), sebab saat layar ini muncul server bisa saja tidak terjangkau.
+import animation from '../../assets/server-down.mp4?inline';
 import { IconRefresh } from './Icons.jsx';
 
 const MINIMUM_BUSY_MS = 600;

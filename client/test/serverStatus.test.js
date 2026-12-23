@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { AxiosError } from 'axios';
 import { isServerDown, isServerDownError, onServerRecovered, setServerDown } from '../src/services/serverStatus.js';
@@ -74,4 +75,9 @@ test('gagal menyimpan tidak memicu layar server mati', async () => {
     assert.deepEqual(calls, ['post /api/pengajuan']);
     assert.equal(isServerDown(), false);
   });
+});
+
+test('animasi server mati ditanam di dalam modul, bukan diambil saat server sudah mati', () => {
+  const source = readFileSync(new URL('../src/components/common/ServerDownState.jsx', import.meta.url), 'utf8');
+  assert.match(source, /from '\.\.\/\.\.\/assets\/server-down\.mp4\?inline'/);
 });
