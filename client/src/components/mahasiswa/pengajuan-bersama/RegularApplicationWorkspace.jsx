@@ -25,6 +25,7 @@ import { canEditApplicationDraft, selectApplicationPath } from "../../../utils/i
 import useStageReviews from "../../../hooks/useStageReviews.js";
 import { ApplicationRejection, isRegularApplicationRejected, RetryBackButton } from './ApplicationRejection.jsx';
 import { useToast } from "../../../context/ToastContext.jsx";
+import { useOnServerRecovered } from '../../../hooks/useServerStatus.js';
 
 const INITIAL_FORM_STATE = Object.freeze({
   judul_penelitian: "",
@@ -159,6 +160,7 @@ export default function RegularApplicationWorkspace({ config }) {
     loadPageData();
     return () => pageRequest.current?.abort();
   }, []);
+  useOnServerRecovered(loadPageData);
 
   // Handler Perubahan Nilai Form
   const handleFormChange = (name, value) => {

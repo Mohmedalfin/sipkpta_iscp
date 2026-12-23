@@ -4,6 +4,8 @@ import { useAuth } from './AuthContext.jsx';
 import { ACADEMIC_SETTINGS_UPDATED } from '../services/academicSettingsQueries.js';
 import { connectRealtime } from '../services/realtime.js';
 import { isRealtimeQuery, shouldSyncOnInitialRealtimeConnection } from '../services/realtimeQueries.js';
+import { checkServer } from '../services/api.js';
+import { isServerDown } from '../services/serverStatus.js';
 
 const RealtimeChangesContext = createContext(null);
 
@@ -54,8 +56,11 @@ function ScopedDataProvider({ user, children }) {
     enqueueRef.current = enqueueChange;
     const visible = () => { if (document.visibilityState !== 'hidden' && (refreshAll || changed.size)) schedule(); };
     document.addEventListener('visibilitychange', visible);
-    void connectRealtime({ signal: controller.signal, onEvent: (type, data) => {
+    // Aliran yang putus adalah tanda paling cepat bahwa server mati, apa pun halaman yang terbuka.
+    const onDisconnect = () => { void checkServer(); };
+    void connectRealtime({ signal: controller.signal, onDisconnect, onEvent: (type, data) => {
       if (type === 'ready') {
+        if (isServerDown()) void checkServer();
         initialSync = !connected;
         connected = true;
         refreshAll = true;

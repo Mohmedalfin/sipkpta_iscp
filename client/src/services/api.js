@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isServerDownError, setServerDown } from './serverStatus.js';
 import { clearSession, getSession, saveSession } from './session.js';
 
 const api = axios.create({
@@ -15,10 +16,25 @@ api.interceptors.request.use((config) => {
 let pendingRefresh;
 let lastRefresh;
 
+let pendingCheck;
+
+/** Memastikan server memang bermasalah; satu endpoint yang gagal belum berarti server mati. */
+export function checkServer() {
+  pendingCheck ??= api.get('/api/auth/me', { skipServerCheck: true })
+    .then(() => setServerDown(false), (error) => setServerDown(isServerDownError(error)))
+    .finally(() => { pendingCheck = null; });
+  return pendingCheck;
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    setServerDown(false);
+    return response;
+  },
   async (error) => {
     const request = error.config;
+    // Hanya pemuatan data; kegagalan menyimpan tetap ditangani formulirnya agar isian tidak hilang.
+    if (request?.method === 'get' && !request.skipServerCheck && isServerDownError(error)) void checkServer();
     const session = getSession();
     const isAuthRequest = /\/api\/auth\/(?:login|refresh)$/.test(request?.url || '');
     if (error.response?.status !== 401 || !request || request._retried || isAuthRequest || !session) {

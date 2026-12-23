@@ -22,6 +22,7 @@ import { dataDiriApprovalCopy, dataDiriApprovalPolicy } from '../../components/a
 import ApplicationBulkApproval from '../../components/admin-prodi/verifikasi-pengajuan-bersama/ApplicationBulkApproval.jsx';
 import useAdminBulkApproval from '../../hooks/useAdminBulkApproval.js';
 import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
+import { useOnServerRecovered } from '../../hooks/useServerStatus.js';
 
 export default function VerifikasiDataDiriPage() {
   const toast = useToast();
@@ -122,6 +123,7 @@ export default function VerifikasiDataDiriPage() {
     loadStudentList();
     return () => { requestSeqRef.current += 1; requestControllerRef.current?.abort(); };
   }, [loadStudentList]);
+  useOnServerRecovered(loadStudentList);
 
   // Handler: Select quick filter from cards or tabs
   const handleSelectStatusFilter = (statusKey) => {

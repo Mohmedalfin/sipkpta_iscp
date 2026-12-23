@@ -29,6 +29,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useOnServerRecovered } from '../../hooks/useServerStatus.js';
 
 export default function MasterMahasiswaPage() {
   const toast = useToast();
@@ -170,6 +171,7 @@ export default function MasterMahasiswaPage() {
     loadStudentList();
     return () => { requestSeqRef.current += 1; requestControllerRef.current?.abort(); };
   }, [loadStudentList]);
+  useOnServerRecovered(loadStudentList);
 
   // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
   const reloadAfterChange = () => {

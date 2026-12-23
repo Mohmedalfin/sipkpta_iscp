@@ -27,6 +27,7 @@ import {
   KpScheduleBanner,
 } from '../../components/mahasiswa/pengajuan-kp/index.js';
 import { buildKpFormPayload, canRefreshKpTracking, selectKpApplication, validateKpDraftNumbers } from '../../utils/kpForm.js';
+import { useOnServerRecovered } from '../../hooks/useServerStatus.js';
 import {
   KP_STATUS_PENGAJUAN,
   createKpDraft,
@@ -175,6 +176,7 @@ export default function PengajuanKpPage() {
     loadPageData();
     return () => { loadSequence.current += 1; };
   }, []);
+  useOnServerRecovered(loadPageData);
 
   /**
    * Handler perubahan nilai input formulir
