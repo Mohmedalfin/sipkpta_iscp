@@ -1,5 +1,5 @@
 import { ACADEMIC_SETTINGS_QUERY, academicSettingsQueryAffected } from './academicSettingsQueries.js';
-import { REVIEWER_DETAIL_FAMILY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
+import { REVIEWER_DETAIL_FAMILY, REVIEWER_HISTORY_QUERY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
 
 export const BIMBINGAN_QUERY = Object.freeze({
   context: 'bimbingan-context',
@@ -122,6 +122,9 @@ export function isRealtimeQuery(key, events = null, data) {
       return eventStage === stage &&
         ['pengajuan.administration.updated', 'pengajuan.assignment.updated'].includes(event.type);
     });
+  }
+  if (key[0] === REVIEWER_HISTORY_QUERY) {
+    return !events || events.some((event) => applicationChanges.includes(event.type));
   }
   if (key[0] === ACADEMIC_HISTORY_QUERY) {
     return !events || events.some((event) => applicationChanges.includes(event.type) || event.type === 'bimbingan.updated');
