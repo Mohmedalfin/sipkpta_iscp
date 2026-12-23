@@ -34,6 +34,7 @@ import { createKaprodiExtensionRoutes } from './routes/perpanjangan-kaprodi.rout
 import { createAccountManagementRoutes } from './routes/manajemen-akun.routes.js';
 import { createKetersediaanAkademikRoutes } from './routes/ketersediaan-akademik.routes.js';
 import { openapiSpecification } from './config/swagger.js';
+import { createRiwayatAkademikRoutes } from './routes/riwayat-akademik.routes.js';
 
 function allowedClientOrigins() {
   const configured = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -83,6 +84,7 @@ export function createApp({ prisma = getPrisma(), mailService = createMailServic
   app.use('/api/mahasiswa/pengajuan-iscp', createPengajuanIscpRoutes({ prisma }));
   app.use('/api/mahasiswa/pengajuan-ta', createPengajuanTaRoutes({ prisma }));
   app.use('/api/mahasiswa/perpanjangan', createPerpanjanganRoutes({ prisma }));
+  app.use('/api/mahasiswa/riwayat', createRiwayatAkademikRoutes({ prisma }));
   app.use('/api/mahasiswa/pengajuan-iscp', createStudentIscpGuidanceRoutes({ prisma }));
   app.use('/api/mahasiswa', createStudentCompletionRoutes({ prisma }));
   app.use('/api/mahasiswa', createStudentIscpCompletionRoutes({ prisma }));
