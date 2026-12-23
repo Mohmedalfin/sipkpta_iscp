@@ -9,10 +9,10 @@ const COLUMNS = '@4xl/riwayat:grid-cols-[150px_minmax(0,1fr)_190px_120px_90px_20
 function HistoryRow({ item, open, onToggle }) {
   const status = applicationStatus(item.status_pengajuan);
   return (
-    <li className="border-b border-line last:border-0">
+    <li className={`border-b border-line last:border-0 ${open ? 'bg-linear-to-b from-brand-soft to-white' : ''}`}>
       <button type="button" onClick={onToggle} aria-expanded={open}
         className={`grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_20px] items-center gap-x-4 gap-y-1.5 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${COLUMNS} ${
-          open ? 'bg-brand-soft' : 'hover:bg-slate-50'}`}>
+          open ? '' : 'hover:bg-slate-50'}`}>
         <span className="min-w-0">
           <span className="block text-[13px] font-semibold text-ink">{item.mahasiswa.nama_lengkap}</span>
           <span className="block text-xs tabular-nums text-muted">{item.mahasiswa.nim}</span>
@@ -35,7 +35,7 @@ function HistoryRow({ item, open, onToggle }) {
           </span>
         </span>
       </button>
-      {open && <div className="bg-linear-to-b from-brand-soft to-white to-10%"><ReviewHistoryDetail item={item} /></div>}
+      {open && <ReviewHistoryDetail item={item} />}
     </li>
   );
 }
