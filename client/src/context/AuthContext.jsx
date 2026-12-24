@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getCurrentUser, login, logout, selectActiveRole } from '../services/auth.js';
+import { isServerDownError } from '../services/serverStatus.js';
 import { clearSession, getSession, saveSession } from '../services/session.js';
 
 const AuthContext = createContext(null);
@@ -31,7 +32,8 @@ export function AuthProvider({ children }) {
         const restored = saveSession({ ...getSession(), user });
         setSession(restored);
       })
-      .catch(() => { if (active) reset(); })
+      // Server yang mati bukan alasan mengakhiri sesi; hak akses tetap diperiksa server pada tiap permintaan.
+      .catch((error) => { if (active && !isServerDownError(error)) reset(); })
       .finally(() => { if (active) setInitializing(false); });
     return () => { active = false; };
   }, []); // Sesi dipulihkan sekali saat aplikasi dimuat.

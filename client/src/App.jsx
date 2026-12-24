@@ -28,6 +28,8 @@ const DetailPenugasanReviewerPage = lazy(() => import('./pages/kaprodi/DetailPen
 const DetailBimbinganDosenPage = lazy(() => import('./pages/kaprodi/DetailBimbinganDosenPage.jsx'));
 const PenugasanReviewerKpPage = PenugasanReviewerPage;
 const FinalisasiPembimbingKpPage = ManajemenPembimbingPage;
+const RiwayatAkademikPage = lazy(() => import('./pages/mahasiswa/RiwayatAkademikPage.jsx'));
+const RiwayatReviewPage = lazy(() => import('./pages/reviewer/RiwayatReviewPage.jsx'));
 const PengajuanIscpPage = lazy(() => import('./pages/mahasiswa/PengajuanIscpPage.jsx'));
 const PerpanjanganPage = lazy(() => import('./pages/mahasiswa/PerpanjanganPage.jsx'));
 const PengajuanTaPage = lazy(() => import('./pages/mahasiswa/PengajuanTaPage.jsx'));
@@ -128,7 +130,7 @@ export default function App() {
         <Route path="pengajuan/ta" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat pengajuan TA" />}><PengajuanTaPage /></LoadedPage>} />
         <Route path="perpanjangan" element={<LoadedPage fallback={<StudentPageSkeleton page="pengajuan" label="Memuat perpanjangan" />}><PerpanjanganPage /></LoadedPage>} />
         <Route path="perubahan-judul" element={<PlaceholderPage />} />
-        <Route path="riwayat" element={<PlaceholderPage />} />
+        <Route path="riwayat" element={<LoadedPage><RiwayatAkademikPage /></LoadedPage>} />
         <Route path="bimbingan" element={<Navigate to="/mahasiswa/bimbingan/kp" replace />} />
         <Route path="bimbingan/kp" element={
           <Suspense fallback={<StudentPageSkeleton page="bimbingan" label="Memuat bimbingan KP" />}>
@@ -192,7 +194,7 @@ export default function App() {
         <Route path="review-kp" element={<ReviewerProposalRoute stage="KP" />} />
         <Route path="review-iscp" element={<ReviewerProposalRoute stage="ISCP" />} />
         <Route path="review-ta" element={<ReviewerProposalRoute stage="TA" />} />
-        <Route path="riwayat" element={<PlaceholderPage />} />
+        <Route path="riwayat" element={<LoadedPage><RiwayatReviewPage /></LoadedPage>} />
         <Route path="*" element={<Navigate to="/reviewer/dashboard" replace />} />
       </Route>
 

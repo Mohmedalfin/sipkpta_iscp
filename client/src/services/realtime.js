@@ -29,7 +29,7 @@ function pause(ms, signal) {
   });
 }
 
-export async function connectRealtime({ signal, onEvent }) {
+export async function connectRealtime({ signal, onEvent, onDisconnect }) {
   let failures = 0;
   while (!signal.aborted) {
     const connection = new AbortController();
@@ -71,6 +71,7 @@ export async function connectRealtime({ signal, onEvent }) {
       clearInterval(watchdog);
       signal.removeEventListener('abort', abort);
     }
+    if (!signal.aborted) onDisconnect?.();
     if (!signal.aborted) await pause(Math.min(30000, 1000 * 2 ** Math.min(failures++, 5)) + Math.random() * 500, signal);
   }
 }

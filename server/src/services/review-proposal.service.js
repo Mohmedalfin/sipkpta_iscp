@@ -54,7 +54,7 @@ function reviewWindowClosed() {
   return new ReviewKpError(409, 'REVIEW_SCHEDULE_CLOSED', 'Jadwal review proposal belum dibuka atau sudah ditutup.');
 }
 
-async function reviewerProfile(prisma, userId) {
+export async function reviewerProfile(prisma, userId) {
   const dosen = await prisma.dosen.findFirst({ where: { user_id: userId,
     status_data: 'AKTIF', user: { status_akun: 'AKTIF',
       user_roles_diperoleh: { some: { role: { kode_peran: 'REVIEWER' } } } },
@@ -123,7 +123,7 @@ function publicHistory(row) {
   return { ...record, id: row.id.toString(), ...(sheetId && { lembar_review_dokumen_id: sheetId }) };
 }
 
-async function proposalRevisionNotes(prisma, proposalIds, stage = 'KP', applicationId, extension = false) {
+export async function proposalRevisionNotes(prisma, proposalIds, stage = 'KP', applicationId, extension = false) {
   if (!proposalIds.length) return [];
   if (extension) {
     const rows = await prisma.auditLog.findMany({ where: { aksi: 'PERPANJANGAN_REVISI_PROPOSAL',

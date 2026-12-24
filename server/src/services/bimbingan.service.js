@@ -89,14 +89,14 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
   const owner = await studentId(db, userId);
   const scope = { mahasiswa_id: owner, ...stageScope(stage) };
   const orderBy = [{ created_at: 'desc' }, { id: 'desc' }];
-  const select = { id: true, nomor_pengajuan: true, status_pengajuan: true,
+  const select = { id: true, nomor_pengajuan: true, status_pengajuan: true, status_pengerjaan: true,
     versi_topik: { select: { judul_penelitian: true } },
     penugasan_dosen: { where: activeSupervisor, select: { id: true, mulai_at: true,
       dosen: { select: { id: true, kode_dosen: true, nidn: true, nama_lengkap: true } } } } };
   const extension = await db.pengajuan.findFirst({ where: { ...approvedExtensionScope,
     mahasiswa_id: owner, tahap_akademik: { kode_tahap: stage }, ...(selectedId && { id: selectedId }) },
   orderBy: [{ periode_akademik: { tanggal_mulai: 'desc' } }, { id: 'desc' }],
-  select: { ...select, jenis_pengajuan: true, status_pengerjaan: true } });
+  select: { ...select, jenis_pengajuan: true } });
   const extensionActive = extension ? (await openExtensionGuidanceIds(db, Prisma.sql`p.id = ${extension.id}`)).length === 1 : false;
   const extensionContext = () => {
     const { penugasan_dosen, ...summary } = extension;
@@ -111,7 +111,7 @@ export async function studentContext(db, userId, selectedId = null, stage = 'KP'
     if (!target && selectedId) throw notFound();
     if (extension && !target?.available && (!target || extension.id > target.id)) return extensionContext();
     if (!target) return null;
-    const row = await db.pengajuan.findFirst({ where: { id: target.id, ...scope }, select: { ...select, status_pengerjaan: true } });
+    const row = await db.pengajuan.findFirst({ where: { id: target.id, ...scope }, select });
     if (!row) return null;
     const { penugasan_dosen, ...summary } = row;
     return { ...summary, pembimbing: penugasan_dosen[0] ?? null,

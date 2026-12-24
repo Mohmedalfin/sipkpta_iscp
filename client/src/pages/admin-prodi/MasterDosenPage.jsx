@@ -29,6 +29,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useDetailPrefetch } from '../../hooks/useDetailQuery.js';
 import { refreshQueries } from '../../utils/refreshQueries.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useOnServerRecovered } from '../../hooks/useServerStatus.js';
 
 export default function MasterDosenPage() {
   const toast = useToast();
@@ -164,6 +165,7 @@ export default function MasterDosenPage() {
     loadDosenList();
     return () => { requestSeqRef.current += 1; requestControllerRef.current?.abort(); };
   }, [loadDosenList]);
+  useOnServerRecovered(loadDosenList);
 
   // Detail yang tersimpan di cache ikut diperbarui setelah data master berubah.
   const reloadAfterChange = () => {

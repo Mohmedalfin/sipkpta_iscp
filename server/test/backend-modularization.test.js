@@ -37,6 +37,7 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/admin-prodi', '/accounts/:userId/roles/:roleCode/revoke', 'post'],
     ['/api/admin-prodi', '/accounts/:userId/role-history', 'get'],
     ['/api/konfigurasi/akademik', '/periode-berjalan', 'get'],
+    ['/api/mahasiswa/riwayat', '/', 'get'],
     ['/api/kaprodi', '/manajemen-pembimbing/kuota/:periodeId/dosen/:dosenId/bimbingan', 'get'],
     ['/api/kaprodi', '/akademik/penugasan-reviewer/beban/:periodeId/dosen/:dosenId/penugasan', 'get'],
     ['/api/admin-prodi/verifikasi-data-diri', '/verifikasi-terpilih', 'post'],
@@ -65,6 +66,8 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
     ['/api/kaprodi/perpanjangan', '/:id/reviewers', 'post'],
     ['/api/kaprodi/perpanjangan', '/:id/decision', 'post'],
     ['/api/reviewer', '/pengajuan/:id/review-sheets/:sheetId/file', 'get'],
+    ...['', '/:id', '/:id/proposal/:proposalId/file', '/:id/review-sheets/:sheetId/file'].map((path) =>
+      ['/api/reviewer', '/riwayat' + path, 'get']),
     ...['bimbingan', 'bimbingan-iscp', 'bimbingan-ta'].flatMap((path) => [
       ['/api/pembimbing', '/' + path + '/mahasiswa', 'get'],
       ['/api/pembimbing', '/' + path + '/mahasiswa/:mahasiswaId', 'get'],

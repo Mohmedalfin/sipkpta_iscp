@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import ServerDownState from '../components/common/ServerDownState.jsx';
 import ConfirmDialog from '../components/common/ConfirmDialog.jsx';
 import WhatsAppFloatingButton from '../components/common/WhatsAppFloatingButton.jsx';
 import Sidebar from '../components/layout/Sidebar.jsx';
@@ -8,6 +10,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
 import useRoleTypography from '../hooks/useRoleTypography.js';
+import useServerStatus, { useOnServerRecovered } from '../hooks/useServerStatus.js';
+import { checkServer } from '../services/api.js';
 import { authErrorMessage } from '../services/auth.js';
 
 export default function AppShell({ children }) {
@@ -48,6 +52,10 @@ export default function AppShell({ children }) {
 
   const isMahasiswa = session?.user?.activeRole === 'MAHASISWA' || location.pathname.startsWith('/mahasiswa');
   useRoleTypography('app');
+
+  const serverDown = useServerStatus();
+  const queryClient = useQueryClient();
+  useOnServerRecovered(() => queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }));
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-canvas">
@@ -103,10 +111,12 @@ export default function AppShell({ children }) {
         <div className="flex-1 min-h-0 bg-brand flex flex-col">
           <main
             id="main-content"
-            className={`shell-main ${isMahasiswa ? 'bg-canvas' : 'bg-grid-canvas'} flex-1 overflow-y-auto [scrollbar-gutter:stable] rounded-t-[30px] lg:rounded-tr-none lg:rounded-tl-[42px] focus:outline-none shadow-sm`}
+            className={`shell-main ${serverDown || isMahasiswa ? 'bg-canvas' : 'bg-grid-canvas'} flex-1 overflow-y-auto [scrollbar-gutter:stable] rounded-t-[30px] lg:rounded-tr-none lg:rounded-tl-[42px] focus:outline-none shadow-sm`}
             tabIndex={-1}
           >
-            {children || <Outlet />}
+            {serverDown && <ServerDownState onRetry={checkServer} />}
+            {/* Disembunyikan, bukan dilepas: isian formulir dan filter tetap ada saat server kembali. */}
+            <div className={serverDown ? 'hidden' : 'contents'}>{children || <Outlet />}</div>
           </main>
         </div>
       </div>

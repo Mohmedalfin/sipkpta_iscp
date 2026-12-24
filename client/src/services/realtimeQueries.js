@@ -1,5 +1,5 @@
 import { ACADEMIC_SETTINGS_QUERY, academicSettingsQueryAffected } from './academicSettingsQueries.js';
-import { REVIEWER_DETAIL_FAMILY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
+import { REVIEWER_DETAIL_FAMILY, REVIEWER_HISTORY_QUERY, REVIEWER_LIST_FAMILIES } from './reviewerQueries.js';
 
 export const BIMBINGAN_QUERY = Object.freeze({
   context: 'bimbingan-context',
@@ -31,6 +31,7 @@ const families = ['kp-reviews', 'kp-detail', 'admin-kp-list', 'kaprodi-kp-list',
 
 const applicationChanges = ['pengajuan.review.updated', 'pengajuan.administration.updated', 'pengajuan.assignment.updated'];
 export const STUDENT_DASHBOARD_QUERY = 'student-dashboard';
+export const ACADEMIC_HISTORY_QUERY = 'academic-history';
 export const STUDENT_EXTENSION_QUERY = Object.freeze({
   eligibility: 'perpanjangan-eligibility',
   requirements: 'perpanjangan-requirements',
@@ -121,6 +122,12 @@ export function isRealtimeQuery(key, events = null, data) {
       return eventStage === stage &&
         ['pengajuan.administration.updated', 'pengajuan.assignment.updated'].includes(event.type);
     });
+  }
+  if (key[0] === REVIEWER_HISTORY_QUERY) {
+    return !events || events.some((event) => applicationChanges.includes(event.type));
+  }
+  if (key[0] === ACADEMIC_HISTORY_QUERY) {
+    return !events || events.some((event) => applicationChanges.includes(event.type) || event.type === 'bimbingan.updated');
   }
   if (key[0] === STUDENT_DASHBOARD_QUERY) {
     const [, stage, source] = key;

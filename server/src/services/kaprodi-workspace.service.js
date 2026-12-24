@@ -174,6 +174,7 @@ export async function getKaprodiWorkspaceApplication(db, workspace, actorId, tah
     draf_pembimbing, pembimbing_warisan } };
   const detail = await getFinalisasiKp(db, actorId, id);
   return { ...feature, item: { ...detail, ...presentRow(row, workspace),
+    mahasiswa: { ...row.mahasiswa, ...detail.mahasiswa },
     pembimbing: row.pembimbing ? { ...detail.pembimbing, ...row.pembimbing } : null,
     riwayat_pembimbing, draf_pembimbing,
   } };

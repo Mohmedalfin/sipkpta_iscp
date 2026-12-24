@@ -1,7 +1,6 @@
 import { useAcademicStage } from '../../../context/AcademicStageContext.jsx';
-import { Link } from 'react-router-dom';
-import { IconArrowRight, IconBriefcase } from '../../common/Icons.jsx';
 import StudentPageState from '../StudentPageState.jsx';
+import StudentStateActions from '../StudentStateActions.jsx';
 
 /**
  * Tampilan status terkunci ketika mahasiswa belum memiliki pengajuan KP berstatus ACC
@@ -14,6 +13,17 @@ import StudentPageState from '../StudentPageState.jsx';
 export default function BimbinganLockedState({ reason, application }) {
   const stage = useAcademicStage();
   const statusPengajuan = application?.status_pengajuan;
+
+  if (stage === 'KP' && application?.status_pengerjaan === 'SELESAI') {
+    return (
+      <StudentPageState
+        title="Bimbingan KP Selesai"
+        description="Dosen Pembimbing telah menyetujui penyelesaian Kerja Praktik Anda. Lihat status penyelesaian dan catatan kegiatan di Riwayat Akademik."
+      >
+        <StudentStateActions to="/mahasiswa/riwayat" label="Lihat Riwayat Akademik" />
+      </StudentPageState>
+    );
+  }
 
   let customTitle = 'Modul Bimbingan Belum Aktif';
   let customDesc =
@@ -39,23 +49,7 @@ export default function BimbinganLockedState({ reason, application }) {
 
   return (
     <StudentPageState title={customTitle} description={reason || customDesc}>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-        <Link
-          to={`/mahasiswa/pengajuan/${stage.toLowerCase()}`}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-brand-hover active:bg-brand-pressed text-white px-4 py-2 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-        >
-          <IconBriefcase className="size-3.5 text-white" />
-          <span>Lihat Status Pengajuan {stage}</span>
-          <IconArrowRight className="size-3.5 text-white" />
-        </Link>
-
-        <Link
-          to="/mahasiswa/dashboard"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.12] bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-secondary hover:text-ink transition-colors cursor-pointer"
-        >
-          <span>Ke Dashboard Mahasiswa</span>
-        </Link>
-      </div>
+      <StudentStateActions to={`/mahasiswa/pengajuan/${stage.toLowerCase()}`} label={`Lihat Status Pengajuan ${stage}`} />
     </StudentPageState>
   );
 }
