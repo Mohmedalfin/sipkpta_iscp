@@ -14,6 +14,17 @@ export default function BimbinganLockedState({ reason, application }) {
   const stage = useAcademicStage();
   const statusPengajuan = application?.status_pengajuan;
 
+  if (stage === 'KP' && application?.status_pengerjaan === 'SELESAI') {
+    return (
+      <StudentPageState
+        title="Bimbingan KP Selesai"
+        description="Dosen Pembimbing telah menyetujui penyelesaian Kerja Praktik Anda. Lihat status penyelesaian dan catatan kegiatan di Riwayat Akademik."
+      >
+        <StudentStateActions to="/mahasiswa/riwayat" label="Lihat Riwayat Akademik" />
+      </StudentPageState>
+    );
+  }
+
   let customTitle = 'Modul Bimbingan Belum Aktif';
   let customDesc =
     'Fitur pencatatan bimbingan akademik akan terbuka otomatis setelah proposal Kerja Praktik Anda disetujui (ACC) oleh Ketua Program Studi dan Dosen Pembimbing resmi telah ditetapkan.';

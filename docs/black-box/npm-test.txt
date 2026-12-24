@@ -6,660 +6,660 @@ TAP version 13
 # Subtest: Ringkasan dashboard KP dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
 ok 1 - Ringkasan dashboard KP dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
   ---
-  duration_ms: 10.5119
+  duration_ms: 6.2692
   ...
 # Subtest: Ringkasan dashboard ISCP dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
 ok 2 - Ringkasan dashboard ISCP dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
   ---
-  duration_ms: 0.9089
+  duration_ms: 1.0218
   ...
 # Subtest: Ringkasan dashboard TA dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
 ok 3 - Ringkasan dashboard TA dibatasi periode dan Prodi tanpa bergantung pada ukuran halaman
   ---
-  duration_ms: 0.4278
+  duration_ms: 0.5416
   ...
 # Subtest: parsePositiveId hanya menerima ID integer PostgreSQL positif
 ok 4 - parsePositiveId hanya menerima ID integer PostgreSQL positif
   ---
-  duration_ms: 2.729
+  duration_ms: 2.8784
   ...
 # Subtest: query daftar memvalidasi pagination, pencarian, status, dan progres
 ok 5 - query daftar memvalidasi pagination, pencarian, status, dan progres
   ---
-  duration_ms: 2.8358
+  duration_ms: 1.6532
   ...
 # Subtest: payload keputusan membatasi status, expectedVersion, dan catatan revisi
 ok 6 - payload keputusan membatasi status, expectedVersion, dan catatan revisi
   ---
-  duration_ms: 0.912
+  duration_ms: 0.6805
   ...
 # Subtest: payload verifikasi semua mewajibkan tepat enam kode dan versi positif
 ok 7 - payload verifikasi semua mewajibkan tepat enam kode dan versi positif
   ---
-  duration_ms: 0.8046
+  duration_ms: 2
   ...
 # Subtest: status agregat hanya menghitung enam dokumen terkini wajib
 ok 8 - status agregat hanya menghitung enam dokumen terkini wajib
   ---
-  duration_ms: 0.9504
+  duration_ms: 1.03
   ...
 # Subtest: verifikasi Admin Prodi: HTTP, transaksi, audit, revisi, dan PostgreSQL terisolasi
 ok 9 - verifikasi Admin Prodi: HTTP, transaksi, audit, revisi, dan PostgreSQL terisolasi # SKIP
   ---
-  duration_ms: 0.2682
+  duration_ms: 0.2035
   ...
 # Subtest: login dan me memakai role database terbaru tanpa mengirim hash
 ok 10 - login dan me memakai role database terbaru tanpa mengirim hash
   ---
-  duration_ms: 906.108
+  duration_ms: 418.068
   ...
 # Subtest: kredensial salah, user tak dikenal, nonaktif, tanpa role, dan body invalid ditolak
 ok 11 - kredensial salah, user tak dikenal, nonaktif, tanpa role, dan body invalid ditolak
   ---
-  duration_ms: 388.106
+  duration_ms: 461.4702
   ...
 # Subtest: rate limit login menolak percobaan keenam
 ok 12 - rate limit login menolak percobaan keenam
   ---
-  duration_ms: 413.3115
+  duration_ms: 526.0527
   ...
 # Subtest: login valid tetap diterima setelah lima percobaan gagal dari IP yang sama
 ok 13 - login valid tetap diterima setelah lima percobaan gagal dari IP yang sama
   ---
-  duration_ms: 434.1589
+  duration_ms: 571.9052
   ...
 # Subtest: refresh merotasi token, reuse mencabut sesi, dan logout memutus access token
 ok 14 - refresh merotasi token, reuse mencabut sesi, dan logout memutus access token
   ---
-  duration_ms: 198.3061
+  duration_ms: 369.8121
   ...
 # Subtest: role aktif dapat dipilih, diganti, dipertahankan saat refresh, dan dibatasi kepemilikannya
 ok 15 - role aktif dapat dipilih, diganti, dipertahankan saat refresh, dan dibatasi kepemilikannya
   ---
-  duration_ms: 161.9189
+  duration_ms: 283.8633
   ...
 # Subtest: refresh/logout menolak token invalid dan sesi kedaluwarsa
 ok 16 - refresh/logout menolak token invalid dan sesi kedaluwarsa
   ---
-  duration_ms: 120.0607
+  duration_ms: 182.0449
   ...
 # Subtest: token hilang, rusak, tanda tangan salah, expired, iss, aud, dan alg salah ditolak
 ok 17 - token hilang, rusak, tanda tangan salah, expired, iss, aud, dan alg salah ditolak
   ---
-  duration_ms: 53.4884
+  duration_ms: 79.7899
   ...
 # Subtest: authorizeRoles hanya memakai role aktif
 ok 18 - authorizeRoles hanya memakai role aktif
   ---
-  duration_ms: 1.8479
+  duration_ms: 1.1681
   ...
 # Subtest: ketersediaan role reviewer mengikuti jadwal KP/ISCP dan batas waktunya
     # Subtest: belum diatur
     ok 1 - belum diatur
       ---
-      duration_ms: 0.5869
+      duration_ms: 1.1661
       ...
     # Subtest: jadwal nonaktif
     ok 2 - jadwal nonaktif
       ---
-      duration_ms: 0.2722
+      duration_ms: 0.3143
       ...
     # Subtest: belum mulai
     ok 3 - belum mulai
       ---
-      duration_ms: 0.2523
+      duration_ms: 0.2192
       ...
     # Subtest: sudah berakhir
     ok 4 - sudah berakhir
       ---
-      duration_ms: 0.3709
+      duration_ms: 0.3398
       ...
     # Subtest: periode nonaktif
     ok 5 - periode nonaktif
       ---
-      duration_ms: 0.2545
+      duration_ms: 0.2291
       ...
     # Subtest: tahap nonaktif
     ok 6 - tahap nonaktif
       ---
-      duration_ms: 0.2238
+      duration_ms: 0.229
       ...
     # Subtest: proses berbeda
     ok 7 - proses berbeda
       ---
-      duration_ms: 0.2484
+      duration_ms: 0.2926
       ...
     # Subtest: KP dibuka
     ok 8 - KP dibuka
       ---
-      duration_ms: 0.2802
+      duration_ms: 0.2206
       ...
     # Subtest: ISCP dibuka
     ok 9 - ISCP dibuka
       ---
-      duration_ms: 0.3126
+      duration_ms: 0.2216
       ...
     # Subtest: tepat waktu buka
     ok 10 - tepat waktu buka
       ---
-      duration_ms: 0.3958
+      duration_ms: 0.2668
       ...
     # Subtest: tepat waktu tutup
     ok 11 - tepat waktu tutup
       ---
-      duration_ms: 0.2191
+      duration_ms: 0.1539
       ...
     1..11
 ok 19 - ketersediaan role reviewer mengikuti jadwal KP/ISCP dan batas waktunya
   ---
-  duration_ms: 6.9585
+  duration_ms: 8.1512
   ...
 # Subtest: role reviewer ditolak sebelum jadwal dibuka dan sesi lama dibatasi setelah jadwal ditutup
 ok 20 - role reviewer ditolak sebelum jadwal dibuka dan sesi lama dibatasi setelah jadwal ditutup
   ---
-  duration_ms: 131.7351
+  duration_ms: 219.9927
   ...
 # Subtest: login satu role reviewer menunggu jadwal dan otomatis aktif saat jadwal dibuka
 ok 21 - login satu role reviewer menunggu jadwal dan otomatis aktif saat jadwal dibuka
   ---
-  duration_ms: 138.54
+  duration_ms: 160.5666
   ...
 # Subtest: error internal auth tidak membocorkan nilai sensitif ke respons atau log
 ok 22 - error internal auth tidak membocorkan nilai sensitif ke respons atau log
   ---
-  duration_ms: 15.2672
+  duration_ms: 16.0119
   ...
 # Subtest: empat fixture development menjalani alur auth dengan sesi uji terisolasi
 ok 23 - empat fixture development menjalani alur auth dengan sesi uji terisolasi # SKIP
   ---
-  duration_ms: 0.2017
+  duration_ms: 0.2362
   ...
 # Subtest: modularisasi mempertahankan semua method/path dan alias baseline R0
 ok 24 - modularisasi mempertahankan semua method/path dan alias baseline R0
   ---
-  duration_ms: 18.4975
+  duration_ms: 17.9024
   ...
 # Subtest: modularisasi mempertahankan spesifikasi OpenAPI publik
 ok 25 - modularisasi mempertahankan spesifikasi OpenAPI publik
   ---
-  duration_ms: 2.5064
+  duration_ms: 2.503
   ...
 # Subtest: adapter ISCP/TA independen dan shared core bebas circular import
 ok 26 - adapter ISCP/TA independen dan shared core bebas circular import
   ---
-  duration_ms: 77.6654
+  duration_ms: 209.7502
   ...
 # Subtest: policy internal mengikat target/prasyarat dan menolak nama di luar allowlist
 ok 27 - policy internal mengikat target/prasyarat dan menolak nama di luar allowlist
   ---
-  duration_ms: 1.2752
+  duration_ms: 1.4531
   ...
 # Subtest: rate limiter unggahan mempertahankan satu counter lintas ISCP dan TA
 ok 28 - rate limiter unggahan mempertahankan satu counter lintas ISCP dan TA
   ---
-  duration_ms: 0.4725
+  duration_ms: 0.3465
   ...
 # Subtest: Fase I HTTP dan transaksi pada PostgreSQL TEST
 ok 29 - Fase I HTTP dan transaksi pada PostgreSQL TEST # SKIP
   ---
-  duration_ms: 10.1449
+  duration_ms: 2.4396
   ...
 # Subtest: CORS development mengizinkan kedua origin loopback dan menolak origin lain
 ok 30 - CORS development mengizinkan kedua origin loopback dan menolak origin lain
   ---
-  duration_ms: 141.339
+  duration_ms: 151.247
   ...
 # Subtest: CORS production hanya mengizinkan origin yang dikonfigurasi
 ok 31 - CORS production hanya mengizinkan origin yang dikonfigurasi
   ---
-  duration_ms: 38.2766
+  duration_ms: 32.8775
   ...
 # Subtest: profil opsional hanya menerima dua field dan menormalisasi nilai
 ok 32 - profil opsional hanya menerima dua field dan menormalisasi nilai
   ---
-  duration_ms: 4.8332
+  duration_ms: 4.1379
   ...
 # Subtest: data diri: HTTP, versi, otorisasi, storage dan PostgreSQL terisolasi
 ok 33 - data diri: HTTP, versi, otorisasi, storage dan PostgreSQL terisolasi # SKIP
   ---
-  duration_ms: 0.3465
+  duration_ms: 0.275
   ...
 # Subtest: docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan operasi TA
 ok 34 - docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan operasi TA
   ---
-  duration_ms: 173.8007
+  duration_ms: 295.5503
   ...
 # Subtest: Master Dosen: integrasi HTTP dan PostgreSQL terisolasi
 ok 35 - Master Dosen: integrasi HTTP dan PostgreSQL terisolasi # SKIP
   ---
-  duration_ms: 2.6204
+  duration_ms: 2.5935
   ...
 # Subtest: master dosen: POST dengan role Pembimbing, list, detail dan PATCH
 ok 36 - master dosen: POST dengan role Pembimbing, list, detail dan PATCH
   ---
-  duration_ms: 771.0301
+  duration_ms: 655.0826
   ...
 # Subtest: master dosen: duplikat, allowlist, dan input tidak sah ditolak
 ok 37 - master dosen: duplikat, allowlist, dan input tidak sah ditolak
   ---
-  duration_ms: 310.1774
+  duration_ms: 239.4363
   ...
 # Subtest: master dosen: kegagalan profil me-rollback User
 ok 38 - master dosen: kegagalan profil me-rollback User
   ---
-  duration_ms: 121.488
+  duration_ms: 110.6346
   ...
 # Subtest: master dosen: kegagalan pemasangan role me-rollback akun dan profil
 ok 39 - master dosen: kegagalan pemasangan role me-rollback akun dan profil
   ---
-  duration_ms: 117.3176
+  duration_ms: 72.7137
   ...
 # Subtest: master dosen: role Pembimbing yang belum tersedia menolak pembuatan akun
 ok 40 - master dosen: role Pembimbing yang belum tersedia menolak pembuatan akun
   ---
-  duration_ms: 86.0206
+  duration_ms: 150.8566
   ...
 # Subtest: master dosen: tanpa login, role lain, dan multi-prodi ditolak
 ok 41 - master dosen: tanpa login, role lain, dan multi-prodi ditolak
   ---
-  duration_ms: 95.2311
+  duration_ms: 125.5538
   ...
 # Subtest: diagnostik 500 mencatat kode teknis tanpa message, body, token, atau URL aktual
 ok 42 - diagnostik 500 mencatat kode teknis tanpa message, body, token, atau URL aktual
   ---
-  duration_ms: 36.8941
+  duration_ms: 11.0255
   ...
 # Subtest: Konfigurasi K1/K2 pada PostgreSQL TEST terisolasi
 ok 43 - Konfigurasi K1/K2 pada PostgreSQL TEST terisolasi # SKIP
   ---
-  duration_ms: 2.487
+  duration_ms: 2.6508
   ...
 # Subtest: K3 Kurikulum: HTTP, batas Prodi, dan PostgreSQL TEST
 ok 44 - K3 Kurikulum: HTTP, batas Prodi, dan PostgreSQL TEST # SKIP
   ---
-  duration_ms: 27.0416
+  duration_ms: 3.2516
   ...
 # Subtest: Master Mahasiswa: integrasi HTTP dan PostgreSQL terisolasi
 ok 45 - Master Mahasiswa: integrasi HTTP dan PostgreSQL terisolasi # SKIP
   ---
-  duration_ms: 2.4091
+  duration_ms: 2.6165
   ...
 # Subtest: master mahasiswa: POST, list, detail, PATCH dan password awal
 ok 46 - master mahasiswa: POST, list, detail, PATCH dan password awal
   ---
-  duration_ms: 818.8645
+  duration_ms: 373.9795
   ...
 # Subtest: ringkasan seluruh prodi tetap akurat melampaui 100 data dan tidak terpengaruh filter
 ok 47 - ringkasan seluruh prodi tetap akurat melampaui 100 data dan tidak terpengaruh filter
   ---
-  duration_ms: 70.5546
+  duration_ms: 48.1212
   ...
 # Subtest: master mahasiswa: duplikat dan input tidak sah ditolak
 ok 48 - master mahasiswa: duplikat dan input tidak sah ditolak
   ---
-  duration_ms: 249.0633
+  duration_ms: 263.6088
   ...
 # Subtest: master mahasiswa: kegagalan pembuatan profil me-rollback User dan UserRole
 ok 49 - master mahasiswa: kegagalan pembuatan profil me-rollback User dan UserRole
   ---
-  duration_ms: 98.7118
+  duration_ms: 105.8135
   ...
 # Subtest: master mahasiswa: tanpa login, role lain, dan lebih dari satu prodi ditolak
 ok 50 - master mahasiswa: tanpa login, role lain, dan lebih dari satu prodi ditolak
   ---
-  duration_ms: 109.0946
+  duration_ms: 222.9119
   ...
 # Subtest: Manajemen Akun Admin Prodi memakai scope, transaksi role, audit dan sesi aktual
 ok 51 - Manajemen Akun Admin Prodi memakai scope, transaksi role, audit dan sesi aktual # SKIP
   ---
-  duration_ms: 2.6362
+  duration_ms: 3.0214
   ...
 # Subtest: CSV koma lama dan CSV Excel bertitik koma dipetakan ke kolom yang sama
 ok 52 - CSV koma lama dan CSV Excel bertitik koma dipetakan ke kolom yang sama
   ---
-  duration_ms: 10.7768
+  duration_ms: 14.7191
   ...
 # Subtest: petunjuk separator Excel dan BOM UTF-8 tidak dihitung sebagai header
 ok 53 - petunjuk separator Excel dan BOM UTF-8 tidak dihitung sebagai header
   ---
-  duration_ms: 2.2365
+  duration_ms: 1.6719
   ...
 # Subtest: separator tidak melonggarkan pemeriksaan header dan struktur CSV
 ok 54 - separator tidak melonggarkan pemeriksaan header dan struktur CSV
   ---
-  duration_ms: 3.6733
+  duration_ms: 7.8692
   ...
 # Subtest: Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL terisolasi
 ok 55 - Import CSV Master: preview, commit, laporan dan otorisasi PostgreSQL terisolasi # SKIP
   ---
-  duration_ms: 2.4804
+  duration_ms: 2.3366
   ...
 # Subtest: email reset memuat tautan bertoken pada versi HTML dan teks
 ok 56 - email reset memuat tautan bertoken pada versi HTML dan teks
   ---
-  duration_ms: 4.1411
+  duration_ms: 24.8186
   ...
 # Subtest: tanpa PASSWORD_RESET_URL email tetap mengirim token untuk development
 ok 57 - tanpa PASSWORD_RESET_URL email tetap mengirim token untuk development
   ---
-  duration_ms: 0.4103
+  duration_ms: 0.4131
   ...
 # Subtest: nilai dinamis di-escape pada HTML
 ok 58 - nilai dinamis di-escape pada HTML
   ---
-  duration_ms: 1.5509
+  duration_ms: 1.5868
   ...
 # Subtest: FP-01/FP-02: respons generik sama dan database hanya menyimpan hash token
 ok 59 - FP-01/FP-02: respons generik sama dan database hanya menyimpan hash token
   ---
-  duration_ms: 161.7839
+  duration_ms: 241.3525
   ...
 # Subtest: FP-03/FP-06/FP-07/FP-10: reset mengganti password, mencabut sesi user A, dan menjaga user B serta role
 ok 60 - FP-03/FP-06/FP-07/FP-10: reset mengganti password, mencabut sesi user A, dan menjaga user B serta role
   ---
-  duration_ms: 341.6985
+  duration_ms: 503.746
   ...
 # Subtest: FP-04: token salah, kedaluwarsa, dan sudah digunakan ditolak tanpa mengubah password
 ok 61 - FP-04: token salah, kedaluwarsa, dan sudah digunakan ditolak tanpa mengubah password
   ---
-  duration_ms: 151.0205
+  duration_ms: 183.0135
   ...
 # Subtest: FP-05: dua reset bersamaan dengan token sama menghasilkan tepat satu keberhasilan
 ok 62 - FP-05: dua reset bersamaan dengan token sama menghasilkan tepat satu keberhasilan
   ---
-  duration_ms: 80.0045
+  duration_ms: 94.4056
   ...
 # Subtest: FP-08: cooldown, rate limit per email, dan rate limit per IP bekerja
 ok 63 - FP-08: cooldown, rate limit per email, dan rate limit per IP bekerja
   ---
-  duration_ms: 107.3324
+  duration_ms: 124.3538
   ...
 # Subtest: FP-09: kegagalan SMTP tidak bocor, token baru dibersihkan, dan token lama tetap aktif
 ok 64 - FP-09: kegagalan SMTP tidak bocor, token baru dibersihkan, dan token lama tetap aktif
   ---
-  duration_ms: 51.1312
+  duration_ms: 49.2778
   ...
 # Subtest: kebijakan tanggal lahir, validasi body, dan adapter SMTP aman
 ok 65 - kebijakan tanggal lahir, validasi body, dan adapter SMTP aman
   ---
-  duration_ms: 90.4262
+  duration_ms: 94.195
   ...
 # Subtest: hashPassword menghasilkan PHC Argon2id dengan parameter yang disepakati
 ok 66 - hashPassword menghasilkan PHC Argon2id dengan parameter yang disepakati
   ---
-  duration_ms: 69.7845
+  duration_ms: 65.2407
   ...
 # Subtest: verifyPassword menerima password benar dan menolak password salah
 ok 67 - verifyPassword menerima password benar dan menolak password salah
   ---
-  duration_ms: 185.6823
+  duration_ms: 194.6937
   ...
 # Subtest: password yang sama menghasilkan salt dan hash berbeda
 ok 68 - password yang sama menghasilkan salt dan hash berbeda
   ---
-  duration_ms: 204.5795
+  duration_ms: 222.4993
   ...
 # Subtest: verifier legacy scrypt hanya menerima format dan password yang benar
 ok 69 - verifier legacy scrypt hanya menerima format dan password yang benar
   ---
-  duration_ms: 346.613
+  duration_ms: 279.1398
   ...
 # Subtest: kebijakan warisan hanya menerima tahap tujuan lanjutan
 ok 70 - kebijakan warisan hanya menerima tahap tujuan lanjutan
   ---
-  duration_ms: 2.5917
+  duration_ms: 3.1435
   ...
 # Subtest: ISCP T1-T7 melalui HTTP dan PostgreSQL TEST
 ok 71 - ISCP T1-T7 melalui HTTP dan PostgreSQL TEST # SKIP
   ---
-  duration_ms: 0.2927
+  duration_ms: 0.332
   ...
 # Subtest: D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST terisolasi
 ok 72 - D2, E, F, G, dan H Pengajuan KP berjalan atomik pada PostgreSQL TEST terisolasi # SKIP
   ---
-  duration_ms: 2.1138
+  duration_ms: 2.5966
   ...
 # Subtest: TA PRD 03B melalui HTTP dan PostgreSQL TEST
 ok 73 - TA PRD 03B melalui HTTP dan PostgreSQL TEST # SKIP
   ---
-  duration_ms: 3.2906
+  duration_ms: 2.326
   ...
 # Subtest: Fase J HTTP dan transaksi PostgreSQL TEST
 ok 74 - Fase J HTTP dan transaksi PostgreSQL TEST # SKIP
   ---
-  duration_ms: 2.1211
+  duration_ms: 3.1371
   ...
 # Subtest: periode berjalan: aktif dan hari ini dalam rentang tanggal
 ok 75 - periode berjalan: aktif dan hari ini dalam rentang tanggal
   ---
-  duration_ms: 210.3419
+  duration_ms: 44.0756
   ...
 # Subtest: periode berjalan: null bila tidak ada periode aktif yang mencakup hari ini
 ok 76 - periode berjalan: null bila tidak ada periode aktif yang mencakup hari ini
   ---
-  duration_ms: 1.1887
+  duration_ms: 1.2267
   ...
 # Subtest: antrean Kaprodi menolak filter asing atau tidak valid
 ok 77 - antrean Kaprodi menolak filter asing atau tidak valid
   ---
-  duration_ms: 4.3794
+  duration_ms: 4.5242
   ...
 # Subtest: ACC massal hanya menerima daftar id valid maksimal 100 tanpa field lain
 ok 78 - ACC massal hanya menerima daftar id valid maksimal 100 tanpa field lain
   ---
-  duration_ms: 0.9714
+  duration_ms: 0.9292
   ...
 # Subtest: kirim perpanjangan menolak tanpa pernyataan atau dengan nilai selain true
 ok 79 - kirim perpanjangan menolak tanpa pernyataan atau dengan nilai selain true
   ---
-  duration_ms: 12.844
+  duration_ms: 13.2666
   ...
 # Subtest: kirim perpanjangan menolak field asing dan id tidak valid sebagai VALIDATION_ERROR
 ok 80 - kirim perpanjangan menolak field asing dan id tidak valid sebagai VALIDATION_ERROR
   ---
-  duration_ms: 0.5645
+  duration_ms: 1.1556
   ...
 # Subtest: Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan PostgreSQL TEST
 ok 81 - Konfigurasi, kelayakan, dan pengajuan perpanjangan melalui HTTP dan PostgreSQL TEST # SKIP
   ---
-  duration_ms: 1.7699
+  duration_ms: 3.0595
   ...
 # Subtest: event bus routes only to owner; unsubscribe and failed subscriber do not break publication
 ok 82 - event bus routes only to owner; unsubscribe and failed subscriber do not break publication
   ---
-  duration_ms: 7.1338
+  duration_ms: 6.8228
   ...
 # Subtest: publication lookup failure is isolated from successful academic mutation
 ok 83 - publication lookup failure is isolated from successful academic mutation
   ---
-  duration_ms: 1.0473
+  duration_ms: 1.221
   ...
 # Subtest: administration/assignment events follow commit and preserve mutation response; rollback emits nothing
 ok 84 - administration/assignment events follow commit and preserve mutation response; rollback emits nothing
   ---
-  duration_ms: 1.1283
+  duration_ms: 1.2106
   ...
 # Subtest: staff scope fails closed and reviewer invalidation includes ended assignment only for assignment events
 ok 85 - staff scope fails closed and reviewer invalidation includes ended assignment only for assignment events
   ---
-  duration_ms: 1.9393
+  duration_ms: 2.1469
   ...
 # Subtest: SSE HTTP requires student role, routes owner event and closes after session revocation
 ok 86 - SSE HTTP requires student role, routes owner event and closes after session revocation
   ---
-  duration_ms: 192.1145
+  duration_ms: 208.4111
   ...
 # Subtest: post-commit response should not wait for a slow realtime subscriber
 ok 87 - post-commit response should not wait for a slow realtime subscriber
   ---
-  duration_ms: 7.9909
+  duration_ms: 16.985
   ...
 # Subtest: unsubscribe should be idempotent after a new subscriber has joined
 ok 88 - unsubscribe should be idempotent after a new subscriber has joined
   ---
-  duration_ms: 1.0051
+  duration_ms: 1.9868
   ...
 # Subtest: slow subscribers coalesce pending hints and do not block other subscribers
 ok 89 - slow subscribers coalesce pending hints and do not block other subscribers
   ---
-  duration_ms: 14.2132
+  duration_ms: 15.3123
   ...
-# (node:21440) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (node:18828) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: queue overflow disconnects and discards pending work
 ok 90 - queue overflow disconnects and discards pending work
   ---
-  duration_ms: 3.1059
+  duration_ms: 3.4537
   ...
 # Subtest: delivery timeout closes subscription without starting another authorization task
 ok 91 - delivery timeout closes subscription without starting another authorization task
   ---
-  duration_ms: 5.5805
+  duration_ms: 4.9862
   ...
 # Subtest: notification event goes only to recipients after commit and never after rollback
 ok 92 - notification event goes only to recipients after commit and never after rollback
   ---
-  duration_ms: 3.5078
+  duration_ms: 2.7328
   ...
 # Subtest: perubahan akademik ISCP membawa tahap tanpa identitas pemilik
 ok 93 - perubahan akademik ISCP membawa tahap tanpa identitas pemilik
   ---
-  duration_ms: 1.2356
+  duration_ms: 1.1582
   ...
 # Subtest: perubahan akademik TA membawa tahap tanpa identitas pemilik
 ok 94 - perubahan akademik TA membawa tahap tanpa identitas pemilik
   ---
-  duration_ms: 0.807
+  duration_ms: 1.9477
   ...
 # Subtest: event bimbingan TA membawa tahap dan periode setelah commit
 ok 95 - event bimbingan TA membawa tahap dan periode setelah commit
   ---
-  duration_ms: 1.1914
+  duration_ms: 1.1409
   ...
 # Subtest: academic settings notify only admins and keep distinct resources with the same id
 ok 96 - academic settings notify only admins and keep distinct resources with the same id
   ---
-  duration_ms: 9.3749
+  duration_ms: 7.9327
   ...
 # Subtest: satu penolakan membuka draf baru dan dua penolakan menghabiskan kesempatan
 ok 97 - satu penolakan membuka draf baru dan dua penolakan menghabiskan kesempatan
   ---
-  duration_ms: 3.8568
+  duration_ms: 4.7658
   ...
 # Subtest: pengajuan aktif memblokir draf baru meski memiliki riwayat penolakan
 ok 98 - pengajuan aktif memblokir draf baru meski memiliki riwayat penolakan
   ---
-  duration_ms: 0.674
+  duration_ms: 0.7692
   ...
 # Subtest: catatan review mahasiswa ISCP: cakupan tahap, kode proposal, dan catatan revisi mengikuti tahap
 ok 99 - catatan review mahasiswa ISCP: cakupan tahap, kode proposal, dan catatan revisi mengikuti tahap
   ---
-  duration_ms: 6.9304
+  duration_ms: 7.4518
   ...
 # Subtest: catatan review mahasiswa TA: cakupan tahap, kode proposal, dan catatan revisi mengikuti tahap
 ok 100 - catatan review mahasiswa TA: cakupan tahap, kode proposal, dan catatan revisi mengikuti tahap
   ---
-  duration_ms: 0.7583
+  duration_ms: 0.8186
   ...
 # Subtest: catatan review mahasiswa KP tetap memakai tahap, kode proposal, dan log revisi KP
 ok 101 - catatan review mahasiswa KP tetap memakai tahap, kode proposal, dan log revisi KP
   ---
-  duration_ms: 0.947
+  duration_ms: 1.1854
   ...
 # Subtest: pengajuan yang tidak ditemukan pada cakupan mahasiswa dan tahap menghasilkan 404
 ok 102 - pengajuan yang tidak ditemukan pada cakupan mahasiswa dan tahap menghasilkan 404
   ---
-  duration_ms: 1.1738
+  duration_ms: 1.5835
   ...
 # Subtest: perpanjangan LANJUT tidak memerlukan review di tahap manapun
 ok 103 - perpanjangan LANJUT tidak memerlukan review di tahap manapun
   ---
-  duration_ms: 0.5543
+  duration_ms: 1.6022
   ...
 # Subtest: route /:id/review tersedia untuk KP, ISCP, dan TA
 ok 104 - route /:id/review tersedia untuk KP, ISCP, dan TA
   ---
-  duration_ms: 4.5264
+  duration_ms: 13.2298
   ...
 # Subtest: review perpanjangan BARU yang masih diajukan dibaca sesuai tahap pengajuan
 ok 105 - review perpanjangan BARU yang masih diajukan dibaca sesuai tahap pengajuan
   ---
-  duration_ms: 1.1516
+  duration_ms: 1.5619
   ...
 # Subtest: review perpanjangan LANJUT kosong dan pengajuan yang bukan miliknya 404
 ok 106 - review perpanjangan LANJUT kosong dan pengajuan yang bukan miliknya 404
   ---
-  duration_ms: 0.7087
+  duration_ms: 3.0649
   ...
 # Subtest: route review perpanjangan tersedia
 ok 107 - route review perpanjangan tersedia
   ---
-  duration_ms: 1.5759
+  duration_ms: 2.2523
   ...
 # Subtest: riwayat hanya memuat pengajuan milik sendiri dan tanpa draf
 ok 108 - riwayat hanya memuat pengajuan milik sendiri dan tanpa draf
   ---
-  duration_ms: 47.2642
+  duration_ms: 47.5717
   ...
 # Subtest: riwayat merangkum status, judul, dosen, bimbingan, dan semester
 ok 109 - riwayat merangkum status, judul, dosen, bimbingan, dan semester
   ---
-  duration_ms: 2.4618
+  duration_ms: 2.7053
   ...
 # Subtest: kejadian diurutkan terbaru, menyebut pelaku sesuai peran, dan melewati perubahan internal
 ok 110 - kejadian diurutkan terbaru, menyebut pelaku sesuai peran, dan melewati perubahan internal
   ---
-  duration_ms: 2.7424
+  duration_ms: 3.0669
   ...
 # Subtest: riwayat kosong tidak membaca tabel turunan
 ok 111 - riwayat kosong tidak membaca tabel turunan
   ---
-  duration_ms: 0.6356
+  duration_ms: 0.6264
   ...
 # Subtest: status dan kode kejadian mengikuti data tersimpan
 ok 112 - status dan kode kejadian mengikuti data tersimpan
   ---
-  duration_ms: 0.4516
+  duration_ms: 0.4359
   ...
 # Subtest: daftar riwayat hanya meminta penugasan milik dosen yang login dan merangkum per pengajuan
 ok 113 - daftar riwayat hanya meminta penugasan milik dosen yang login dan merangkum per pengajuan
   ---
-  duration_ms: 5.8959
+  duration_ms: 5.1617
   ...
 # Subtest: filter dan halaman tidak mengubah ringkasan
 ok 114 - filter dan halaman tidak mengubah ringkasan
   ---
-  duration_ms: 0.8398
+  duration_ms: 0.8346
   ...
 # Subtest: pengajuan yang pembimbingnya sudah ditetapkan atau penugasannya berakhir tidak menunggu apa pun
 ok 115 - pengajuan yang pembimbingnya sudah ditetapkan atau penugasannya berakhir tidak menunggu apa pun
   ---
-  duration_ms: 0.7281
+  duration_ms: 0.6634
   ...
 # Subtest: rincian mengurutkan putaran dan revisi mahasiswa
 ok 116 - rincian mengurutkan putaran dan revisi mahasiswa
   ---
-  duration_ms: 2.9868
+  duration_ms: 2.4276
   ...
 # Subtest: penugasan berakhir: catatan tetap terbaca, versi lanjutan dan unduhan ditutup
 ok 117 - penugasan berakhir: catatan tetap terbaca, versi lanjutan dan unduhan ditutup
   ---
-  duration_ms: 2.3171
+  duration_ms: 1.7917
   ...
 # Subtest: pengajuan atau berkas di luar riwayat sendiri tidak ditemukan
 ok 118 - pengajuan atau berkas di luar riwayat sendiri tidak ditemukan
   ---
-  duration_ms: 1.2388
+  duration_ms: 1.1716
   ...
 # Subtest: TA stage metadata uses the server policy and leaves KP and ISCP payloads compatible
 ok 119 - TA stage metadata uses the server policy and leaves KP and ISCP payloads compatible
   ---
-  duration_ms: 6.4352
+  duration_ms: 7.6443
   ...
 # Subtest: requirement filter is applied to both results and pagination count
 ok 120 - requirement filter is applied to both results and pagination count
   ---
-  duration_ms: 2.9361
+  duration_ms: 2.2948
   ...
 1..120
 # tests 131
@@ -669,4 +669,4 @@ ok 120 - requirement filter is applied to both results and pagination count
 # cancelled 0
 # skipped 15
 # todo 0
-# duration_ms 26931.6381
+# duration_ms 11359.2449
