@@ -45,7 +45,7 @@ test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan operasi
   }
 
   const taOperations = taApiOperations.reduce((sum, [, methods]) => sum + methods.length, 0);
-  assert.equal(operations.length, 34 + taOperations);
+  assert.equal(operations.length, 35 + taOperations);
   for (const [path, methods] of taApiOperations) {
     for (const method of methods) assert.ok(paths[path][method]);
   }
@@ -57,7 +57,7 @@ test('docs: openapi.json mengembalikan spesifikasi OpenAPI 3.x valid dan operasi
     assert.match(resOpenApi.headers.get('content-type'), /application\/json/);
     const bodyOpenApi = await resOpenApi.json();
     assert.equal(bodyOpenApi.openapi, '3.0.3');
-    assert.equal(Object.keys(bodyOpenApi.paths).length, 28 + taApiOperations.length);
+    assert.equal(Object.keys(bodyOpenApi.paths).length, 29 + taApiOperations.length);
 
     // 2. Uji /api/openapi.json
     const resApiOpenApi = await fetch(`${base}/api/openapi.json`);

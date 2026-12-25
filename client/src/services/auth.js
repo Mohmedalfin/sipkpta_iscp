@@ -16,6 +16,11 @@ export async function getCurrentUser() {
   return data.data.user;
 }
 
+export async function getOwnProfile() {
+  const { data } = await api.get('/api/auth/profile');
+  return data.data.profile;
+}
+
 export async function logout() {
   await api.post('/api/auth/logout');
 }

@@ -1,4 +1,5 @@
 import { login, logout, refresh, selectActiveRole, RoleUnavailableError } from '../services/auth.service.js';
+import { getOwnProfile } from '../services/account-profile.service.js';
 import { isRefreshToken } from '../security/refresh-token.js';
 
 function isValidLoginBody(body) {
@@ -50,6 +51,18 @@ export function loginController(prisma, failedLoginLimiter) {
 
 export function getCurrentUserController(request, response) {
   response.status(200).json({ success: true, data: { user: request.auth.user } });
+}
+
+export function getOwnProfileController(prisma) {
+  return async (request, response, next) => {
+    try {
+      // Selalu memakai id dari token, sehingga profil akun lain tidak bisa diminta.
+      const profile = await getOwnProfile(prisma, request.auth.user.id);
+      response.status(200).json({ success: true, data: { profile } });
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export function selectActiveRoleController(prisma) {

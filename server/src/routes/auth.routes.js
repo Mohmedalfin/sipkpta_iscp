@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { selectActiveRoleController, loginController, logoutController, getCurrentUserController, refreshController } from '../controllers/auth.controller.js';
+import { selectActiveRoleController, loginController, logoutController, getCurrentUserController, getOwnProfileController, refreshController } from '../controllers/auth.controller.js';
 import { forgotPasswordController, resetPasswordController } from '../controllers/password-reset.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { createHash } from 'node:crypto';
@@ -402,5 +402,23 @@ export function createAuthRoutes({ prisma, mailService }) {
    *               $ref: '#/components/schemas/ApiResponseError'
    */
   router.get('/me', authenticate(prisma), getCurrentUserController);
+
+  /**
+   * @openapi
+   * /api/auth/profile:
+   *   get:
+   *     tags:
+   *       - Auth
+   *     summary: Profil ringkas akun yang sedang login
+   *     description: Nama, email, program studi, angkatan, dan NIDN milik sendiri untuk menu profil.
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Profil akun
+   *       401:
+   *         description: Autentikasi diperlukan
+   */
+  router.get('/profile', authenticate(prisma), getOwnProfileController(prisma));
   return router;
 }

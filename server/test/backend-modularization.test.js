@@ -30,6 +30,7 @@ function routeInventory(stack, scope = [], routes = []) {
 test('modularisasi mempertahankan semua method/path dan alias baseline R0', () => {
   const routes = routeInventory(createApp({ prisma: {} })._router.stack);
   const additions = [
+    ['/api/auth', '/profile', 'get'],
     ['/api/admin-prodi', '/accounts', 'get'],
     ['/api/admin-prodi', '/accounts/:userId', 'get'],
     ['/api/admin-prodi', '/manageable-roles', 'get'],
@@ -96,7 +97,10 @@ test('modularisasi mempertahankan semua method/path dan alias baseline R0', () =
 });
 
 test('modularisasi mempertahankan spesifikasi OpenAPI publik', () => {
-  assert.equal(hash(openapiSpecification), baseline.openapiHash);
+  // Endpoint profil ditambahkan setelah baseline; hash tetap menjaga seluruh spesifikasi lainnya.
+  const { '/api/auth/profile': addedProfile, ...paths } = openapiSpecification.paths;
+  assert.ok(addedProfile?.get);
+  assert.equal(hash({ ...openapiSpecification, paths }), baseline.openapiHash);
 });
 
 function sourceFiles(directory) {

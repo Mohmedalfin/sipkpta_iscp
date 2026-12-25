@@ -1,21 +1,24 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   IconAcademicCap,
   IconCheckCircle,
   IconChevronRight,
   IconHome,
+  IconLockClosed,
   IconMenu,
   IconSignOut,
   IconSpinner,
 } from '../common/Icons.jsx';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import NotificationBell from './NotificationBell.jsx';
+import ProfileSummary from './ProfileSummary.jsx';
 import { getBreadcrumb } from '../../config/navigation.js';
 import { getRoleMeta } from '../auth/RolePicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { authErrorMessage } from '../../services/auth.js';
+import { authErrorMessage, getOwnProfile } from '../../services/auth.js';
 import useRoleAvailability from '../../hooks/useRoleAvailability.js';
 
 export default function TopBar({
@@ -45,7 +48,14 @@ export default function TopBar({
   const userRoles = session?.user?.roles || (session?.user?.activeRole ? [session.user.activeRole] : []);
   const hasMultipleRoles = userRoles.length > 1;
 
-  const displayName = session?.user?.nama_tampilan || session?.user?.login_id || roleMeta.label;
+  const { data: profile } = useQuery({
+    queryKey: ['own-profile', session?.user?.id],
+    queryFn: getOwnProfile,
+    enabled: Boolean(session?.user?.id),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const displayName = profile?.nama_lengkap || session?.user?.login_id || roleMeta.label;
   const loginId = session?.user?.login_id || '-';
   const userInitials = displayName
     ? displayName
@@ -194,20 +204,14 @@ export default function TopBar({
 
           {/* Profile Dropdown Menu (Mendukung Switch Role jika memiliki multiple roles) */}
           {profileDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl border border-line bg-white p-2 shadow-xl z-50 text-ink">
-              {/* Header Info Akun */}
-              <div className="px-3 py-2.5 border-b border-line">
-                <p className="text-xs font-bold text-ink truncate">{displayName}</p>
-                <div className="mt-1 flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100" />
-                  <span className="text-[11px] font-semibold text-brand">
-                    {roleMeta.label}
-                  </span>
-                </div>
-                <p className="text-[10px] text-muted font-mono mt-0.5 truncate">
-                  ID: {loginId}
-                </p>
-              </div>
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl z-50 text-ink">
+              <ProfileSummary
+                name={displayName}
+                initials={userInitials}
+                loginId={loginId}
+                roleLabel={roleMeta.label}
+                profile={profile}
+              />
 
               {/* Submenu Ganti Peran (Hanya tampil jika akun memiliki > 1 peran) */}
               {hasMultipleRoles && (
@@ -282,13 +286,25 @@ export default function TopBar({
                 </div>
               )}
 
+              <div className="py-1 border-b border-line">
+                <Link
+                  to="/lupa-kata-sandi"
+                  state={{ email: profile?.email }}
+                  onClick={() => setProfileDropdownOpen(false)}
+                  className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-semibold text-secondary hover:bg-subtle hover:text-ink transition-colors"
+                >
+                  <IconLockClosed className="size-4 shrink-0" />
+                  <span>Ubah Kata Sandi</span>
+                </Link>
+              </div>
+
               {/* Action Footer: Tombol Keluar */}
-              <div className="pt-1.5">
+              <div className="pt-1">
                 <button
                   type="button"
                   onClick={handleSignOutClick}
                   disabled={signingOut}
-                  className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-danger hover:bg-red-50 transition-colors cursor-pointer text-xs font-semibold"
+                  className="w-full flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-danger hover:bg-red-50 transition-colors cursor-pointer text-[13px] font-semibold"
                 >
                   <IconSignOut className="size-4 text-danger shrink-0" />
                   <span>
