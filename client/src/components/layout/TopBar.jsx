@@ -207,7 +207,6 @@ export default function TopBar({
             <div className="absolute right-0 mt-2 w-72 sm:w-80 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl z-50 text-ink">
               <ProfileSummary
                 name={displayName}
-                initials={userInitials}
                 loginId={loginId}
                 roleLabel={roleMeta.label}
                 profile={profile}

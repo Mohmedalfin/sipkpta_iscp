@@ -1,5 +1,5 @@
 /** Identitas dan data ringkas akun di bagian atas menu profil. Baris tanpa data tidak ditampilkan. */
-export default function ProfileSummary({ name, initials, loginId, roleLabel, profile }) {
+export default function ProfileSummary({ name, loginId, roleLabel, profile }) {
   const details = [
     ['Email', profile?.email],
     ['Program studi', profile?.program_studi],
@@ -9,11 +9,8 @@ export default function ProfileSummary({ name, initials, loginId, roleLabel, pro
 
   return (
     <div className="border-b border-line">
-      <div className="flex items-center gap-3 px-2.5 py-2.5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-extrabold text-brand-pressed" aria-hidden="true">
-          {initials}
-        </span>
-        <div className="min-w-0 flex-1">
+      <div className="px-2.5 py-2.5">
+        <div className="min-w-0">
           <p className="text-sm font-bold leading-snug text-ink break-words">{name}</p>
           {name !== loginId && <p className="text-xs text-muted">{loginId}</p>}
           <span className="mt-1 inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-bold text-brand">
