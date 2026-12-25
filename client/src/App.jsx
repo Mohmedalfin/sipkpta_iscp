@@ -1,8 +1,9 @@
-import { Fragment, lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { Fragment, lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import AcademicWorkspace from './components/kaprodi/AcademicWorkspace.jsx';
 import { AcademicStageProvider, IscpStage } from './context/AcademicStageContext.jsx';
 import { useAuth } from './context/AuthContext.jsx';
+import { pageTitle } from './utils/pageTitle.js';
 import StudentPageSkeleton from './components/mahasiswa/StudentPageSkeleton.jsx';
 import AppShell from './layouts/AppShell.jsx';
 import DashboardAdminProdiPage from './pages/admin-prodi/DashboardAdminProdiPage.jsx';
@@ -112,6 +113,9 @@ function ReviewerProposalRoute({ stage }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => { document.title = pageTitle(pathname); }, [pathname]);
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
